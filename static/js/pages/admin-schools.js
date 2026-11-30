@@ -10,12 +10,17 @@ const summary = document.getElementById("result-summary");
 const listError = document.getElementById("list-error");
 const list = document.getElementById("school-list");
 const addForm = document.getElementById("school-add-form");
+const filterInput = document.getElementById("school-filter");
+
+const MAX_VISIBLE = 50;
+let allSchools = [];
 
 init();
 
 async function init() {
   if ((await startAdminPage(main)) === null) return;
   addForm.addEventListener("submit", onAdd);
+  filterInput.addEventListener("input", renderList);
   load();
 }
 
@@ -61,9 +66,24 @@ async function load() {
     listError.hidden = false;
     return;
   }
-  const active = items.filter((school) => school.is_active).length;
-  summary.textContent = `총 ${items.length}개 · 활성 ${active}개`;
-  list.replaceChildren(...items.map(schoolCard));
+  allSchools = items;
+  renderList();
+}
+
+function normalizeQuery(text) {
+  return String(text || "").replace(/[\s()]/g, "").toLowerCase();
+}
+
+function renderList() {
+  const q = normalizeQuery(filterInput.value);
+  const active = allSchools.filter((school) => school.is_active).length;
+  const matched = q ? allSchools.filter((school) => normalizeQuery(school.name).includes(q)) : allSchools;
+  const visible = matched.slice(0, MAX_VISIBLE);
+  const suffix = matched.length > MAX_VISIBLE ? ` · 상위 ${MAX_VISIBLE}개 표시 (검색으로 좁히기)` : "";
+  summary.textContent = q
+    ? `검색 ${matched.length}개 / 총 ${allSchools.length}개 (활성 ${active}개)${suffix}`
+    : `총 ${allSchools.length}개 · 활성 ${active}개${suffix}`;
+  list.replaceChildren(...visible.map(schoolCard));
 }
 
 /** 학교 하나: 이름·순서 고치기 + 비활성/다시 활성 */

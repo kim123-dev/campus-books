@@ -48,6 +48,10 @@
       </section>
 
       <h2 class="dashboard__heading admin-section-heading">학교 목록</h2>
+      <div class="field">
+        <label for="school-filter">학교 검색</label>
+        <input id="school-filter" type="search" maxlength="100" autocomplete="off" placeholder="학교 이름 검색 (예: 부산대, 고려대 세종)" />
+      </div>
       <p id="result-summary" class="result-summary" aria-live="polite">불러오는 중…</p>
       <p id="list-error" class="form-error" role="alert" hidden></p>
       <ul id="school-list" class="admin-list"></ul>
