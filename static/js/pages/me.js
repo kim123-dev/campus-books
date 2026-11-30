@@ -17,6 +17,7 @@ import {
 import { logout, redirectToLogin, renderHeader } from "../auth.js";
 import { LANG, LANGUAGES, t } from "../i18n.js";
 import { languageOptions } from "../lang-picker.js";
+import { createAutocomplete } from "../school-picker.js";
 import { renderSecurityQuestionFields } from "../security-question.js";
 import { clearToken, getToken, setToken } from "../token.js";
 import {
@@ -395,51 +396,58 @@ async function setUpSchool() {
   const panel = document.getElementById("school-panel");
   const current = document.getElementById("school-current");
   const hint = document.getElementById("school-hint");
-  const options = document.getElementById("school-options");
+  const searchInput = document.getElementById("school-search");
+  const noneBtn = document.getElementById("school-none-btn");
   const errorBox = document.getElementById("school-error");
   const notice = document.getElementById("account-notice");
 
   toggle.addEventListener("click", () => {
     panel.hidden = !panel.hidden;
     toggle.setAttribute("aria-expanded", String(!panel.hidden));
-    if (!panel.hidden) options.querySelector("button:not(:disabled)")?.focus();
+    if (!panel.hidden && !searchInput.disabled) searchInput.focus();
   });
-  // 홈의 학교 안내 "선택하기"(me.html#school-row)로 들어오면 학교 목록을 펼쳐 둔다.
+  // 홈의 학교 안내 "선택하기"(me.html#school-row)로 들어오면 학교 검색 패널을 펼쳐 둔다.
   if (window.location.hash === "#school-row") {
     panel.hidden = false;
     toggle.setAttribute("aria-expanded", "true");
   }
 
   let mine;
-  let schools;
   try {
-    [mine, schools] = await Promise.all([getMySchool(), listSchools()]);
+    mine = await getMySchool();
   } catch {
     // 보조 설정이라 받지 못하면 행만 숨긴다.
     document.getElementById("school-row").hidden = true;
     return;
   }
 
+  const schoolPicker = createAutocomplete({
+    input: searchInput,
+    hiddenInput: document.getElementById("school_id"),
+    listEl: document.getElementById("school-list"),
+    clearBtn: document.getElementById("school-clear"),
+    emptyText: t("form.autocomplete_empty"),
+    fetchItems: async (q) => {
+      const { items } = await listSchools({ q, limit: 10 });
+      return items;
+    },
+    onSelect: (school) => {
+      if (school.id !== (mine.school?.id ?? null)) choose(school.id);
+    },
+  });
+
+  noneBtn.addEventListener("click", () => choose(null));
+
   const render = () => {
-    const chosenId = mine.school?.id ?? null;
-    current.textContent = mine.school?.name ?? t("school.none");
+    const chosen = mine.school ?? null;
+    current.textContent = chosen?.name ?? t("school.none");
     const locked = mine.changeable_at !== null;
     hint.textContent = locked ? t("me.school_hint_until", { date: formatMonthDayTime(mine.changeable_at) }) : t("me.school_hint");
-    const choices = [{ id: null, name: t("school.none") }, ...schools.items];
-    options.replaceChildren(
-      ...choices.map((school) => {
-        const pressed = school.id === chosenId;
-        const button = el("button", {
-          type: "button",
-          className: "button school-options__item",
-          text: school.name,
-          disabled: locked || pressed,
-          attrs: { "aria-pressed": String(pressed) },
-        });
-        button.addEventListener("click", () => choose(school.id));
-        return button;
-      }),
-    );
+    schoolPicker.setDisabled(locked, t("form.school_search_placeholder"));
+    if (chosen && !locked) schoolPicker.select(chosen, { notify: false });
+    else if (chosen && locked) searchInput.value = chosen.name;
+    noneBtn.hidden = chosen === null;
+    noneBtn.disabled = locked;
   };
 
   async function choose(schoolId) {

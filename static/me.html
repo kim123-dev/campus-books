@@ -68,7 +68,34 @@
             </button>
             <div id="school-panel" class="account-form" hidden>
               <p id="school-hint" class="field-hint" data-i18n="me.school_hint">정해 두면 새 글을 쓸 때 이 학교가 미리 선택돼요. 7일에 한 번 바꿀 수 있어요.</p>
-              <div id="school-options" class="school-options" role="group" aria-labelledby="school-title"></div>
+              <div class="autocomplete">
+                <div class="autocomplete__input-wrap">
+                  <input
+                    id="school-search"
+                    class="autocomplete__input"
+                    type="text"
+                    autocomplete="off"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded="false"
+                    aria-controls="school-list"
+                    aria-labelledby="school-title"
+                    placeholder="학교 이름 검색 (2글자 이상)"
+                    data-i18n-attr="placeholder:form.school_search_placeholder"
+                  />
+                  <button
+                    type="button"
+                    id="school-clear"
+                    class="autocomplete__clear"
+                    aria-label="선택 지우기"
+                    data-i18n-attr="aria-label:form.autocomplete_clear"
+                    hidden
+                  >×</button>
+                </div>
+                <input id="school_id" name="school_id" type="hidden" />
+                <div id="school-list" class="autocomplete__list" role="listbox" hidden></div>
+              </div>
+              <button type="button" id="school-none-btn" class="button" data-i18n="school.none" hidden>선택 안 함</button>
               <p id="school-error" class="form-error" role="alert" hidden></p>
             </div>
           </li>

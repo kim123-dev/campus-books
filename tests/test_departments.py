@@ -114,6 +114,13 @@ def test_department_list_and_search(
     # 없는 학교는 404.
     assert client.get("/schools/999999/departments").status_code == 404
 
+    # 단일 학교·학과 조회 (URL 필터 복원용)
+    assert client.get(f"/schools/{pnu}").json() == {"id": pnu, "name": "부산대학교"}
+    assert client.get("/schools/999999").status_code == 404
+    cs = sample_schools_and_depts["cs"]
+    assert client.get(f"/schools/{pnu}/departments/{cs}").json() == {"id": cs, "name": "컴퓨터공학과"}
+    assert client.get(f"/schools/{pnu}/departments/{sample_schools_and_depts['ku_biz']}").status_code == 404
+
 
 # ---------- 글 작성·수정·필터·삭제 ----------
 

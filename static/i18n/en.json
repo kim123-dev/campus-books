@@ -517,9 +517,9 @@
   "me.question_locked": "Because your password was reset with this question, you can change it from {date}.",
   "term.department": "Department",
   "field.department_optional": "Department (optional)",
-  "form.school_search_placeholder": "Type 2+ chars to search school",
-  "form.department_search_placeholder": "Type 2+ chars to search department",
+  "form.school_search_placeholder": "Search school (2+ characters)",
+  "form.department_search_placeholder": "Search department (2+ characters)",
   "form.department_need_school": "Select a school first",
-  "form.autocomplete_empty": "No matching results.",
+  "form.autocomplete_empty": "No results found",
   "form.autocomplete_clear": "Clear selection"
 }

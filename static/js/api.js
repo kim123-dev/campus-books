@@ -514,9 +514,19 @@ export function listSchools(params) {
   return request("/schools", { query: params });
 }
 
+/** 단일 학교 조회 (URL 쿼리 복원용). */
+export function getSchool(schoolId) {
+  return request(`/schools/${encodeURIComponent(schoolId)}`);
+}
+
 /** 특정 학교의 활성 학과 목록·검색. params: { q?, limit? } */
 export function listDepartments(schoolId, params) {
   return request(`/schools/${encodeURIComponent(schoolId)}/departments`, { query: params });
+}
+
+/** 특정 학교 소속 단일 학과 조회 (URL 쿼리 복원용). */
+export function getDepartment(schoolId, departmentId) {
+  return request(`/schools/${encodeURIComponent(schoolId)}/departments/${encodeURIComponent(departmentId)}`);
 }
 
 /** 내 학교 { school: {id, name} | null, changeable_at } */

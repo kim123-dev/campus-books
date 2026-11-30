@@ -162,6 +162,22 @@ def list_all(db: Session) -> list[School]:
     return list(db.scalars(_ordered()).all())
 
 
+def get_school_by_id(db: Session, school_id: int) -> School:
+    """단일 학교 조회(URL 필터 복원용). 없으면 404."""
+    school = db.get(School, school_id)
+    if school is None:
+        raise SchoolNotFoundError()
+    return school
+
+
+def get_department_by_id(db: Session, school_id: int, department_id: int) -> Department:
+    """특정 학교 소속 단일 학과 조회(URL 필터 복원용). 없거나 소속 불일치면 404."""
+    dept = db.get(Department, department_id)
+    if dept is None or dept.school_id != school_id:
+        raise DepartmentNotFoundError()
+    return dept
+
+
 def get_selectable(db: Session, school_id: int) -> School:
     """새로 고를 수 있는 학교. 없으면 404, 비활성이면 400."""
     school = db.get(School, school_id)

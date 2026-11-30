@@ -2,10 +2,11 @@
 // 가입하면 로그인 화면으로 보낸다. (원래 보던 화면 next는 그대로 넘긴다)
 import { getMe, listSchools, signup } from "../api.js";
 import { LOGIN_PAGE, authPageUrl, getNextFromUrl, renderHeader } from "../auth.js";
+import { createAutocomplete } from "../school-picker.js";
 import { renderSecurityQuestionFields } from "../security-question.js";
 import { t } from "../i18n.js";
 import { getToken } from "../token.js";
-import { clearFormErrors, el, showFormErrors, withContextMessage } from "../ui.js";
+import { clearFormErrors, showFormErrors, withContextMessage } from "../ui.js";
 
 const form = document.getElementById("signup-form");
 const errorBox = document.getElementById("signup-error");
@@ -18,7 +19,7 @@ document.getElementById("login-link").href = authPageUrl(LOGIN_PAGE);
 
 redirectIfLoggedIn();
 renderHeader(document.getElementById("site-header"));
-loadSchoolOptions();
+setupSchoolPicker();
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -57,17 +58,19 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
-/** 고를 수 있는 학교를 채운다. 하나뿐이면 그 학교를 미리 고른다(대부분 그 학교 학생이므로). 실패하면 "선택 안 함"만 남는다. */
-async function loadSchoolOptions() {
-  const select = form.elements.school_id;
-  try {
-    const { items } = await listSchools();
-    // 학교 이름은 번역하지 않는다.
-    select.append(...items.map((school) => el("option", { value: String(school.id), text: school.name })));
-    if (items.length === 1) select.value = String(items[0].id);
-  } catch {
-    // 학교는 선택 항목이라 목록을 못 받아도 가입할 수 있다.
-  }
+/** 2글자 이상 입력 시 검색형 자동완성으로 학교를 고른다(최대 10개). */
+function setupSchoolPicker() {
+  createAutocomplete({
+    input: document.getElementById("school-search"),
+    hiddenInput: form.elements.school_id,
+    listEl: document.getElementById("school-list"),
+    clearBtn: document.getElementById("school-clear"),
+    emptyText: t("form.autocomplete_empty"),
+    fetchItems: async (q) => {
+      const { items } = await listSchools({ q, limit: 10 });
+      return items;
+    },
+  });
 }
 
 // 이미 로그인한 상태라면 가입 화면 대신 원래 화면으로 보낸다.

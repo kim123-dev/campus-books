@@ -156,7 +156,7 @@ function setupSchoolDepartmentPickers() {
     fetchItems: async (q) => {
       const schoolId = form.elements.school_id.value;
       if (!schoolId) return [];
-      const { items } = await listDepartments(schoolId, { q, limit: 30 });
+      const { items } = await listDepartments(schoolId, { q, limit: 10 });
       return items;
     },
   });
@@ -168,7 +168,7 @@ function setupSchoolDepartmentPickers() {
     clearBtn: document.getElementById("school-clear"),
     emptyText: t("form.autocomplete_empty"),
     fetchItems: async (q) => {
-      const { items } = await listSchools({ q, limit: 30 });
+      const { items } = await listSchools({ q, limit: 10 });
       return items;
     },
     onSelect: () => {

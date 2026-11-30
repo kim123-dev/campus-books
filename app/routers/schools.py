@@ -31,6 +31,16 @@ def list_schools(
 
 
 @router.get(
+    "/schools/{school_id}",
+    response_model=SchoolResponse,
+    summary="단일 학교 조회 (로그인 불필요)",
+    responses={404: {"description": "없는 학교"}},
+)
+def read_school(school_id: int, db: Annotated[Session, Depends(get_db)]) -> SchoolResponse:
+    return SchoolResponse.model_validate(school_service.get_school_by_id(db, school_id))
+
+
+@router.get(
     "/schools/{school_id}/departments",
     response_model=DepartmentListResponse,
     summary="학교별 학과 목록·검색 (활성 학과만, 로그인 불필요)",
@@ -44,6 +54,18 @@ def list_school_departments(
 ) -> DepartmentListResponse:
     departments = school_service.list_active_departments(db, school_id=school_id, q=q, limit=limit)
     return DepartmentListResponse(items=[DepartmentResponse.model_validate(d) for d in departments])
+
+
+@router.get(
+    "/schools/{school_id}/departments/{department_id}",
+    response_model=DepartmentResponse,
+    summary="단일 학과 조회 (로그인 불필요)",
+    responses={404: {"description": "없는 학과"}},
+)
+def read_school_department(
+    school_id: int, department_id: int, db: Annotated[Session, Depends(get_db)]
+) -> DepartmentResponse:
+    return DepartmentResponse.model_validate(school_service.get_department_by_id(db, school_id, department_id))
 
 
 @router.get(

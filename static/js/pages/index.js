@@ -1,6 +1,6 @@
 // 목록 화면: 필터 → API 호출 → 카드 그리기 → 페이지 이동.
 // 필터와 페이지는 주소창(?q=...&page=2)에 저장한다. 새로고침, 뒤로 가기, 링크 공유에도 같은 결과가 나오게 하기 위해서다.
-import { getMySchool, listDepartments, listPosts, listSchools } from "../api.js";
+import { getDepartment, getMySchool, getSchool, listDepartments, listPosts, listSchools } from "../api.js";
 import { renderHeader } from "../auth.js";
 import { t } from "../i18n.js";
 import { showInstallGuide } from "../pwa.js";
@@ -84,7 +84,7 @@ const deptPicker = createAutocomplete({
   fetchItems: async (q) => {
     const schoolId = form.elements.school_id.value;
     if (!schoolId) return [];
-    const { items } = await listDepartments(schoolId, { q, limit: 30 });
+    const { items } = await listDepartments(schoolId, { q, limit: 10 });
     return items;
   },
 });
@@ -96,7 +96,7 @@ const schoolPicker = createAutocomplete({
   clearBtn: document.getElementById("school-clear"),
   emptyText: t("form.autocomplete_empty"),
   fetchItems: async (q) => {
-    const { items } = await listSchools({ q, limit: 30 });
+    const { items } = await listSchools({ q, limit: 10 });
     return items;
   },
   onSelect: () => {
@@ -108,10 +108,7 @@ const schoolPicker = createAutocomplete({
   },
 });
 
-// URL 쿼리(school_id, department_id)로 새로고침했을 때 입력창에 이름을 복원하기 위한 캐시
-let cachedSchoolsById = null;
-const cachedDeptsBySchool = new Map();
-
+// URL 쿼리(school_id, department_id)로 새로고침했을 때 단일 조회로 이름만 복원한다(전체 목록 조회 금지).
 async function syncPickersFromUrl(filters) {
   const schoolId = filters.school_id ?? "";
   const deptId = filters.department_id ?? "";
@@ -123,12 +120,8 @@ async function syncPickersFromUrl(filters) {
   const currentSchool = schoolPicker.getSelected();
   if (!currentSchool || String(currentSchool.id) !== schoolId) {
     try {
-      if (cachedSchoolsById === null) {
-        const { items } = await listSchools();
-        cachedSchoolsById = new Map(items.map((s) => [String(s.id), s]));
-      }
-      const matchedSchool = cachedSchoolsById.get(schoolId);
-      if (matchedSchool) schoolPicker.select(matchedSchool, { notify: false });
+      const matchedSchool = await getSchool(schoolId);
+      schoolPicker.select(matchedSchool, { notify: false });
     } catch {
       // 이름을 못 찾아도 hidden input의 school_id로 필터는 동작한다.
     }
@@ -141,12 +134,8 @@ async function syncPickersFromUrl(filters) {
   const currentDept = deptPicker.getSelected();
   if (!currentDept || String(currentDept.id) !== deptId) {
     try {
-      if (!cachedDeptsBySchool.has(schoolId)) {
-        const { items } = await listDepartments(schoolId);
-        cachedDeptsBySchool.set(schoolId, new Map(items.map((d) => [String(d.id), d])));
-      }
-      const matchedDept = cachedDeptsBySchool.get(schoolId).get(deptId);
-      if (matchedDept) deptPicker.select(matchedDept, { notify: false });
+      const matchedDept = await getDepartment(schoolId, deptId);
+      deptPicker.select(matchedDept, { notify: false });
     } catch {
       // 이름을 못 찾아도 hidden input의 department_id로 필터는 동작한다.
     }
