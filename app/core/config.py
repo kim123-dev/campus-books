@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     EMAIL_HASH_KEY: str | None = None
     # 로컬 학과 데이터 수집 스크립트 전용 키. 서버 코드에서는 쓰지 않으며, .env에 있을 때 설정 검증이 실패하지 않도록만 허용한다.
     data_go_kr_key: str | None = None
+    # 운영 백업(/internal/backup) 전용 설정. 비어 있으면 백업 엔드포인트가 비활성(404)된다.
+    BACKUP_TOKEN: str | None = None
+    R2_ENDPOINT: str | None = None
+    R2_BUCKET: str | None = None
+    R2_ACCESS_KEY_ID: str | None = None
+    R2_SECRET_ACCESS_KEY: str | None = None
 
     @property
     def email_hash_key(self) -> bytes:
