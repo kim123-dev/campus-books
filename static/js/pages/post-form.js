@@ -2,10 +2,11 @@
 // 입력 규칙 검사는 서버가 하고, 화면은 서버 메시지를 칸 아래(422)나 폼 아래(400·403·404)에 보여준다.
 // 사진은 고르는 즉시 "임시 사진"으로 올려 두고, 저장할 때 글(JSON)과 함께 사진 번호만 보낸다.
 // 글을 쓰는 동안 업로드가 끝나므로 저장 버튼을 누른 뒤 기다리는 시간이 거의 없다.
-import { createPost, deletePendingImage, getMySchool, getPost, listSchools, updatePost, uploadPendingImage } from "../api.js";
+import { createPost, deletePendingImage, getMySchool, getPost, listDepartments, listSchools, updatePost, uploadPendingImage } from "../api.js";
 import { redirectToLogin, renderHeader } from "../auth.js";
 import { t } from "../i18n.js";
 import { preparePhoto } from "../photo-resize.js";
+import { createAutocomplete } from "../school-picker.js";
 import { getToken } from "../token.js";
 import { clearFormErrors, el, readPostIdFromUrl, safeImageUrl, setErrorText, showFormErrors } from "../ui.js";
 
@@ -28,6 +29,8 @@ const postId = isEdit ? readPostIdFromUrl() : null;
 const submitLabel = isEdit ? t("form.save") : t("form.create");
 // 내 학교({id, name}, 없으면 null). 학교 칸을 미리 고르고, 비어 있을 때 안내를 띄우는 데 쓴다.
 let mySchool = null;
+let schoolPicker = null;
+let deptPicker = null;
 
 // 이미 올라간 사진: {id, url, thumbnail_url, removed}. removed면 저장할 때 지운다.
 let existingPhotos = [];
@@ -80,9 +83,9 @@ async function init() {
     return;
   }
 
-  // 학교 칸: 목록을 먼저 채운 뒤 값(새 글은 내 학교, 수정은 글의 학교, 글에 학교가 없으면 내 학교)을 고른다.
-  [, mySchool] = await Promise.all([loadSchoolOptions(), loadMySchool()]);
-  form.elements.school_id.addEventListener("change", updateSchoolNote);
+  // 학교·학과 자동완성을 먼저 연결하고 내 학교 정보를 불러온다.
+  setupSchoolDepartmentPickers();
+  mySchool = await loadMySchool();
   if (!isEdit) {
     preselectMySchool();
     showForm();
@@ -141,20 +144,44 @@ function showPageError(message, linkHref, linkText, original = null) {
   pageError.hidden = false;
 }
 
-// ---------- 학교 (선택) ----------
+// ---------- 학교·학과 (선택, 검색형 자동완성) ----------
 
-/** 고를 수 있는 학교를 선택 칸에 채운다. 학교 이름은 번역하지 않는다. 실패하면 "선택 안 함"만 남는다. */
-async function loadSchoolOptions() {
-  try {
-    const { items } = await listSchools();
-    form.elements.school_id.append(...items.map((school) => schoolOption(school)));
-  } catch {
-    // 학교는 선택 항목이라 목록을 못 받아도 글은 쓸 수 있다.
-  }
-}
+function setupSchoolDepartmentPickers() {
+  deptPicker = createAutocomplete({
+    input: document.getElementById("department-search"),
+    hiddenInput: form.elements.department_id,
+    listEl: document.getElementById("department-list"),
+    clearBtn: document.getElementById("department-clear"),
+    emptyText: t("form.autocomplete_empty"),
+    fetchItems: async (q) => {
+      const schoolId = form.elements.school_id.value;
+      if (!schoolId) return [];
+      const { items } = await listDepartments(schoolId, { q, limit: 30 });
+      return items;
+    },
+  });
 
-function schoolOption(school) {
-  return el("option", { value: String(school.id), text: school.name });
+  schoolPicker = createAutocomplete({
+    input: document.getElementById("school-search"),
+    hiddenInput: form.elements.school_id,
+    listEl: document.getElementById("school-list"),
+    clearBtn: document.getElementById("school-clear"),
+    emptyText: t("form.autocomplete_empty"),
+    fetchItems: async (q) => {
+      const { items } = await listSchools({ q, limit: 30 });
+      return items;
+    },
+    onSelect: () => {
+      // 학교를 바꾸면 기존 선택한 학과는 초기화하고 새 학교의 학과 검색을 연다.
+      deptPicker.clear({ notify: false });
+      deptPicker.setDisabled(false, t("form.department_search_placeholder"));
+      updateSchoolNote();
+    },
+    onClear: () => {
+      deptPicker.setDisabled(true, t("form.department_need_school"));
+      updateSchoolNote();
+    },
+  });
 }
 
 /** 내 학교(없으면 null). 보조 기능이라 받지 못해도 null로 두고 글은 쓸 수 있다. */
@@ -166,11 +193,11 @@ async function loadMySchool() {
   }
 }
 
-/** 학교 칸이 비어 있으면 내 학교를 고른다(지금 고를 수 있는 학교일 때만). 그 뒤 안내 문구를 맞춘다. */
+/** 학교 칸이 비어 있으면 내 학교를 고른다. 그 뒤 안내 문구를 맞춘다. */
 function preselectMySchool() {
-  const select = form.elements.school_id;
-  if (select.value === "" && mySchool && select.querySelector(`option[value="${mySchool.id}"]`)) {
-    select.value = String(mySchool.id);
+  if (form.elements.school_id.value === "" && mySchool) {
+    schoolPicker.select(mySchool, { notify: false });
+    deptPicker.setDisabled(false, t("form.department_search_placeholder"));
   }
   updateSchoolNote();
 }
@@ -180,19 +207,24 @@ function updateSchoolNote() {
   document.getElementById("school-note").hidden = !(form.elements.school_id.value === "" && mySchool === null);
 }
 
-/** 수정: 글의 학교를 고른다. 그사이 비활성이 된 학교면 목록에 없으므로 그 학교를 보기로 더해 그대로 둘 수 있게 한다.
- * 글에 학교가 없으면 새 글처럼 내 학교를 미리 고른다(저장해야 바뀐다). */
-function selectPostSchool(school) {
-  const select = form.elements.school_id;
-  if (school && !select.querySelector(`option[value="${school.id}"]`)) select.append(schoolOption(school));
-  select.value = school ? String(school.id) : "";
-  preselectMySchool();
+/** 수정: 글의 학교·학과를 채운다. 글에 학교가 없으면 새 글처럼 내 학교를 미리 고른다. */
+function selectPostSchoolAndDepartment(school, department) {
+  if (school) {
+    schoolPicker.select(school, { notify: false });
+    deptPicker.setDisabled(false, t("form.department_search_placeholder"));
+    if (department) deptPicker.select(department, { notify: false });
+  } else {
+    schoolPicker.clear({ notify: false });
+    deptPicker.setDisabled(true, t("form.department_need_school"));
+    preselectMySchool();
+  }
+  updateSchoolNote();
 }
 
 // 입력칸의 value는 HTML로 해석되지 않으므로 사용자 값을 그대로 넣어도 안전하다.
 function fillForm(post) {
   for (const field of TEXT_FIELDS) form.elements.namedItem(field).value = post[field] ?? "";
-  selectPostSchool(post.school);
+  selectPostSchoolAndDepartment(post.school, post.department);
   form.elements.condition.value = post.condition;
   form.elements.price.value = String(post.price);
   setExistingPhotos(post.images);
@@ -412,9 +444,11 @@ function readPayload() {
   const price = form.elements.price.value.trim();
   payload.condition = condition === "" ? emptyValue : condition;
   payload.price = price === "" ? emptyValue : Number(price);
-  // 학교: 작성은 고르지 않으면 빼고, 수정은 null을 보내 학교를 해제한다.
+  // 학교·학과: 작성은 고르지 않으면 빼고, 수정은 null을 보내 해제한다.
   const school = form.elements.school_id.value;
+  const dept = form.elements.department_id.value;
   payload.school_id = school === "" ? emptyValue : Number(school);
+  payload.department_id = dept === "" ? emptyValue : Number(dept);
 
   const pendingIds = newPhotos.map((photo) => photo.pendingId);
   if (isEdit) {

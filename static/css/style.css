@@ -4250,3 +4250,92 @@ a.button {
   gap: 8px;
   min-height: 44px;
 }
+
+/* 학교·학과 검색형 자동완성 (터치 영역 44px 이상, 포인트 색 #5B3FD6) */
+.autocomplete {
+  position: relative;
+}
+
+.autocomplete__input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.autocomplete__input {
+  width: 100%;
+  min-height: 44px;
+  padding-right: 44px;
+}
+
+.autocomplete__input:focus {
+  border-color: #5b3fd6;
+}
+
+.autocomplete__clear {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.autocomplete__clear:hover,
+.autocomplete__clear:focus-visible {
+  color: #5b3fd6;
+}
+
+.autocomplete__list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 30;
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+}
+
+.autocomplete__option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--color-divider);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.autocomplete__option:last-child {
+  border-bottom: 0;
+}
+
+.autocomplete__option:hover,
+.autocomplete__option:focus-visible {
+  background: rgba(91, 63, 214, 0.1);
+  color: #5b3fd6;
+  outline: none;
+}
+
+.autocomplete__empty {
+  margin: 0;
+  padding: 12px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}

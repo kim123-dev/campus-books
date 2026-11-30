@@ -57,15 +57,71 @@
             <p class="field-error" data-error-for="course_name" hidden></p>
           </div>
 
-          <!-- 학교(선택). 목록은 post-form.js가 /schools로 채우고, 학교가 비어 있으면 내 학교를 미리 고른다. -->
-          <!-- 내 학교도 없이 비워 두면 아래에 작은 안내를 보여준다(등록은 막지 않는다). -->
+          <!-- 학교(선택). 2글자 이상 입력 시 검색형 자동완성(/schools?q=)으로 선택한다. -->
           <div class="field">
-            <label for="school_id" data-i18n="field.school_optional">학교 (선택)</label>
-            <select id="school_id" name="school_id" aria-describedby="school-note">
-              <option value="" data-i18n="school.none">선택 안 함</option>
-            </select>
+            <label for="school-search" data-i18n="field.school_optional">학교 (선택)</label>
+            <div class="autocomplete">
+              <div class="autocomplete__input-wrap">
+                <input
+                  id="school-search"
+                  class="autocomplete__input"
+                  type="text"
+                  autocomplete="off"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded="false"
+                  aria-controls="school-list"
+                  aria-describedby="school-note"
+                  placeholder="학교명 2글자 이상 입력"
+                  data-i18n-attr="placeholder:form.school_search_placeholder"
+                />
+                <button
+                  type="button"
+                  id="school-clear"
+                  class="autocomplete__clear"
+                  aria-label="선택 지우기"
+                  data-i18n-attr="aria-label:form.autocomplete_clear"
+                  hidden
+                >×</button>
+              </div>
+              <input id="school_id" name="school_id" type="hidden" />
+              <div id="school-list" class="autocomplete__list" role="listbox" hidden></div>
+            </div>
             <p id="school-note" class="field-hint post-form__school-note" data-i18n="form.school_none_note" hidden>학교 없이 올리면 학교별 목록에 안 보여요</p>
             <p class="field-error" data-error-for="school_id" hidden></p>
+          </div>
+
+          <!-- 학과(선택). 학교를 고르면 활성화되며, 학교를 바꾸면 초기화된다. -->
+          <div class="field">
+            <label for="department-search" data-i18n="field.department_optional">학과 (선택)</label>
+            <div class="autocomplete">
+              <div class="autocomplete__input-wrap">
+                <input
+                  id="department-search"
+                  class="autocomplete__input"
+                  type="text"
+                  autocomplete="off"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded="false"
+                  aria-controls="department-list"
+                  placeholder="먼저 학교를 선택해 주세요"
+                  data-i18n-attr="placeholder:form.department_need_school"
+                  disabled
+                />
+                <button
+                  type="button"
+                  id="department-clear"
+                  class="autocomplete__clear"
+                  aria-label="선택 지우기"
+                  data-i18n-attr="aria-label:form.autocomplete_clear"
+                  hidden
+                >×</button>
+              </div>
+              <input id="department_id" name="department_id" type="hidden" />
+              <div id="department-list" class="autocomplete__list" role="listbox" hidden></div>
+            </div>
+            <p class="field-error" data-error-for="department_id" hidden></p>
           </div>
 
           <div class="field-row">

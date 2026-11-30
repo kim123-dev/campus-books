@@ -48,12 +48,67 @@
         </div>
 
         <div id="filter-more" class="filter-form__more">
-        <!-- 학교: 고르면 그 학교로 등록된 글만(학교 없는 글은 "전체"에서만). 목록은 index.js가 /schools로 채운다. -->
+        <!-- 학교: 2글자 이상 검색형 자동완성. 학교를 바꾸면 학과 선택은 초기화된다. -->
         <div class="field">
-          <label for="school_id" data-i18n="term.school">학교</label>
-          <select id="school_id" name="school_id">
-            <option value="" data-i18n="common.all">전체</option>
-          </select>
+          <label for="school-search" data-i18n="term.school">학교</label>
+          <div class="autocomplete">
+            <div class="autocomplete__input-wrap">
+              <input
+                id="school-search"
+                class="autocomplete__input"
+                type="text"
+                autocomplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="false"
+                aria-controls="school-list"
+                placeholder="학교명 2글자 이상 입력"
+                data-i18n-attr="placeholder:form.school_search_placeholder"
+              />
+              <button
+                type="button"
+                id="school-clear"
+                class="autocomplete__clear"
+                aria-label="선택 지우기"
+                data-i18n-attr="aria-label:form.autocomplete_clear"
+                hidden
+              >×</button>
+            </div>
+            <input id="school_id" name="school_id" type="hidden" />
+            <div id="school-list" class="autocomplete__list" role="listbox" hidden></div>
+          </div>
+        </div>
+
+        <!-- 학과: 학교를 고르면 활성화되는 검색형 자동완성. -->
+        <div class="field">
+          <label for="department-search" data-i18n="term.department">학과</label>
+          <div class="autocomplete">
+            <div class="autocomplete__input-wrap">
+              <input
+                id="department-search"
+                class="autocomplete__input"
+                type="text"
+                autocomplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="false"
+                aria-controls="department-list"
+                placeholder="먼저 학교를 선택해 주세요"
+                data-i18n-attr="placeholder:form.department_need_school"
+                disabled
+              />
+              <button
+                type="button"
+                id="department-clear"
+                class="autocomplete__clear"
+                aria-label="선택 지우기"
+                data-i18n-attr="aria-label:form.autocomplete_clear"
+                hidden
+              >×</button>
+            </div>
+            <input id="department_id" name="department_id" type="hidden" />
+            <div id="department-list" class="autocomplete__list" role="listbox" hidden></div>
+          </div>
         </div>
 
         <div class="field">

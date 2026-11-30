@@ -475,5 +475,12 @@
   "me.question_saved": "已保存{@term.security_question}。",
   "me.question_missing": "您还没有设置{@term.security_question}。请点击“{@term.security_question}”进行设置。没有问题的话，忘记密码时将无法重置。",
   "me.question_current": "{@term.security_question}：{question}",
-  "me.question_locked": "由于已通过该问题重置密码，从 {date} 起才能修改。"
+  "me.question_locked": "由于已通过该问题重置密码，从 {date} 起才能修改。",
+  "term.department": "专业",
+  "field.department_optional": "专业（可选）",
+  "form.school_search_placeholder": "输入2个以上字符搜索学校",
+  "form.department_search_placeholder": "输入2个以上字符搜索专业",
+  "form.department_need_school": "请先选择学校",
+  "form.autocomplete_empty": "没有匹配的结果。",
+  "form.autocomplete_clear": "清除选择"
 }

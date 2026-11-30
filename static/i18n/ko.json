@@ -475,5 +475,12 @@
   "me.question_saved": "{@term.security_question}을 저장했어요.",
   "me.question_missing": "아직 {@term.security_question}이 없어요. \"{@term.security_question}\"을 눌러 등록해 두세요. 질문이 없으면 비밀번호를 잊었을 때 재설정할 수 없어요.",
   "me.question_current": "{@term.security_question}: {question}",
-  "me.question_locked": "질문으로 비밀번호가 재설정돼서 {date}부터 바꿀 수 있어요."
+  "me.question_locked": "질문으로 비밀번호가 재설정돼서 {date}부터 바꿀 수 있어요.",
+  "term.department": "학과",
+  "field.department_optional": "학과 (선택)",
+  "form.school_search_placeholder": "학교명 2글자 이상 입력",
+  "form.department_search_placeholder": "학과명 2글자 이상 입력",
+  "form.department_need_school": "먼저 학교를 선택해 주세요",
+  "form.autocomplete_empty": "일치하는 항목이 없어요.",
+  "form.autocomplete_clear": "선택 지우기"
 }

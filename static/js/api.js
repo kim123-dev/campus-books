@@ -509,9 +509,14 @@ export function updateMe(data) {
 
 // ---------- 학교 ----------
 
-/** 고를 수 있는(활성) 학교 목록. 로그인 없이도 된다. */
-export function listSchools() {
-  return request("/schools");
+/** 고를 수 있는(활성) 학교 목록·검색. params: { q?, limit? } */
+export function listSchools(params) {
+  return request("/schools", { query: params });
+}
+
+/** 특정 학교의 활성 학과 목록·검색. params: { q?, limit? } */
+export function listDepartments(schoolId, params) {
+  return request(`/schools/${encodeURIComponent(schoolId)}/departments`, { query: params });
 }
 
 /** 내 학교 { school: {id, name} | null, changeable_at } */

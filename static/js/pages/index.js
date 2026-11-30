@@ -1,9 +1,10 @@
 // 목록 화면: 필터 → API 호출 → 카드 그리기 → 페이지 이동.
 // 필터와 페이지는 주소창(?q=...&page=2)에 저장한다. 새로고침, 뒤로 가기, 링크 공유에도 같은 결과가 나오게 하기 위해서다.
-import { getMySchool, listPosts, listSchools } from "../api.js";
+import { getMySchool, listDepartments, listPosts, listSchools } from "../api.js";
 import { renderHeader } from "../auth.js";
 import { t } from "../i18n.js";
 import { showInstallGuide } from "../pwa.js";
+import { createAutocomplete } from "../school-picker.js";
 import {
   clearFormErrors,
   el,
@@ -18,7 +19,7 @@ import {
 import { createWishlistButton } from "../wishlist-button.js";
 
 const PAGE_SIZE = 10;
-const FILTER_KEYS = ["q", "school_id", "status", "course_name", "min_price", "max_price"];
+const FILTER_KEYS = ["q", "school_id", "department_id", "status", "course_name", "min_price", "max_price"];
 // 홈의 학교 안내를 닫았는지(이 브라우저에만 기록).
 const SCHOOL_HINT_KEY = "campus-books.school-hint-dismissed";
 // "필터" 버튼 안에 접어 두는 조건. 검색어(q)는 항상 보이는 한 줄 검색창에 있다.
@@ -68,8 +69,89 @@ form.addEventListener("submit", (event) => {
 
 document.getElementById("filter-reset").addEventListener("click", () => {
   form.reset();
+  schoolPicker.clear({ notify: false });
+  deptPicker.setDisabled(true, t("form.department_need_school"));
   navigate({}, 1);
 });
+
+// 학교·학과 검색형 자동완성: 2글자 이상 입력 시 250ms 디바운스 후 조회, 학교가 바뀌면 학과를 초기화한다.
+const deptPicker = createAutocomplete({
+  input: document.getElementById("department-search"),
+  hiddenInput: form.elements.department_id,
+  listEl: document.getElementById("department-list"),
+  clearBtn: document.getElementById("department-clear"),
+  emptyText: t("form.autocomplete_empty"),
+  fetchItems: async (q) => {
+    const schoolId = form.elements.school_id.value;
+    if (!schoolId) return [];
+    const { items } = await listDepartments(schoolId, { q, limit: 30 });
+    return items;
+  },
+});
+
+const schoolPicker = createAutocomplete({
+  input: document.getElementById("school-search"),
+  hiddenInput: form.elements.school_id,
+  listEl: document.getElementById("school-list"),
+  clearBtn: document.getElementById("school-clear"),
+  emptyText: t("form.autocomplete_empty"),
+  fetchItems: async (q) => {
+    const { items } = await listSchools({ q, limit: 30 });
+    return items;
+  },
+  onSelect: () => {
+    deptPicker.clear({ notify: false });
+    deptPicker.setDisabled(false, t("form.department_search_placeholder"));
+  },
+  onClear: () => {
+    deptPicker.setDisabled(true, t("form.department_need_school"));
+  },
+});
+
+// URL 쿼리(school_id, department_id)로 새로고침했을 때 입력창에 이름을 복원하기 위한 캐시
+let cachedSchoolsById = null;
+const cachedDeptsBySchool = new Map();
+
+async function syncPickersFromUrl(filters) {
+  const schoolId = filters.school_id ?? "";
+  const deptId = filters.department_id ?? "";
+  if (!schoolId) {
+    schoolPicker.clear({ notify: false });
+    deptPicker.setDisabled(true, t("form.department_need_school"));
+    return;
+  }
+  const currentSchool = schoolPicker.getSelected();
+  if (!currentSchool || String(currentSchool.id) !== schoolId) {
+    try {
+      if (cachedSchoolsById === null) {
+        const { items } = await listSchools();
+        cachedSchoolsById = new Map(items.map((s) => [String(s.id), s]));
+      }
+      const matchedSchool = cachedSchoolsById.get(schoolId);
+      if (matchedSchool) schoolPicker.select(matchedSchool, { notify: false });
+    } catch {
+      // 이름을 못 찾아도 hidden input의 school_id로 필터는 동작한다.
+    }
+  }
+  deptPicker.setDisabled(false, t("form.department_search_placeholder"));
+  if (!deptId) {
+    deptPicker.clear({ notify: false });
+    return;
+  }
+  const currentDept = deptPicker.getSelected();
+  if (!currentDept || String(currentDept.id) !== deptId) {
+    try {
+      if (!cachedDeptsBySchool.has(schoolId)) {
+        const { items } = await listDepartments(schoolId);
+        cachedDeptsBySchool.set(schoolId, new Map(items.map((d) => [String(d.id), d])));
+      }
+      const matchedDept = cachedDeptsBySchool.get(schoolId).get(deptId);
+      if (matchedDept) deptPicker.select(matchedDept, { notify: false });
+    } catch {
+      // 이름을 못 찾아도 hidden input의 department_id로 필터는 동작한다.
+    }
+  }
+}
 
 // ---------- 필터 접기 ----------
 // PC·모바일 모두 검색창 한 줄만 보이고, 필터 버튼을 누르면 판매 상태·과목명·가격 칸이 펼쳐진다.
@@ -111,18 +193,12 @@ safely("필터 아이콘", () => filterToggle.replaceChildren(icon("filter"), el
 // 아이폰 Safari에서 처음 열었을 때만 "홈 화면에 추가" 안내를 목록 위에 보여준다.
 safely("홈 화면 추가 안내", () => showInstallGuide(document.querySelector("main")));
 
-// 학교 선택 목록. 학교 이름은 번역하지 않는다. 목록을 받지 못하면 "전체"만 남는다.
-// 글 목록은 이것을 기다리지 않는다. 받은 뒤 주소의 school_id를 칸에 다시 채운다.
-// 학교 개수를 돌려준다(고를 학교가 없으면 학교 안내를 띄우지 않으려고 쓴다).
+// 학교가 하나 이상 있는지 확인(학교 안내 표시 여부 판단용). 목록 로딩은 기다리지 않는다.
 const schoolsReady = safely(
-  "학교 목록",
+  "학교 확인",
   () =>
-    listSchools()
-      .then(({ items }) => {
-        form.elements.school_id.append(...items.map((school) => el("option", { value: String(school.id), text: school.name })));
-        form.elements.school_id.value = readUrl().filters.school_id ?? "";
-        return items.length;
-      })
+    listSchools({ limit: 1 })
+      .then(({ items }) => items.length)
       .catch(() => 0),
   Promise.resolve(0),
 );
@@ -157,6 +233,7 @@ function readForm() {
 function fillForm(filters) {
   for (const key of FILTER_KEYS) form.elements.namedItem(key).value = filters[key] ?? "";
   form.elements.namedItem(SHOW_SOLD_KEY).checked = filters[SHOW_SOLD_KEY] === "1";
+  syncPickersFromUrl(filters);
 }
 
 // 화면 조건 → API 조건. 서버 기본은 판매 완료 포함이므로, 홈은 체크가 꺼져 있으면 include_sold=false를 보낸다.
