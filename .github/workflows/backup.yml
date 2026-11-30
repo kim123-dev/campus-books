@@ -24,6 +24,17 @@ jobs:
           INPUT_INCLUDE_UPLOADS: ${{ inputs.include_uploads }}
         run: |
           set -euo pipefail
+
+          # 시크릿 누락 시 값 자체는 출력하지 않고 빠진 항목 이름만 명확히 알린다.
+          if [ -z "${APP_URL:-}" ]; then
+            echo "::error::GitHub Repository Secret 'APP_URL'이 비어 있습니다. Settings -> Secrets and variables -> Actions -> Repository secrets를 확인해 주세요."
+            exit 1
+          fi
+          if [ -z "${BACKUP_TOKEN:-}" ]; then
+            echo "::error::GitHub Repository Secret 'BACKUP_TOKEN'이 비어 있습니다. Settings -> Secrets and variables -> Actions -> Repository secrets를 확인해 주세요."
+            exit 1
+          fi
+
           BASE_URL="${APP_URL%/}"
 
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
