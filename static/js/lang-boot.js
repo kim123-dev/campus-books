@@ -63,11 +63,11 @@
   root.setAttribute("lang", lang);
   if (LANG_SWITCH_ENABLED) root.setAttribute("data-lang-switch", "");
 
-  // 사전을 미리 받기 시작한다. i18n.js가 같은 주소를 fetch하면 받아 둔 응답을 쓴다.
+  // 사전을 미리 받기 시작한다. i18n.js가 같은 주소를 기본 credentials(same-origin)로 fetch하므로
+  // crossOrigin을 붙이지 않아야 브라우저가 미리 받은 응답을 재사용한다.
   var preload = document.createElement("link");
   preload.rel = "preload";
   preload.as = "fetch";
-  preload.crossOrigin = "anonymous";
   preload.href = "/static/i18n/" + lang + ".json";
   document.head.appendChild(preload);
 

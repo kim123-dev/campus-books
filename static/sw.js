@@ -36,9 +36,10 @@ self.addEventListener("activate", (event) => {
         Promise.all(
           names.filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME).map((name) => caches.delete(name)),
         ),
-      )
-      .then(() => self.clients.claim()),
+      ),
   );
+  // clients.claim()은 쓰지 않는다. 이미 옛 HTML로 열려 로딩 중인 탭을 새 서비스 워커가 중간에 가로채면
+  // 옛 HTML과 새 JS가 섞여 초기화가 깨질 수 있기 때문이다. 다음 화면 이동부터 새 버전이 통째로 쓰인다.
 });
 
 self.addEventListener("fetch", (event) => {

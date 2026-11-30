@@ -17,6 +17,12 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Campus Books" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="modulepreload" href="/static/js/i18n.js" />
+    <link rel="modulepreload" href="/static/js/api.js" />
+    <link rel="modulepreload" href="/static/js/auth.js" />
+    <link rel="modulepreload" href="/static/js/ui.js" />
+    <link rel="modulepreload" href="/static/js/token.js" />
+    <link rel="modulepreload" href="/static/js/school-picker.js" />
     <script type="module" src="/static/js/pwa.js"></script>
     <script type="module" src="/static/js/pages/index.js"></script>
   </head>
@@ -157,7 +163,7 @@
         </div>
       </form>
 
-      <p id="result-summary" class="result-summary" aria-live="polite"></p>
+      <p id="result-summary" class="result-summary" aria-live="polite" data-i18n="common.loading">불러오는 중…</p>
       <!-- 글이 하나도 없을 때만 보인다. 글쓰기 화면이 비로그인 사용자를 로그인 화면으로 보내고, 로그인 뒤 돌아온다. -->
       <p id="empty-actions" class="empty-actions" hidden>
         <a class="button button--primary" data-i18n="home.first_post" href="/static/post-form.html">첫 교재 올리기</a>

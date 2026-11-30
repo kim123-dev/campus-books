@@ -74,39 +74,52 @@ document.getElementById("filter-reset").addEventListener("click", () => {
   navigate({}, 1);
 });
 
-// 학교·학과 검색형 자동완성: 2글자 이상 입력 시 250ms 디바운스 후 조회, 학교가 바뀌면 학과를 초기화한다.
-const deptPicker = createAutocomplete({
-  input: document.getElementById("department-search"),
-  hiddenInput: form.elements.department_id,
-  listEl: document.getElementById("department-list"),
-  clearBtn: document.getElementById("department-clear"),
-  emptyText: t("form.autocomplete_empty"),
-  fetchItems: async (q) => {
-    const schoolId = form.elements.school_id.value;
-    if (!schoolId) return [];
-    const { items } = await listDepartments(schoolId, { q, limit: 10 });
-    return items;
-  },
-});
+// 학교·학과 자동완성 초기화가 실패(예: 캐시된 옛 HTML과 어긋남)해도 목록 로딩은 멈추지 않게 빈 구현으로 대체한다.
+const NOOP_PICKER = { clear() {}, setDisabled() {}, getSelected: () => null, select() {} };
 
-const schoolPicker = createAutocomplete({
-  input: document.getElementById("school-search"),
-  hiddenInput: form.elements.school_id,
-  listEl: document.getElementById("school-list"),
-  clearBtn: document.getElementById("school-clear"),
-  emptyText: t("form.autocomplete_empty"),
-  fetchItems: async (q) => {
-    const { items } = await listSchools({ q, limit: 10 });
-    return items;
-  },
-  onSelect: () => {
-    deptPicker.clear({ notify: false });
-    deptPicker.setDisabled(false, t("form.department_search_placeholder"));
-  },
-  onClear: () => {
-    deptPicker.setDisabled(true, t("form.department_need_school"));
-  },
-});
+// 학교·학과 검색형 자동완성: 2글자 이상 입력 시 250ms 디바운스 후 조회, 학교가 바뀌면 학과를 초기화한다.
+const deptPicker = safely(
+  "학과 자동완성",
+  () =>
+    createAutocomplete({
+      input: document.getElementById("department-search"),
+      hiddenInput: form.elements.department_id,
+      listEl: document.getElementById("department-list"),
+      clearBtn: document.getElementById("department-clear"),
+      emptyText: t("form.autocomplete_empty"),
+      fetchItems: async (q) => {
+        const schoolId = form.elements.school_id?.value;
+        if (!schoolId) return [];
+        const { items } = await listDepartments(schoolId, { q, limit: 10 });
+        return items;
+      },
+    }),
+  NOOP_PICKER,
+);
+
+const schoolPicker = safely(
+  "학교 자동완성",
+  () =>
+    createAutocomplete({
+      input: document.getElementById("school-search"),
+      hiddenInput: form.elements.school_id,
+      listEl: document.getElementById("school-list"),
+      clearBtn: document.getElementById("school-clear"),
+      emptyText: t("form.autocomplete_empty"),
+      fetchItems: async (q) => {
+        const { items } = await listSchools({ q, limit: 10 });
+        return items;
+      },
+      onSelect: () => {
+        deptPicker.clear({ notify: false });
+        deptPicker.setDisabled(false, t("form.department_search_placeholder"));
+      },
+      onClear: () => {
+        deptPicker.setDisabled(true, t("form.department_need_school"));
+      },
+    }),
+  NOOP_PICKER,
+);
 
 // URL 쿼리(school_id, department_id)로 새로고침했을 때 단일 조회로 이름만 복원한다(전체 목록 조회 금지).
 async function syncPickersFromUrl(filters) {
@@ -147,6 +160,7 @@ async function syncPickersFromUrl(filters) {
 
 /** 학교·학과 필터가 걸려 있으면 검색창 아래에 칩을 보여준다. 학교 ×는 둘 다, 학과 ×는 학과만 해제한다. */
 function renderActiveChips(filters) {
+  if (!activeChips) return;
   const chips = [];
   const selectedSchool = schoolPicker.getSelected();
   const selectedDept = deptPicker.getSelected();
@@ -266,16 +280,23 @@ function readUrl() {
 function readForm() {
   const filters = {};
   for (const key of FILTER_KEYS) {
-    const value = String(form.elements.namedItem(key).value).trim();
+    const field = form.elements.namedItem(key);
+    if (!field) continue;
+    const value = String(field.value).trim();
     if (value) filters[key] = value;
   }
-  if (form.elements.namedItem(SHOW_SOLD_KEY).checked) filters[SHOW_SOLD_KEY] = "1";
+  const showSold = form.elements.namedItem(SHOW_SOLD_KEY);
+  if (showSold?.checked) filters[SHOW_SOLD_KEY] = "1";
   return filters;
 }
 
 function fillForm(filters) {
-  for (const key of FILTER_KEYS) form.elements.namedItem(key).value = filters[key] ?? "";
-  form.elements.namedItem(SHOW_SOLD_KEY).checked = filters[SHOW_SOLD_KEY] === "1";
+  for (const key of FILTER_KEYS) {
+    const field = form.elements.namedItem(key);
+    if (field) field.value = filters[key] ?? "";
+  }
+  const showSold = form.elements.namedItem(SHOW_SOLD_KEY);
+  if (showSold) showSold.checked = filters[SHOW_SOLD_KEY] === "1";
   syncPickersFromUrl(filters);
 }
 
@@ -346,24 +367,40 @@ function saveSchoolHintDismissed() {
 
 // ---------- 불러오기와 그리기 ----------
 
+// 로그인 확인(/users/me)이 늦어져도 목록이 빈 화면으로 멈추지 않도록 최대 대기 시간을 둔다.
+const ME_WAIT_MS = 600;
+const ME_PENDING = Symbol("me-pending");
+
 async function load() {
   const { filters, page } = readUrl();
   const requestId = ++latestRequestId;
 
   // 학교 목록이 아직 없으면 학교 칸은 "전체"로 보이고, 목록이 도착하면 다시 채워진다(위 학교 목록 단계).
-  fillForm(filters);
-  showFilterCount(filters);
-  clearFormErrors(form, filterError);
+  safely("필터 채우기", () => fillForm(filters));
+  safely("필터 개수", () => showFilterCount(filters));
+  safely("오류 초기화", () => clearFormErrors(form, filterError));
   summary.textContent = t("common.loading");
   emptyActions.hidden = true;
   list.replaceChildren();
   pagination.replaceChildren();
 
   try {
-    // 헤더의 로그인 확인은 실패해도 null을 돌려주므로 함께 기다려도 목록이 막히지 않는다.
-    const [data, me] = await Promise.all([listPosts({ ...toApiParams(filters), page, size: PAGE_SIZE }), mePromise]);
+    const data = await listPosts({ ...toApiParams(filters), page, size: PAGE_SIZE });
     if (requestId !== latestRequestId) return;
-    render(data, filters, me);
+    // 로그인 확인이 이미 끝났거나 금방 끝나면 한 번에 그리고, 느리면 먼저 목록을 보여준 뒤 로그인 정보가 도착할 때 갱신한다.
+    const meOrPending = await Promise.race([
+      mePromise,
+      new Promise((resolve) => setTimeout(() => resolve(ME_PENDING), ME_WAIT_MS)),
+    ]);
+    if (requestId !== latestRequestId) return;
+    if (meOrPending === ME_PENDING) {
+      render(data, filters, null);
+      mePromise.then((me) => {
+        if (me !== null && requestId === latestRequestId) render(data, filters, me);
+      });
+    } else {
+      render(data, filters, meOrPending);
+    }
   } catch (error) {
     if (requestId !== latestRequestId) return;
     summary.textContent = "";
