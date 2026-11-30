@@ -35,16 +35,18 @@
           <!-- 검색창 한 줄 + 검색·필터 버튼. 필터 버튼을 누르면 아래 칸이 펼쳐진다. (PC·모바일 같은 구조) -->
           <div class="filter-form__search-row">
             <input id="q" name="q" type="search" maxlength="100" placeholder="교재명, 과목명" enterkeyhint="search" data-i18n-attr="placeholder:home.search_placeholder" />
-            <button type="submit" id="search-button" class="button button--primary filter-form__icon-button" aria-label="검색" data-i18n-attr="aria-label:common.search"><span data-i18n="common.search">검색</span></button>
+            <button type="submit" id="search-button" class="button button--primary filter-form__icon-button" aria-label="검색" data-i18n-attr="aria-label:common.search"><svg class="icon icon--search" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg></button>
             <button
               type="button"
               id="filter-toggle"
               class="button filter-form__toggle"
               aria-expanded="false"
               aria-controls="filter-more"
-            ><span data-i18n="term.filter">필터</span></button>
+            ><svg class="icon icon--filter" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span data-i18n="term.filter">필터</span></button>
           </div>
           <p class="field-error" data-error-for="q" hidden></p>
+          <!-- 학교·학과 필터가 걸려 있으면 검색창 바로 아래에 칩으로 보여주고 ×로 즉시 해제한다. -->
+          <div id="active-filter-chips" class="active-chips" hidden></div>
         </div>
 
         <div id="filter-more" class="filter-form__more">

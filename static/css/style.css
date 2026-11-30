@@ -4321,3 +4321,39 @@ a.button {
   color: var(--color-muted);
   font-size: var(--text-sm);
 }
+
+/* 홈 활성 필터 칩 (학교·학과, 터치 영역 44px 이상, 포인트 색 #5B3FD6) */
+.active-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.active-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #5b3fd6;
+  border-radius: var(--radius-pill);
+  background: rgba(91, 63, 214, 0.08);
+  color: #5b3fd6;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.active-chip:hover,
+.active-chip:focus-visible {
+  background: rgba(91, 63, 214, 0.15);
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.active-chip__x {
+  font-size: 16px;
+  line-height: 1;
+}

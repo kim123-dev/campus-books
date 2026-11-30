@@ -10,7 +10,6 @@ import {
   el,
   EMPTY_POSTS_IMAGE,
   EMPTY_SEARCH_IMAGE,
-  icon,
   renderEmptyState,
   renderPagination,
   renderPostCard,
@@ -34,6 +33,7 @@ const emptyActions = document.getElementById("empty-actions");
 const list = document.getElementById("post-list");
 const pagination = document.getElementById("pagination");
 const filterToggle = document.getElementById("filter-toggle");
+const activeChips = document.getElementById("active-filter-chips");
 const filterCount = el("span", { className: "count-badge filter-form__count", attrs: { "aria-hidden": "true" }, hidden: true });
 
 // 응답이 늦게 도착한 이전 요청이 최신 결과를 덮어쓰지 않도록 요청마다 번호를 붙인다.
@@ -115,6 +115,7 @@ async function syncPickersFromUrl(filters) {
   if (!schoolId) {
     schoolPicker.clear({ notify: false });
     deptPicker.setDisabled(true, t("form.department_need_school"));
+    renderActiveChips(filters);
     return;
   }
   const currentSchool = schoolPicker.getSelected();
@@ -129,6 +130,7 @@ async function syncPickersFromUrl(filters) {
   deptPicker.setDisabled(false, t("form.department_search_placeholder"));
   if (!deptId) {
     deptPicker.clear({ notify: false });
+    renderActiveChips(filters);
     return;
   }
   const currentDept = deptPicker.getSelected();
@@ -140,6 +142,59 @@ async function syncPickersFromUrl(filters) {
       // 이름을 못 찾아도 hidden input의 department_id로 필터는 동작한다.
     }
   }
+  renderActiveChips(filters);
+}
+
+/** 학교·학과 필터가 걸려 있으면 검색창 아래에 칩을 보여준다. 학교 ×는 둘 다, 학과 ×는 학과만 해제한다. */
+function renderActiveChips(filters) {
+  const chips = [];
+  const selectedSchool = schoolPicker.getSelected();
+  const selectedDept = deptPicker.getSelected();
+
+  if (filters.school_id && selectedSchool && String(selectedSchool.id) === String(filters.school_id)) {
+    const chip = el(
+      "button",
+      {
+        type: "button",
+        className: "active-chip",
+        attrs: { "aria-label": `${selectedSchool.name} ${t("form.autocomplete_clear")}` },
+      },
+      el("span", { text: selectedSchool.name }),
+      el("span", { className: "active-chip__x", text: "×", attrs: { "aria-hidden": "true" } }),
+    );
+    chip.addEventListener("click", () => {
+      const next = { ...readUrl().filters };
+      delete next.school_id;
+      delete next.department_id;
+      schoolPicker.clear({ notify: false });
+      deptPicker.setDisabled(true, t("form.department_need_school"));
+      navigate(next, 1);
+    });
+    chips.push(chip);
+  }
+
+  if (filters.department_id && selectedDept && String(selectedDept.id) === String(filters.department_id)) {
+    const chip = el(
+      "button",
+      {
+        type: "button",
+        className: "active-chip",
+        attrs: { "aria-label": `${selectedDept.name} ${t("form.autocomplete_clear")}` },
+      },
+      el("span", { text: selectedDept.name }),
+      el("span", { className: "active-chip__x", text: "×", attrs: { "aria-hidden": "true" } }),
+    );
+    chip.addEventListener("click", () => {
+      const next = { ...readUrl().filters };
+      delete next.department_id;
+      deptPicker.clear({ notify: false });
+      navigate(next, 1);
+    });
+    chips.push(chip);
+  }
+
+  activeChips.replaceChildren(...chips);
+  activeChips.hidden = chips.length === 0;
 }
 
 // ---------- 필터 접기 ----------
@@ -175,9 +230,8 @@ load();
 
 // ---------- 목록과 따로 도는 초기화 ----------
 
-// 아이콘은 HTML에 적어 둔 글자("검색", "필터")를 바꾼다. 실패하면 글자가 그대로 남는다.
-safely("검색 아이콘", () => document.getElementById("search-button").replaceChildren(icon("search")));
-safely("필터 아이콘", () => filterToggle.replaceChildren(icon("filter"), el("span", { text: t("term.filter") }), filterCount));
+// 검색·필터 아이콘은 HTML에 인라인 SVG로 처음부터 그려 레이아웃 이동을 막는다. 여기서는 배지만 붙인다.
+safely("필터 배지", () => filterToggle.append(filterCount));
 
 // 아이폰 Safari에서 처음 열었을 때만 "홈 화면에 추가" 안내를 목록 위에 보여준다.
 safely("홈 화면 추가 안내", () => showInstallGuide(document.querySelector("main")));
