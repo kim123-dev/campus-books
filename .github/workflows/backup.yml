@@ -1,0 +1,82 @@
+name: Daily Production Backup
+
+on:
+  schedule:
+    # 매일 새벽 04:00 KST (19:00 UTC). 매주 일요일(토요일 19:00 UTC)에는 사진 볼륨도 함께 백업한다.
+    - cron: "0 19 * * *"
+  workflow_dispatch:
+    inputs:
+      include_uploads:
+        description: "사진 볼륨(/data/uploads)도 함께 백업"
+        type: boolean
+        default: true
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Trigger backup and poll status
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_INCLUDE_UPLOADS: ${{ inputs.include_uploads }}
+        run: |
+          set -euo pipefail
+          BASE_URL="${APP_URL%/}"
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            INCLUDE_UPLOADS="$INPUT_INCLUDE_UPLOADS"
+          else
+            # 19:00 UTC 토요일(date +%u == 6)은 KST 일요일 04:00
+            if [ "$(date -u +%u)" = "6" ]; then
+              INCLUDE_UPLOADS="true"
+            else
+              INCLUDE_UPLOADS="false"
+            fi
+          fi
+
+          echo "Triggering backup (include_uploads=${INCLUDE_UPLOADS})..."
+          HTTP_CODE=$(curl -sS -o trigger.json -w "%{http_code}" \
+            -X POST "${BASE_URL}/internal/backup" \
+            -H "Content-Type: application/json" \
+            -H "X-Backup-Token: ${BACKUP_TOKEN}" \
+            -d "{\"include_uploads\": ${INCLUDE_UPLOADS}}")
+          cat trigger.json
+          echo ""
+
+          if [ "$HTTP_CODE" != "202" ]; then
+            echo "Backup trigger failed with HTTP ${HTTP_CODE}"
+            exit 1
+          fi
+
+          # 최대 6분(5초 × 72회) 동안 완료 상태를 폴링한다.
+          for i in $(seq 1 72); do
+            sleep 5
+            STATUS_CODE=$(curl -sS -o status.json -w "%{http_code}" \
+              "${BASE_URL}/internal/backup/status" \
+              -H "X-Backup-Token: ${BACKUP_TOKEN}")
+            if [ "$STATUS_CODE" != "200" ]; then
+              echo "Status check failed with HTTP ${STATUS_CODE}"
+              cat status.json
+              exit 1
+            fi
+
+            STATE=$(python3 -c 'import json; print(json.load(open("status.json"))["status"])')
+            echo "[poll ${i}] status=${STATE}"
+            if [ "$STATE" = "succeeded" ]; then
+              cat status.json
+              echo ""
+              exit 0
+            fi
+            if [ "$STATE" = "failed" ]; then
+              cat status.json
+              echo ""
+              echo "Backup failed!"
+              exit 1
+            fi
+          done
+
+          echo "Backup timed out after 6 minutes."
+          exit 1
