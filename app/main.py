@@ -1,15 +1,18 @@
+import html
 import logging
 import mimetypes
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI, Request, status
-from fastapi.responses import JSONResponse, RedirectResponse, Response
+from fastapi import Depends, FastAPI, Request, status
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from sqlalchemy.orm import Session
 
 import app.models  # noqa: F401  모델을 등록해야 create_all이 테이블을 만든다.
 from app.core.config import get_settings
-from app.core.database import Base, SessionLocal, engine
+from app.core.database import Base, SessionLocal, engine, get_db
 from app.core.exceptions import (
     AuthenticationError,
     BadRequestError,
@@ -21,7 +24,8 @@ from app.core.exceptions import (
     TooManyRequestsError,
     UnprocessableError,
 )
-from app.core.static_assets import StaticAssets
+from app.core.static_assets import NO_CACHE, StaticAssets
+from app.models import Post
 from app.routers import (
     admin,
     admin_content,
@@ -129,9 +133,60 @@ async def reject_large_upload(
             )
     return await call_next(request)
 
+static_assets = StaticAssets(directory=STATIC_DIR, html=True)
+POST_HTML_TEMPLATE = (STATIC_DIR / "post.html").read_text(encoding="utf-8")
+
+
+def _request_origin(request: Request) -> str:
+    """프록시(Railway 등) 뒤에서도 https://도메인 형태의 절대 주소를 만든다."""
+    proto = request.headers.get("x-forwarded-proto", request.url.scheme).split(",")[0].strip()
+    host = request.headers.get("x-forwarded-host", request.headers.get("host", request.url.netloc)).split(",")[0].strip()
+    return f"{proto}://{host}" if host else ""
+
+
+def _build_post_og_tags(request: Request, post: Post) -> str:
+    origin = _request_origin(request)
+    title = f"{post.title} | Campus Books"
+    price_text = "무료 나눔" if post.price == 0 else f"{post.price:,}원"
+    school_name = post.school["name"] if isinstance(post.school, dict) else getattr(post.school, "name", None)
+    desc = f"{price_text} · {school_name}" if school_name else price_text
+    image_path = f"/images/{post.images[0].filename}" if post.images else "/static/img/icon-512.png"
+    image_url = f"{origin}{image_path}"
+    page_url = f"{origin}/static/post.html?id={post.id}"
+    pairs = [
+        ("og:type", "article"),
+        ("og:site_name", "Campus Books"),
+        ("og:title", title),
+        ("og:description", desc),
+        ("og:image", image_url),
+        ("og:url", page_url),
+    ]
+    return "\n".join(
+        f'    <meta property="{prop}" content="{html.escape(val, quote=True)}" />' for prop, val in pairs
+    )
+
+
+# 카카오톡·문자 공유 시 미리보기 카드가 뜨도록 ?id=가 있는 글 상세 HTML에만 OG 메타 태그를 서버에서 끼워 넣는다.
+# id가 없거나 삭제·미존재 글이면 원본 정적 HTML 그대로 돌려주어 삭제된 글 내용이 미리보기에 노출되지 않게 한다.
+@app.get("/static/post.html", include_in_schema=False)
+async def post_detail_page(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    id: str | None = None,
+) -> Response:
+    if id is None or not id.isdigit() or int(id) < 1:
+        return await static_assets.get_response("post.html", request.scope)
+    post = db.get(Post, int(id))
+    if post is None or getattr(post, "is_hidden", False):
+        return await static_assets.get_response("post.html", request.scope)
+    og_block = _build_post_og_tags(request, post)
+    rendered = POST_HTML_TEMPLATE.replace("</head>", f"{og_block}\n  </head>", 1)
+    return HTMLResponse(rendered, headers={"Cache-Control": NO_CACHE})
+
+
 # 프론트 화면은 API와 같은 서버(같은 출처)에서 제공해 CORS 설정 없이 API를 호출한다.
 # API 경로와 섞이지 않도록 /static 아래에만 둔다. Cache-Control과 서비스 워커 버전은 StaticAssets가 정한다.
-app.mount("/static", StaticAssets(directory=STATIC_DIR, html=True), name="static")
+app.mount("/static", static_assets, name="static")
 
 
 # 주소창에 서버 주소만 입력해도 목록 화면이 열리게 한다. API 문서에는 노출하지 않는다.

@@ -27,6 +27,7 @@ import {
   el,
   formatDate,
   formatPrice,
+  icon,
   readPostIdFromUrl,
   safeImageUrl,
   setErrorText,
@@ -169,12 +170,18 @@ function renderDetail(post) {
     : el("p", { className: "post-detail__description post-detail__description--empty", text: t("post.no_description") });
 
   const heart = renderWishlistButton(post);
+  const share = renderShareButton(post);
   const contact = renderContact(post);
   // replaceChildren은 null을 건너뛰지 않으므로, 연락 영역이 없을 때를 대비해 걸러낸다.
   detail.replaceChildren(
     ...[
       renderGallery(post),
-      el("div", { className: "post-detail__top" }, statusBadge(post.status), heart),
+      el(
+        "div",
+        { className: "post-detail__top" },
+        statusBadge(post.status),
+        el("div", { className: "post-detail__top-actions" }, ...[share, heart].filter(Boolean)),
+      ),
       el("h1", { className: "post-detail__title", text: post.title }),
       el("p", { className: "post-detail__price", text: formatPrice(post.price) }),
       info,
@@ -327,6 +334,70 @@ function renderWishlistButton(post) {
   if (post.is_seller_blocked === true) return null;
   if (post.status === "SOLD" && post.is_wishlisted !== true) return null;
   return createWishlistButton(post, { className: "wish-button--detail" });
+}
+
+let shareToastTimer = null;
+
+function showShareToast(message) {
+  let toast = document.getElementById("share-toast");
+  if (!toast) {
+    toast = el("p", { className: "toast toast--info", attrs: { id: "share-toast", role: "status", "aria-live": "polite" } });
+    document.body.append(toast);
+  }
+  toast.textContent = message;
+  toast.hidden = false;
+  clearTimeout(shareToastTimer);
+  shareToastTimer = setTimeout(() => {
+    toast.hidden = true;
+  }, 2400);
+}
+
+async function copyText(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const textarea = el("textarea", { attrs: { readonly: "" } });
+  textarea.value = text;
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.append(textarea);
+  textarea.select();
+  const ok = document.execCommand("copy");
+  textarea.remove();
+  if (!ok) throw new Error("copy failed");
+}
+
+function renderShareButton(post) {
+  const button = el(
+    "button",
+    {
+      type: "button",
+      className: "button share-button",
+      attrs: { id: "share-button", "aria-label": t("post.share") },
+    },
+    icon("share"),
+    el("span", { text: t("post.share") }),
+  );
+  button.addEventListener("click", async () => {
+    const url = window.location.href;
+    const summary = post.school ? `${formatPrice(post.price)} · ${post.school.name}` : formatPrice(post.price);
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: post.title, text: summary, url });
+        return;
+      } catch (error) {
+        if (error?.name === "AbortError") return;
+      }
+    }
+    try {
+      await copyText(url);
+      showShareToast(t("post.share_copied"));
+    } catch {
+      showShareToast(t("post.share_failed"));
+    }
+  });
+  return button;
 }
 
 /**

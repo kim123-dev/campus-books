@@ -4518,3 +4518,51 @@ a.button {
   border-color: #5b3fd6;
   box-shadow: var(--focus-ring);
 }
+
+/* 글 상세 공유 버튼 및 토스트 */
+.post-detail__top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.share-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-sub);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.share-button .icon {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.share-button:hover,
+.share-button:focus-visible {
+  border-color: #5b3fd6;
+  color: #5b3fd6;
+}
+
+.toast--info {
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: #191c21;
+  color: #ffffff;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2);
+}
