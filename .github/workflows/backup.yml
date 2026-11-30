@@ -16,7 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Trigger backup and poll status
+      - name: Trigger backup, poll status, and download files
+        id: run_backup
         env:
           APP_URL: ${{ secrets.APP_URL }}
           BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
@@ -63,6 +64,7 @@ jobs:
           fi
 
           # 최대 6분(5초 × 72회) 동안 완료 상태를 폴링한다.
+          DONE="false"
           for i in $(seq 1 72); do
             sleep 5
             STATUS_CODE=$(curl -sS -o status.json -w "%{http_code}" \
@@ -79,7 +81,8 @@ jobs:
             if [ "$STATE" = "succeeded" ]; then
               cat status.json
               echo ""
-              exit 0
+              DONE="true"
+              break
             fi
             if [ "$STATE" = "failed" ]; then
               cat status.json
@@ -89,5 +92,51 @@ jobs:
             fi
           done
 
-          echo "Backup timed out after 6 minutes."
-          exit 1
+          if [ "$DONE" != "true" ]; then
+            echo "Backup timed out after 6 minutes."
+            exit 1
+          fi
+
+          mkdir -p backup_out/db backup_out/uploads
+          DB_NAME=$(python3 -c 'import json; print(json.load(open("status.json"))["db_filename"] or "")')
+          UPLOADS_NAME=$(python3 -c 'import json; print(json.load(open("status.json"))["uploads_filename"] or "")')
+
+          curl -fsSL -H "X-Backup-Token: ${BACKUP_TOKEN}" \
+            "${BASE_URL}/internal/backup/download/db" \
+            -o "backup_out/db/${DB_NAME}"
+          echo "db_file=backup_out/db/${DB_NAME}" >> "$GITHUB_OUTPUT"
+          echo "db_name=${DB_NAME}" >> "$GITHUB_OUTPUT"
+
+          if [ -n "$UPLOADS_NAME" ]; then
+            curl -fsSL -H "X-Backup-Token: ${BACKUP_TOKEN}" \
+              "${BASE_URL}/internal/backup/download/uploads" \
+              -o "backup_out/uploads/${UPLOADS_NAME}"
+            echo "uploads_file=backup_out/uploads/${UPLOADS_NAME}" >> "$GITHUB_OUTPUT"
+            echo "uploads_name=${UPLOADS_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload DB backup artifact (30 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.run_backup.outputs.db_name }}
+          path: ${{ steps.run_backup.outputs.db_file }}
+          retention-days: 30
+
+      - name: Upload photos backup artifact (28 days)
+        if: steps.run_backup.outputs.uploads_file != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.run_backup.outputs.uploads_name }}
+          path: ${{ steps.run_backup.outputs.uploads_file }}
+          retention-days: 28
+
+      - name: Cleanup temporary backup files on server
+        if: always()
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
+        run: |
+          if [ -n "${APP_URL:-}" ] && [ -n "${BACKUP_TOKEN:-}" ]; then
+            curl -sS -X DELETE "${APP_URL%/}/internal/backup/files" \
+              -H "X-Backup-Token: ${BACKUP_TOKEN}" || true
+          fi

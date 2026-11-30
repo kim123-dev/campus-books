@@ -1,21 +1,20 @@
-"""운영 DB(pg_dump) 및 사진 볼륨(/data/uploads) 백업을 백그라운드로 실행해 Cloudflare R2에 올린다."""
+"""운영 DB(pg_dump) 및 사진 볼륨(/data/uploads) 백업을 백그라운드로 생성하고 다운로드 후 정리한다."""
 
 from __future__ import annotations
 
 import hmac
 import logging
+import shutil
 import subprocess
 import tarfile
 import tempfile
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
-
-import boto3
+from typing import Any, Literal
 
 from app.core.config import Settings
-from app.core.exceptions import AuthenticationError, BadRequestError, ConflictError, NotFoundError
+from app.core.exceptions import AuthenticationError, ConflictError, NotFoundError
 
 logger = logging.getLogger(__name__)
 
@@ -25,14 +24,16 @@ PG_DUMP_TIMEOUT_SECONDS = 300
 
 _lock = threading.Lock()
 _running = False
+_work_dir: Path | None = None
+_files: dict[str, Path | None] = {"db": None, "uploads": None}
 _state: dict[str, Any] = {
     "status": "idle",
     "started_at": None,
     "finished_at": None,
     "include_uploads": False,
-    "db_key": None,
+    "db_filename": None,
     "db_size_bytes": None,
-    "uploads_key": None,
+    "uploads_filename": None,
     "uploads_size_bytes": None,
     "error": None,
 }
@@ -52,24 +53,54 @@ def get_status() -> dict[str, Any]:
         return dict(_state)
 
 
+def _cleanup_work_dir_unlocked() -> None:
+    """이전 백업 임시 폴더를 안전하게 지운다(호출자가 _lock을 잡은 상태에서 사용)."""
+    global _work_dir
+    if _work_dir is not None:
+        shutil.rmtree(_work_dir, ignore_errors=True)
+        _work_dir = None
+    _files["db"] = None
+    _files["uploads"] = None
+
+
+def cleanup_files() -> None:
+    """GitHub Actions가 백업 파일을 내려받은 뒤 임시 파일을 지운다."""
+    with _lock:
+        if _running:
+            raise ConflictError("백업이 진행 중이라 임시 파일을 지울 수 없습니다.")
+        _cleanup_work_dir_unlocked()
+
+
 def reset_state() -> None:
-    """테스트 격리를 위해 백업 상태를 초기화한다."""
+    """테스트 격리를 위해 백업 상태와 임시 파일을 초기화한다."""
     global _running
     with _lock:
         _running = False
+        _cleanup_work_dir_unlocked()
         _state.update(
             {
                 "status": "idle",
                 "started_at": None,
                 "finished_at": None,
                 "include_uploads": False,
-                "db_key": None,
+                "db_filename": None,
                 "db_size_bytes": None,
-                "uploads_key": None,
+                "uploads_filename": None,
                 "uploads_size_bytes": None,
                 "error": None,
             }
         )
+
+
+def get_download_path(kind: Literal["db", "uploads"]) -> tuple[Path, str]:
+    """다운로드할 백업 파일 경로와 파일 이름을 돌려준다. 없으면 404."""
+    with _lock:
+        if _running:
+            raise ConflictError("백업이 아직 진행 중입니다.")
+        path = _files.get(kind)
+        if path is None or not path.is_file():
+            raise NotFoundError("다운로드할 백업 파일이 없습니다.")
+        return path, path.name
 
 
 def _pg_dump_url(database_url: str) -> str:
@@ -110,71 +141,46 @@ def archive_uploads(upload_dir: Path, output_path: Path) -> int:
     return output_path.stat().st_size
 
 
-def upload_file_to_r2(settings: Settings, local_path: Path, object_key: str) -> None:
-    """S3 호환 API로 Cloudflare R2에 백업 파일을 올린다."""
-    client = boto3.client(
-        "s3",
-        endpoint_url=settings.R2_ENDPOINT,
-        aws_access_key_id=settings.R2_ACCESS_KEY_ID,
-        aws_secret_access_key=settings.R2_SECRET_ACCESS_KEY,
-        region_name="auto",
-    )
-    client.upload_file(str(local_path), settings.R2_BUCKET, object_key)
-
-
-def _validate_r2_settings(settings: Settings) -> None:
-    missing = [
-        name
-        for name in ("R2_ENDPOINT", "R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY")
-        if not getattr(settings, name)
-    ]
-    if missing:
-        raise BadRequestError(f"R2 백업 설정이 빠져 있습니다: {', '.join(missing)}")
-
-
 def _execute_backup(settings: Settings, include_uploads: bool) -> None:
-    """백그라운드 스레드에서 실제 DB 덤프·사진 압축·R2 업로드를 수행하고 상태를 갱신한다."""
-    global _running
+    """백그라운드 스레드에서 DB 덤프·사진 압축을 수행하고 다운로드용 임시 경로를 보관한다."""
+    global _running, _work_dir
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H%M%S")
-    db_key = f"db/{stamp}.dump"
-    uploads_key = f"uploads/{stamp}.tar.gz" if include_uploads else None
-    db_size: int | None = None
-    uploads_size: int | None = None
+    tmp_dir = Path(tempfile.mkdtemp(prefix="campus-books-backup-"))
+    db_file = tmp_dir / f"db-{stamp}.dump"
+    uploads_file = tmp_dir / f"uploads-{stamp}.tar.gz" if include_uploads else None
 
     try:
-        with tempfile.TemporaryDirectory(prefix="campus-books-backup-") as tmp:
-            tmp_dir = Path(tmp)
-            db_file = tmp_dir / "db.dump"
-            db_size = run_pg_dump(settings.DATABASE_URL, db_file)
-            upload_file_to_r2(settings, db_file, db_key)
-
-            if include_uploads and uploads_key is not None:
-                uploads_file = tmp_dir / "uploads.tar.gz"
-                uploads_size = archive_uploads(Path(settings.UPLOAD_DIR), uploads_file)
-                upload_file_to_r2(settings, uploads_file, uploads_key)
+        db_size = run_pg_dump(settings.DATABASE_URL, db_file)
+        uploads_size: int | None = None
+        if include_uploads and uploads_file is not None:
+            uploads_size = archive_uploads(Path(settings.UPLOAD_DIR), uploads_file)
 
         with _lock:
+            _cleanup_work_dir_unlocked()
+            _work_dir = tmp_dir
+            _files["db"] = db_file
+            _files["uploads"] = uploads_file
             _state.update(
                 {
                     "status": "succeeded",
                     "finished_at": datetime.now(timezone.utc),
-                    "db_key": db_key,
+                    "db_filename": db_file.name,
                     "db_size_bytes": db_size,
-                    "uploads_key": uploads_key,
+                    "uploads_filename": uploads_file.name if uploads_file else None,
                     "uploads_size_bytes": uploads_size,
                     "error": None,
                 }
             )
         logger.info(
-            "백업 완료: db=%s(%sB), uploads=%s(%sB)",
-            db_key,
+            "백업 생성 완료: db=%s(%sB), uploads=%s(%sB)",
+            db_file.name,
             db_size,
-            uploads_key,
+            uploads_file.name if uploads_file else None,
             uploads_size,
         )
     except Exception as exc:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
         logger.exception("백업 실패")
-        # 혹시 에러 메시지에 DB 접속 문자열이 섞이지 않도록 간단히 방어한다.
         msg = str(exc)
         if settings.DATABASE_URL and settings.DATABASE_URL in msg:
             msg = msg.replace(settings.DATABASE_URL, "<DATABASE_URL>")
@@ -194,21 +200,20 @@ def _execute_backup(settings: Settings, include_uploads: bool) -> None:
 def start_backup(settings: Settings, include_uploads: bool = False) -> dict[str, Any]:
     """동시 실행을 막고 백그라운드 스레드로 백업을 시작한다. 이미 실행 중이면 409."""
     global _running
-    _validate_r2_settings(settings)
-
     with _lock:
         if _running:
             raise ConflictError("백업이 이미 진행 중입니다.")
         _running = True
+        _cleanup_work_dir_unlocked()
         _state.update(
             {
                 "status": "running",
                 "started_at": datetime.now(timezone.utc),
                 "finished_at": None,
                 "include_uploads": include_uploads,
-                "db_key": None,
+                "db_filename": None,
                 "db_size_bytes": None,
-                "uploads_key": None,
+                "uploads_filename": None,
                 "uploads_size_bytes": None,
                 "error": None,
             }

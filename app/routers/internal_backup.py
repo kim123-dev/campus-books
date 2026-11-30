@@ -1,6 +1,7 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Body, Header, status
+from fastapi import APIRouter, Body, Header, Response, status
+from fastapi.responses import FileResponse
 
 from app.core.config import get_settings
 from app.schemas.backup import BackupStatusResponse, BackupTriggerRequest
@@ -28,3 +29,23 @@ def read_backup_status(
     settings = get_settings()
     backup_service.verify_backup_token(x_backup_token, settings.BACKUP_TOKEN)
     return BackupStatusResponse(**backup_service.get_status())
+
+
+@router.get("/download/{kind}")
+def download_backup_file(
+    kind: Literal["db", "uploads"],
+    x_backup_token: Annotated[str | None, Header(alias="X-Backup-Token")] = None,
+) -> FileResponse:
+    settings = get_settings()
+    backup_service.verify_backup_token(x_backup_token, settings.BACKUP_TOKEN)
+    path, filename = backup_service.get_download_path(kind)
+    return FileResponse(path=path, filename=filename, media_type="application/octet-stream")
+
+
+@router.delete("/files", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
+def cleanup_backup_files(
+    x_backup_token: Annotated[str | None, Header(alias="X-Backup-Token")] = None,
+) -> None:
+    settings = get_settings()
+    backup_service.verify_backup_token(x_backup_token, settings.BACKUP_TOKEN)
+    backup_service.cleanup_files()

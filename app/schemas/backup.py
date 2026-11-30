@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict
 
 
 class BackupTriggerRequest(BaseModel):
-    """내부 백업 실행 요청. include_uploads=True면 /data 사진도 함께 묶어 업로드한다."""
+    """내부 백업 실행 요청. include_uploads=True면 /data 사진도 함께 묶는다."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -19,8 +19,8 @@ class BackupStatusResponse(BaseModel):
     started_at: datetime | None = None
     finished_at: datetime | None = None
     include_uploads: bool = False
-    db_key: str | None = None
+    db_filename: str | None = None
     db_size_bytes: int | None = None
-    uploads_key: str | None = None
+    uploads_filename: str | None = None
     uploads_size_bytes: int | None = None
     error: str | None = None
