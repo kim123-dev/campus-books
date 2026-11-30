@@ -16,11 +16,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Trigger backup, poll status, and download files
+      - name: Trigger backup, poll status, download, and encrypt
         id: run_backup
         env:
           APP_URL: ${{ secrets.APP_URL }}
           BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
           EVENT_NAME: ${{ github.event_name }}
           INPUT_INCLUDE_UPLOADS: ${{ inputs.include_uploads }}
         run: |
@@ -33,6 +34,10 @@ jobs:
           fi
           if [ -z "${BACKUP_TOKEN:-}" ]; then
             echo "::error::GitHub Repository Secret 'BACKUP_TOKEN'이 비어 있습니다. Settings -> Secrets and variables -> Actions -> Repository secrets를 확인해 주세요."
+            exit 1
+          fi
+          if [ -z "${BACKUP_ENCRYPTION_KEY:-}" ]; then
+            echo "::error::GitHub Repository Secret 'BACKUP_ENCRYPTION_KEY'가 비어 있습니다. Settings -> Secrets and variables -> Actions -> Repository secrets를 확인해 주세요."
             exit 1
           fi
 
@@ -101,28 +106,40 @@ jobs:
           DB_NAME=$(python3 -c 'import json; print(json.load(open("status.json"))["db_filename"] or "")')
           UPLOADS_NAME=$(python3 -c 'import json; print(json.load(open("status.json"))["uploads_filename"] or "")')
 
+          # DB 덤프 다운로드 → AES-256 대칭 암호화 → 평문 즉시 삭제
+          DB_PLAIN="backup_out/db/${DB_NAME}"
+          DB_ENC="${DB_PLAIN}.gpg"
           curl -fsSL -H "X-Backup-Token: ${BACKUP_TOKEN}" \
             "${BASE_URL}/internal/backup/download/db" \
-            -o "backup_out/db/${DB_NAME}"
-          echo "db_file=backup_out/db/${DB_NAME}" >> "$GITHUB_OUTPUT"
-          echo "db_name=${DB_NAME}" >> "$GITHUB_OUTPUT"
+            -o "${DB_PLAIN}"
+          gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 \
+            --passphrase-fd 3 -o "${DB_ENC}" "${DB_PLAIN}" 3<<< "${BACKUP_ENCRYPTION_KEY}"
+          rm -f "${DB_PLAIN}"
+          echo "db_file=${DB_ENC}" >> "$GITHUB_OUTPUT"
+          echo "db_name=${DB_NAME}.gpg" >> "$GITHUB_OUTPUT"
 
+          # 사진 아카이브 다운로드 → AES-256 대칭 암호화 → 평문 즉시 삭제
           if [ -n "$UPLOADS_NAME" ]; then
+            UPLOADS_PLAIN="backup_out/uploads/${UPLOADS_NAME}"
+            UPLOADS_ENC="${UPLOADS_PLAIN}.gpg"
             curl -fsSL -H "X-Backup-Token: ${BACKUP_TOKEN}" \
               "${BASE_URL}/internal/backup/download/uploads" \
-              -o "backup_out/uploads/${UPLOADS_NAME}"
-            echo "uploads_file=backup_out/uploads/${UPLOADS_NAME}" >> "$GITHUB_OUTPUT"
-            echo "uploads_name=${UPLOADS_NAME}" >> "$GITHUB_OUTPUT"
+              -o "${UPLOADS_PLAIN}"
+            gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 \
+              --passphrase-fd 3 -o "${UPLOADS_ENC}" "${UPLOADS_PLAIN}" 3<<< "${BACKUP_ENCRYPTION_KEY}"
+            rm -f "${UPLOADS_PLAIN}"
+            echo "uploads_file=${UPLOADS_ENC}" >> "$GITHUB_OUTPUT"
+            echo "uploads_name=${UPLOADS_NAME}.gpg" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Upload DB backup artifact (30 days)
+      - name: Upload encrypted DB backup artifact (30 days)
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.run_backup.outputs.db_name }}
           path: ${{ steps.run_backup.outputs.db_file }}
           retention-days: 30
 
-      - name: Upload photos backup artifact (28 days)
+      - name: Upload encrypted photos backup artifact (28 days)
         if: steps.run_backup.outputs.uploads_file != ''
         uses: actions/upload-artifact@v4
         with:
