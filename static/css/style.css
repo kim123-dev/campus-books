@@ -1129,16 +1129,17 @@ a.button {
 /* 글 목록: 모바일은 큼직한 가로형 카드(112px 썸네일), PC(768px+)는 당근·번개장터 스타일 3열 사진 강조 카드 그리드 */
 .post-list {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* 카드 링크와 찜 버튼을 함께 담는 칸 */
+/* 카드 링크와 찜 버튼을 함께 담는 칸. min-width: 0으로 긴 학교·학과명이 그리드 폭을 밀어내지 않게 막는다. */
 .post-list__item {
   position: relative;
+  min-width: 0;
 }
 
 .post-card.card {
