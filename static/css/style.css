@@ -1126,55 +1126,61 @@ a.button {
   text-align: center;
 }
 
-/* 글 목록은 상자 없이 행을 1px 선으로 나눈다. (PC·모바일 같은 모양) */
+/* 글 목록: 모바일은 큼직한 가로형 카드(112px 썸네일), PC(768px+)는 당근·번개장터 스타일 3열 사진 강조 카드 그리드 */
 .post-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* 행 링크와 찜 버튼을 나란히 담는 칸. 버튼을 행 오른쪽 아래에 겹치기 위한 기준점이다. */
+/* 카드 링크와 찜 버튼을 함께 담는 칸 */
 .post-list__item {
   position: relative;
 }
 
-.post-list__item + .post-list__item {
-  border-top: 1px solid var(--color-line);
-}
-
-/* .card의 면·모서리·선을 지우고 행으로 쓴다. */
 .post-card.card {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-4) 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--color-divider);
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
   color: inherit;
   text-decoration: none;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
 .post-card:focus-visible {
-  border-radius: var(--radius-control);
+  border-radius: 14px;
   box-shadow: var(--focus-ring);
 }
 
-/* 터치 화면에서는 눌린 뒤 효과가 남지 않도록 마우스가 있는 기기에서만 제목에 밑줄 */
+/* 마우스가 있는 기기에서만 호버 시 카드가 살짝 떠오르고 포인트 색 테두리가 강조된다. */
 @media (hover: hover) {
+  .post-card.card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(91, 63, 214, 0.3);
+    box-shadow: 0 8px 20px rgba(91, 63, 214, 0.1);
+  }
+
   .post-card:hover .post-card__title {
-    text-decoration: underline;
+    color: #5b3fd6;
   }
 }
 
-/* 정사각형 썸네일. 칸을 꽉 채우고(cover) 넘치는 부분은 잘라 행 높이를 고르게 맞춘다. */
+/* 모바일 정사각 썸네일: 기존 88px → 112px로 키워 사진이 시원하게 보이게 한다. */
 .post-card__thumb {
   display: block;
   flex: none;
-  width: 88px;
-  height: 88px;
-  border-radius: var(--radius-control);
+  width: 112px;
+  height: 112px;
+  border-radius: 10px;
   background: var(--color-fill);
   object-fit: cover;
 }
@@ -1183,7 +1189,7 @@ a.button {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 6px;
   min-width: 0;
 }
 
@@ -1192,8 +1198,8 @@ a.button {
   display: -webkit-box;
   margin: 0;
   overflow: hidden;
-  font-size: var(--text-md);
-  font-weight: var(--weight-regular);
+  font-size: 16px;
+  font-weight: var(--weight-medium);
   line-height: 1.4;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
@@ -1203,9 +1209,10 @@ a.button {
 .post-card__price {
   margin: 0;
   color: var(--color-text);
-  font-size: var(--text-md);
+  font-size: 18px;
   font-weight: var(--weight-bold);
-  line-height: 1.4;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
 }
 
 /* 판매 완료 글은 가격을 낮춰, 살 수 있는 글이 먼저 눈에 띄게 한다. */
@@ -1218,11 +1225,11 @@ a.button {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px var(--space-2);
+  gap: 4px var(--space-2);
 }
 
 .post-card__top .badge {
-  padding: 1px var(--space-2);
+  padding: 2px var(--space-2);
 }
 
 .post-card__condition,
@@ -1233,7 +1240,7 @@ a.button {
   white-space: nowrap;
 }
 
-/* 글의 학교 이름(작은 회색 한 줄). 길면 말줄임 */
+/* 글의 학교·학과(작은 회색 한 줄). 길면 말줄임 */
 .post-card__school {
   margin: 0;
   overflow: hidden;
@@ -1244,11 +1251,51 @@ a.button {
   white-space: nowrap;
 }
 
-/* 하트가 오른쪽 아래에 겹치므로 아래 줄들은 그만큼 비켜 둔다. */
+/* 모바일에서는 하트가 오른쪽 아래에 겹치므로 아래 줄들은 그만큼 비켜 둔다. */
 .post-list__item:has(.wish-button--card) .post-card__price,
 .post-list__item:has(.wish-button--card) .post-card__top,
 .post-list__item:has(.wish-button--card) .post-card__school {
-  margin-right: 48px;
+  margin-right: 44px;
+}
+
+/* 태블릿·PC(768px+): 당근·번개장터 스타일의 세로형 사진 강조 카드 그리드 */
+@media (min-width: 768px) {
+  .post-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .post-card.card {
+    flex-direction: column;
+    gap: 0;
+    height: 100%;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .post-card__thumb {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    border-radius: 0;
+  }
+
+  .post-card__body {
+    width: 100%;
+    padding: 14px 16px 16px;
+    gap: 6px;
+  }
+
+  .post-card__title {
+    min-height: 2.8em;
+  }
+
+  /* PC 그리드에서는 하트를 사진 오른쪽 위로 옮겨 텍스트 영역을 100% 확보한다. */
+  .post-list__item:has(.wish-button--card) .post-card__price,
+  .post-list__item:has(.wish-button--card) .post-card__top,
+  .post-list__item:has(.wish-button--card) .post-card__school {
+    margin-right: 0;
+  }
 }
 
 .badge {
@@ -1603,12 +1650,23 @@ a.button {
   opacity: 0.6;
 }
 
-/* 카드 위: 사진 오른쪽 위 모서리. 사진 위에서도 보이도록 흰 면과 그림자를 준다. */
+/* 카드 위(모바일): 카드 안쪽 오른쪽 아래. */
 .wish-button--card {
   position: absolute;
-  right: -10px;
-  bottom: var(--space-2);
+  right: 8px;
+  bottom: 8px;
   background: transparent;
+}
+
+@media (min-width: 768px) {
+  .wish-button--card {
+    top: 10px;
+    right: 10px;
+    bottom: auto;
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+  }
 }
 
 .wish-button--card:hover:not(:disabled) {
