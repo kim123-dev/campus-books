@@ -69,13 +69,33 @@ def cache_control_for(path: str) -> str:
     return LONG_CACHE if path.startswith(LONG_CACHE_DIRS) else NO_CACHE
 
 
+def render_i18n_scripts(directory: Path) -> dict[str, str]:
+    """static/i18n/*.json을 ES 모듈보다 먼저 실행되는 <script defer>용 JS로 감싼다.
+
+    i18n.js에서 top-level await를 쓰면 iOS Safari(<27)에서 화면을 누르기 전까지 모듈 실행이 멈추는 문제가 있어,
+    lang-boot.js가 <script defer src="/static/i18n/<lang>.js">로 사전을 동기 순서에 먼저 실어 둔다.
+    """
+    i18n_dir = directory / "i18n"
+    if not i18n_dir.is_dir():
+        return {}
+    scripts: dict[str, str] = {}
+    for path in sorted(i18n_dir.glob("*.json")):
+        lang = path.stem
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        # </script>가 들어 있어도 HTML 파서가 깨지지 않게 <를 이스케이프한다.
+        payload = json.dumps({"lang": lang, "messages": raw}, ensure_ascii=False).replace("<", "\\u003c")
+        scripts[f"i18n/{lang}.js"] = f"window.__CAMPUS_BOOKS_I18N__ = {payload};\n"
+    return scripts
+
+
 class StaticAssets(StaticFiles):
-    """StaticFiles에 Cache-Control을 붙이고, sw.js는 서버 시작 때 버전을 넣어 만든 내용으로 준다."""
+    """StaticFiles에 Cache-Control을 붙이고, sw.js와 i18n 사전 스크립트는 서버 시작 때 만들어 준다."""
 
     def __init__(self, *, directory: Path, **kwargs) -> None:
         super().__init__(directory=directory, **kwargs)
         # 서버 시작 때 한 번만 계산한다. 배포하면 서버가 새로 시작하므로 그때 새 버전이 된다.
         self.service_worker = render_service_worker(directory)
+        self.i18n_scripts = render_i18n_scripts(directory)
 
     async def get_response(self, path: str, scope: Scope) -> Response:
         # Windows에서는 경로 구분자가 \로 들어오므로 /로 맞춘다.
@@ -84,6 +104,12 @@ class StaticAssets(StaticFiles):
             # 브라우저가 화면을 열 때마다 이 파일이 바뀌었는지 확인해야 새 버전을 알아챈다.
             return Response(
                 self.service_worker,
+                media_type="application/javascript",
+                headers={"Cache-Control": NO_CACHE},
+            )
+        if path in self.i18n_scripts:
+            return Response(
+                self.i18n_scripts[path],
                 media_type="application/javascript",
                 headers={"Cache-Control": NO_CACHE},
             )

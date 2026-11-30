@@ -55,12 +55,16 @@ self.addEventListener("fetch", (event) => {
 
 /** 캐시에 있으면 바로 돌려주고, 없으면(목록에 없는 파일) 네트워크에서 받아 담는다. */
 async function cacheFirst(request, url) {
-  const cache = await caches.open(CACHE_NAME);
-  // 화면 주소의 ?id=3 같은 값은 화면 코드가 읽는 것이라, 같은 HTML을 주소마다 따로 담지 않게 경로만 키로 쓴다.
-  const key = url.pathname;
-  const cached = await cache.match(key);
-  if (cached) return cached;
-  const response = await fetch(request);
-  if (response.ok && response.type === "basic" && !response.redirected) cache.put(key, response.clone());
-  return response;
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    // 화면 주소의 ?id=3 같은 값은 화면 코드가 읽는 것이라, 같은 HTML을 주소마다 따로 담지 않게 경로만 키로 쓴다.
+    const key = url.pathname;
+    const cached = await cache.match(key);
+    if (cached) return cached;
+    const response = await fetch(request);
+    if (response.ok && response.type === "basic" && !response.redirected) cache.put(key, response.clone());
+    return response;
+  } catch {
+    return fetch(request);
+  }
 }

@@ -1,5 +1,6 @@
 {
   "devDependencies": {
+    "playwright": "^1.65.1",
     "railway": "^3.16.0"
   }
 }

@@ -63,13 +63,10 @@
   root.setAttribute("lang", lang);
   if (LANG_SWITCH_ENABLED) root.setAttribute("data-lang-switch", "");
 
-  // 사전을 미리 받기 시작한다. i18n.js가 같은 주소를 기본 credentials(same-origin)로 fetch하므로
-  // crossOrigin을 붙이지 않아야 브라우저가 미리 받은 응답을 재사용한다.
-  var preload = document.createElement("link");
-  preload.rel = "preload";
-  preload.as = "fetch";
-  preload.href = "/static/i18n/" + lang + ".json";
-  document.head.appendChild(preload);
+  // 사전을 <script defer>로 내려받아 ES 모듈보다 반드시 먼저 window.__CAMPUS_BOOKS_I18N__에 넣어 둔다.
+  // i18n.js에서 top-level await를 쓰면 iOS Safari(<27)에서 화면을 누르기 전까지 모듈 실행이 멈추는 문제가 있어
+  // 파싱을 막지 않는 defer 스크립트로 순서를 보장한다. (lang은 normalize를 거친 ko/en/zh-CN 중 하나)
+  document.write('<script defer src="/static/i18n/' + lang + '.js"><\/script>');
 
   // HTML 원문은 한국어라 한국어는 숨길 필요가 없다. 다른 언어는 사전을 적용할 때까지 화면을 숨긴다.
   // i18n.js가 적용을 마치면 표시를 떼고, 사전을 받지 못해도 화면이 영영 안 보이는 일이 없게 시간이 지나면 뗀다.

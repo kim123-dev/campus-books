@@ -20,28 +20,36 @@ const STORAGE_KEY = "campus-books.lang";
 const LOCALES = { ko: "ko-KR", en: "en-US", "zh-CN": "zh-CN" };
 const REF = /\{@([\w.]+)\}/g;
 const PLACEHOLDER = /\{(\w+)\}/g;
-// 이 모듈은 사전을 기다리는 동안(top-level await) 이것을 불러오는 모든 화면 모듈을 멈춰 세운다.
-// 휴대폰에서 첫 요청이 응답 없이 걸려 있으면 헤더·목록이 영영 안 그려지므로 시간 제한을 둔다.
-// (top-level await보다 위에 있어야 한다. 아래에 두면 호출 시점에 아직 선언 전이라 오류가 난다)
+// lang-boot.js가 <script defer src="/static/i18n/<lang>.js">로 사전을 먼저 window.__CAMPUS_BOOKS_I18N__에 넣어 둔다.
+// top-level await는 iOS Safari(<27)에서 화면을 누르기 전까지 모듈 실행이 멈추는 버그가 있어 쓰지 않는다.
 const MESSAGES_TIMEOUT_MS = 5000;
 
 /** 언어 선택 버튼을 보여줄지. 기능 플래그는 lang-boot.js의 상수 하나다. */
 export const LANG_SWITCH_ENABLED = document.documentElement.hasAttribute("data-lang-switch");
 
 const requested = LANGUAGES.some(({ code }) => code === document.documentElement.lang) ? document.documentElement.lang : DEFAULT_LANG;
-const loaded = await loadMessages(requested);
+const preloaded = window.__CAMPUS_BOOKS_I18N__;
+const hasPreloaded = Boolean(preloaded && preloaded.lang === requested && preloaded.messages && typeof preloaded.messages === "object");
 
 /** 지금 화면 언어. 사전을 받지 못해 한국어로 돌아갔으면 "ko"다. */
-export const LANG = loaded.lang;
+export const LANG = hasPreloaded ? preloaded.lang : DEFAULT_LANG;
 export const LOCALE = LOCALES[LANG];
-const messages = loaded.messages;
+let messages = hasPreloaded ? resolveRefs(preloaded.messages) : {};
 const pluralRules = new Intl.PluralRules(LOCALE);
 
-// 사전을 받은 뒤 HTML에 적어 둔 문구를 바꾸고, lang-boot.js가 숨겨 둔 화면을 보인다.
+// HTML에 적어 둔 문구를 바꾸고, lang-boot.js가 숨겨 둔 화면을 보인다.
 // 모듈은 문서를 다 읽은 뒤 실행되므로 이 시점에 HTML 요소가 모두 있다.
 document.documentElement.setAttribute("lang", LANG);
-if (LANG !== DEFAULT_LANG) applyI18n(document);
+if (LANG !== DEFAULT_LANG && hasPreloaded) applyI18n(document);
 document.documentElement.removeAttribute("data-i18n-pending");
+
+// 혹시 <script defer src="/static/i18n/<lang>.js">를 받지 못한 예외 상황에서는 비동기로 보충한다(모듈 실행은 막지 않음).
+if (!hasPreloaded) {
+  loadMessages(requested).then((fallback) => {
+    messages = fallback.messages;
+    if (Object.keys(messages).length > 0) applyI18n(document);
+  });
+}
 
 // 고른 언어 사전을 받지 못하면 한국어 사전으로, 그것도 안 되면 빈 사전(키가 보임)으로 둔다.
 async function loadMessages(lang) {

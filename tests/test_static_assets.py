@@ -93,6 +93,26 @@ def test_served_service_worker_matches_current_files(client: TestClient) -> None
     assert f"const VERSION = {json.dumps(compute_version(STATIC_DIR))};" in response.text
 
 
+@pytest.mark.parametrize("lang", ["ko", "en", "zh-CN"])
+def test_served_i18n_script_exposes_dictionary(client: TestClient, lang: str) -> None:
+    response = client.get(f"/static/i18n/{lang}.js")
+
+    assert response.status_code == 200
+    assert "javascript" in response.headers["content-type"]
+    assert response.headers["cache-control"] == NO_CACHE
+    assert response.text.startswith("window.__CAMPUS_BOOKS_I18N__ = ")
+    payload = json.loads(response.text.removeprefix("window.__CAMPUS_BOOKS_I18N__ = ").rstrip(";\n"))
+    assert payload["lang"] == lang
+    assert "common.loading" in payload["messages"]
+
+
+def test_i18n_module_has_no_top_level_await() -> None:
+    # iOS Safari(<27)에서 top-level await가 첫 접속 모듈 실행을 멈추는 문제를 막기 위해 금지한다.
+    source = (STATIC_DIR / "js" / "i18n.js").read_text(encoding="utf-8")
+    assert not re.search(r"^(?:const|let|var)\s+\w+\s*=\s*await\s", source, re.MULTILINE)
+    assert not re.search(r"^await\s", source, re.MULTILINE)
+
+
 # ---------- Cache-Control ----------
 
 
