@@ -67,12 +67,12 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             pending_image_service.purge_expired(db)
     except Exception:
         logger.warning("오래된 임시 사진을 정리하지 못했습니다.", exc_info=True)
-    # 기본 학교(울산과학대학교)를 넣는다. 이미 있으면 건너뛴다. 실패해도 서버는 뜬다.
+    # 정제 JSON에서 학교·학과를 멱등 적재한다(이미 있으면 건너뜀). 실패해도 서버는 뜬다.
     try:
         with SessionLocal() as db:
-            school_service.seed_default(db)
+            school_service.seed_schools_and_departments(db)
     except Exception:
-        logger.warning("기본 학교를 넣지 못했습니다.", exc_info=True)
+        logger.warning("학교·학과 시드를 넣지 못했습니다.", exc_info=True)
     yield
 
 

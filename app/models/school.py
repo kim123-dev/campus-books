@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, func, true
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint, func, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -47,3 +47,30 @@ class PostSchool(Base):
     post_id: Mapped[int] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), unique=True)
     # 학교 필터(GET /posts?school_id=)가 이 인덱스로 글 번호를 찾는다.
     school_id: Mapped[int] = mapped_column(ForeignKey("schools.id"), index=True)
+
+
+class Department(Base):
+    """학교별 학과. schools 테이블을 건드리지 않고 새 테이블로 둔다.
+
+    (school_id, name) UNIQUE로 동시 기동·재시드 시에도 중복이 생기지 않게 한다.
+    """
+
+    __tablename__ = "departments"
+    __table_args__ = (UniqueConstraint("school_id", "name", name="uq_departments_school_name"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    school_id: Mapped[int] = mapped_column(ForeignKey("schools.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PostDepartment(Base):
+    """글의 학과(글당 최대 1행). 학과 없는 글은 행이 없다. posts 테이블은 바꾸지 않는다."""
+
+    __tablename__ = "post_departments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), unique=True)
+    # 학과 필터(GET /posts?department_id=)가 이 인덱스로 글 번호를 찾는다.
+    department_id: Mapped[int] = mapped_column(ForeignKey("departments.id"), index=True)

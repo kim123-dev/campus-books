@@ -472,3 +472,15 @@ class SameSchoolError(BadRequestError):
 class SchoolChangeTooSoonError(BadRequestError):
     # 실제 메시지는 다시 바꿀 수 있는 날짜를 넣어 만든다. (school_service.change_user_school)
     message = "학교는 7일에 한 번만 바꿀 수 있습니다."
+
+
+class DepartmentNotFoundError(NotFoundError):
+    message = "학과를 찾을 수 없습니다."
+
+
+class InactiveDepartmentError(BadRequestError):
+    message = "지금은 선택할 수 없는 학과입니다."
+
+
+class DepartmentSchoolMismatchError(BadRequestError):
+    message = "선택한 학교에 속한 학과가 아닙니다."

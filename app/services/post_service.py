@@ -45,9 +45,10 @@ def create_post(db: Session, seller: User, data: PostCreate) -> Post:
     image_ids로 받은 임시 사진을 글과 한 트랜잭션으로 붙인다. 사진 없는 글이 먼저 공개되는 순간이 없고,
     찾는 교재 알림도 사진이 붙은 글로 나간다. 400: 없는(지워진) 임시 사진.
     """
-    # 학교는 글을 저장하기 전에 확인한다. (없는 학교 404, 비활성 400)
+    # 학교·학과는 글을 저장하기 전에 확인한다. (없는 학교·학과 404, 비활성·소속 불일치 400)
     school_service.check_post_school(db, data.school_id)
-    post = Post(seller_id=seller.id, **data.model_dump(exclude={"image_ids", "school_id"}))
+    school_service.check_post_department(db, data.school_id, data.department_id)
+    post = Post(seller_id=seller.id, **data.model_dump(exclude={"image_ids", "school_id", "department_id"}))
     db.add(post)
     moved: list[str] = []
     try:
@@ -55,6 +56,7 @@ def create_post(db: Session, seller: User, data: PostCreate) -> Post:
         db.flush()
         moved = pending_image_service.attach(db, post.id, seller, data.image_ids, used_slots=set())
         school_service.set_post_school(db, post, data.school_id)
+        school_service.set_post_department(db, post, data.department_id)
         alert_service.notify_matching(db, post)
         db.commit()
     except Exception:
@@ -114,8 +116,21 @@ def update_post(db: Session, post_id: int, user: User, data: PostUpdate) -> Post
     # 학교: 보내지 않으면 그대로, null이면 해제. 지금 학교를 그대로 보내면(비활성이 됐더라도) 바꾸지 않는다.
     school_changed = "school_id" in changes and changes["school_id"] != post.school_ref_id
     new_school_id = changes.pop("school_id", None)
+    effective_school_id = new_school_id if school_changed else post.school_ref_id
     if school_changed:
         school_service.check_post_school(db, new_school_id)
+    # 학과: 학교가 바뀌었는데 department_id를 안 보냈으면 이전 학교의 학과가 남지 않도록 자동 해제한다.
+    dept_sent = "department_id" in changes
+    new_dept_id = changes.pop("department_id", None)
+    if dept_sent:
+        dept_changed = new_dept_id != post.department_ref_id or school_changed
+    elif school_changed and post.department_ref_id is not None:
+        dept_changed = True
+        new_dept_id = None
+    else:
+        dept_changed = False
+    if dept_changed:
+        school_service.check_post_department(db, effective_school_id, new_dept_id)
     rematch = alert_service.match_fields_changed(post, changes)
     for field, value in changes.items():
         setattr(post, field, value)
@@ -129,6 +144,8 @@ def update_post(db: Session, post_id: int, user: User, data: PostUpdate) -> Post
         )
         if school_changed:
             school_service.set_post_school(db, post, new_school_id)
+        if dept_changed:
+            school_service.set_post_department(db, post, new_dept_id)
         # 교재명·과목명·가격이 바뀌어 조건에 새로 맞게 된 사람에게 알린다. (이미 받은 사람은 건너뛴다)
         if rematch:
             alert_service.notify_matching(db, post)
@@ -304,6 +321,8 @@ def _search_conditions(search: PostSearchParams) -> list[ColumnElement[bool]]:
         conditions.append(Post.price <= search.max_price)
     if search.school_id is not None:
         conditions.append(school_service.search_condition(search.school_id))
+    if search.department_id is not None:
+        conditions.append(school_service.department_search_condition(search.department_id))
     return conditions
 
 

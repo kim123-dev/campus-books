@@ -76,6 +76,9 @@ class PostCreate(BaseModel):
     # 미리 올려 둔 임시 사진(POST /pending-images)의 번호. 보낸 순서대로 글의 사진이 된다.
     image_ids: list[ImageId] = _image_ids_field("글에 붙일 임시 사진 번호 (최대 3개)")
     school_id: int | None = Field(default=None, ge=1, description="학교 (선택). 없거나 비활성 학교면 404/400")
+    department_id: int | None = Field(
+        default=None, ge=1, description="학과 (선택). 선택한 학교 소속 활성 학과만 가능"
+    )
 
     @field_validator("title", "book_title", mode="before")
     @classmethod
@@ -117,6 +120,9 @@ class PostUpdate(BaseModel):
     remove_image_ids: list[ImageId] = _image_ids_field("지울 사진 번호 (이 글의 사진)")
     add_image_ids: list[ImageId] = _image_ids_field("새로 붙일 임시 사진 번호 (빈 칸에 순서대로, 지운 사진의 자리부터)")
     school_id: int | None = Field(default=None, ge=1, description="학교. null을 보내면 학교 해제, 보내지 않으면 그대로")
+    department_id: int | None = Field(
+        default=None, ge=1, description="학과. null을 보내면 학과 해제, 보내지 않으면 그대로(학교가 바뀌면 자동 해제)"
+    )
 
     @field_validator("title", "book_title", mode="before")
     @classmethod
@@ -171,6 +177,7 @@ class PostSearchParams(BaseModel):
     min_price: int | None = Field(default=None, ge=0, le=MAX_PRICE, description="최소 가격 (포함)")
     max_price: int | None = Field(default=None, ge=0, le=MAX_PRICE, description="최대 가격 (포함)")
     school_id: int | None = Field(default=None, ge=1, description="학교 (그 학교로 등록된 글만, 학교 없는 글은 빠짐)")
+    department_id: int | None = Field(default=None, ge=1, description="학과 (그 학과로 등록된 글만)")
     # 기본값 true로 기존 클라이언트의 결과를 바꾸지 않는다. 홈 화면만 false를 보내 판매 완료를 숨긴다.
     # status를 직접 고른 경우에는 그 선택을 따른다(status=SOLD면 이 값과 상관없이 판매 완료 글을 준다).
     include_sold: bool = Field(
@@ -237,6 +244,15 @@ class SchoolBrief(BaseModel):
     name: str
 
 
+class DepartmentBrief(BaseModel):
+    """글에 붙는 학과 요약. 이름은 번역하지 않는다."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+
+
 class SellerResponse(BaseModel):
     """글에 함께 보여줄 판매자 정보. 이메일은 노출하지 않는다."""
 
@@ -264,6 +280,8 @@ class PostResponse(BaseModel):
     is_wishlisted: bool | None = None
     # 글의 학교. 학교 없이 쓴 글(기존 글 포함)은 null.
     school: SchoolBrief | None = None
+    # 글의 학과. 학과 없이 쓴 글(기존 글 포함)은 null.
+    department: DepartmentBrief | None = None
     created_at: datetime
     updated_at: datetime
 

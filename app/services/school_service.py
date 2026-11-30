@@ -1,26 +1,45 @@
-"""학교: 공개 목록, 기본 학교 넣기, 관리자 추가·수정, 내 학교(7일 제한), 글의 학교."""
+"""학교·학과: 공개 목록·검색, 정제 JSON 시드, 관리자 추가·수정, 내 학교(7일 제한), 글의 학교·학과."""
 
+import json
+import logging
+import re
+import time
 from datetime import datetime, timedelta
+from pathlib import Path
 
-from sqlalchemy import ColumnElement, delete, select
+from sqlalchemy import ColumnElement, delete, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import (
+    DepartmentNotFoundError,
+    DepartmentSchoolMismatchError,
     DuplicateSchoolNameError,
+    InactiveDepartmentError,
     InactiveSchoolError,
     SameSchoolError,
     SchoolChangeTooSoonError,
     SchoolNotFoundError,
 )
-from app.models import Post, PostSchool, School, User, UserSchool
+from app.models import Department, Post, PostDepartment, PostSchool, School, User, UserSchool
 from app.schemas.school import AdminSchoolCreate, AdminSchoolUpdate
 from app.services import user_service
+
+logger = logging.getLogger(__name__)
 
 # 앱을 처음 띄울 때 넣는 학교. 이미 있으면 건너뛴다.
 DEFAULT_SCHOOL_NAME = "울산과학대학교"
 # 학교를 자주 바꾸면 학교 필터의 의미가 흐려진다. 닉네임(30일)보다는 짧게 둔다.
 SCHOOL_CHANGE_INTERVAL = timedelta(days=7)
+# 정제된 학교·학과 JSON 경로 (저장소에 함께 커밋해 운영 배포 시 자동 적재)
+SEED_DATA_PATH = Path(__file__).resolve().parent.parent.parent / "data" / "schools_departments.json"
+SEED_BATCH_SIZE = 2000
+_SEARCH_STRIP_RE = re.compile(r"[\s()]")
+
+
+def normalize_search_text(text: str) -> str:
+    """캠퍼스 괄호·공백 표기 차이('고려대 세종' vs '고려대학교(세종)')를 흡수하기 위한 검색용 정규화."""
+    return _SEARCH_STRIP_RE.sub("", text).lower()
 
 
 def seed_default(db: Session) -> None:
@@ -35,6 +54,63 @@ def seed_default(db: Session) -> None:
         db.rollback()
 
 
+def seed_schools_and_departments(db: Session, data_path: Path = SEED_DATA_PATH) -> tuple[int, int]:
+    """정제 JSON에서 학교·학과를 일괄 적재한다(멱등). 기존 schools 행의 id는 유지한다.
+
+    departments 테이블에 이미 행이 있으면 즉시 건너뛴다.
+    """
+    if db.scalar(select(Department.id).limit(1)) is not None:
+        return 0, 0
+    if not data_path.is_file():
+        seed_default(db)
+        return 0, 0
+
+    started = time.monotonic()
+    entries: list[dict[str, object]] = json.loads(data_path.read_text(encoding="utf-8"))
+    if not entries:
+        return 0, 0
+
+    # 기존 학교 행(예: 운영의 울산과학대학교 id=1)을 그대로 두고 없는 학교만 일괄 추가한다.
+    existing_schools = dict(db.execute(select(School.name, School.id)).all())
+    missing_schools = [
+        {"name": str(entry["name"])}
+        for entry in entries
+        if str(entry["name"]) not in existing_schools
+    ]
+    try:
+        if missing_schools:
+            db.execute(insert(School), missing_schools)
+            db.flush()
+
+        school_ids = dict(db.execute(select(School.name, School.id)).all())
+        dept_rows: list[dict[str, object]] = []
+        for entry in entries:
+            school_id = school_ids.get(str(entry["name"]))
+            if school_id is None:
+                continue
+            for dept_name in entry.get("departments", []):
+                dept_rows.append({"school_id": school_id, "name": str(dept_name)})
+
+        for start in range(0, len(dept_rows), SEED_BATCH_SIZE):
+            db.execute(insert(Department), dept_rows[start : start + SEED_BATCH_SIZE])
+
+        db.commit()
+    except IntegrityError:
+        # 여러 프로세스가 동시에 기동해도 schools.name / departments(school_id, name) UNIQUE가 중복을 막는다.
+        db.rollback()
+        logger.info("학교·학과 시드 동시 기동 충돌 감지, 이미 적재된 데이터를 사용합니다.")
+        return 0, 0
+
+    elapsed_ms = (time.monotonic() - started) * 1000
+    logger.info(
+        "학교·학과 시드 적재 완료: 학교 +%d개, 학과 +%d개 (%.0fms)",
+        len(missing_schools),
+        len(dept_rows),
+        elapsed_ms,
+    )
+    return len(missing_schools), len(dept_rows)
+
+
 def _ordered():
     return select(School).order_by(School.sort_order, School.name, School.id)
 
@@ -42,6 +118,43 @@ def _ordered():
 def list_active(db: Session) -> list[School]:
     """화면의 학교 선택 목록. 비활성 학교는 뺀다."""
     return list(db.scalars(_ordered().where(School.is_active.is_(True))).all())
+
+
+def search_active_schools(db: Session, q: str | None = None, limit: int | None = None) -> list[School]:
+    """활성 학교 목록 조회·검색. 공백과 괄호를 무시한 부분 일치로 캠퍼스 표기 차이를 흡수한다."""
+    schools = list_active(db)
+    norm_q = normalize_search_text(q) if q else ""
+    if norm_q:
+        matched = [s for s in schools if norm_q in normalize_search_text(s.name)]
+        # 앞부분 일치를 먼저 보여 자동완성 체감 정확도를 높인다.
+        matched.sort(key=lambda s: (0 if normalize_search_text(s.name).startswith(norm_q) else 1, s.sort_order, s.name, s.id))
+        schools = matched
+    if limit is not None:
+        schools = schools[:limit]
+    return schools
+
+
+def list_active_departments(
+    db: Session, school_id: int, q: str | None = None, limit: int | None = None
+) -> list[Department]:
+    """특정 학교의 활성 학과 목록 조회·검색. 없는 학교면 404."""
+    if db.get(School, school_id) is None:
+        raise SchoolNotFoundError()
+    departments = list(
+        db.scalars(
+            select(Department)
+            .where(Department.school_id == school_id, Department.is_active.is_(True))
+            .order_by(Department.name, Department.id)
+        ).all()
+    )
+    norm_q = normalize_search_text(q) if q else ""
+    if norm_q:
+        matched = [d for d in departments if norm_q in normalize_search_text(d.name)]
+        matched.sort(key=lambda d: (0 if normalize_search_text(d.name).startswith(norm_q) else 1, d.name, d.id))
+        departments = matched
+    if limit is not None:
+        departments = departments[:limit]
+    return departments
 
 
 def list_all(db: Session) -> list[School]:
@@ -167,10 +280,39 @@ def set_post_school(db: Session, post: Post, school_id: int | None) -> None:
 
 
 def delete_for_post(db: Session, post_id: int) -> None:
-    """글 삭제 때 학교 연결 행을 지운다(커밋 전). SQLite는 FK의 CASCADE를 실행하지 않는다."""
+    """글 삭제 때 학교·학과 연결 행을 지운다(커밋 전). SQLite는 FK의 CASCADE를 실행하지 않는다."""
     db.execute(delete(PostSchool).where(PostSchool.post_id == post_id))
+    db.execute(delete(PostDepartment).where(PostDepartment.post_id == post_id))
 
 
 def search_condition(school_id: int) -> ColumnElement[bool]:
     """목록 필터: 그 학교로 등록된 글만. 학교 없는 글은 빠진다(전체에서만 보임)."""
     return Post.id.in_(select(PostSchool.post_id).where(PostSchool.school_id == school_id))
+
+
+# ---------- 글의 학과 ----------
+
+
+def check_post_department(db: Session, school_id: int | None, department_id: int | None) -> None:
+    """글에 붙일 학과 확인(저장 전). 없는 학과 404, 비활성 400, 선택한 학교 소속이 아니면 400."""
+    if department_id is None:
+        return
+    dept = db.get(Department, department_id)
+    if dept is None:
+        raise DepartmentNotFoundError()
+    if not dept.is_active:
+        raise InactiveDepartmentError()
+    if school_id is None or dept.school_id != school_id:
+        raise DepartmentSchoolMismatchError()
+
+
+def set_post_department(db: Session, post: Post, department_id: int | None) -> None:
+    """글의 학과를 바꾼다(커밋 전). None이면 행을 지워 학과 없는 글로 만든다."""
+    db.execute(delete(PostDepartment).where(PostDepartment.post_id == post.id))
+    if department_id is not None:
+        db.add(PostDepartment(post_id=post.id, department_id=department_id))
+
+
+def department_search_condition(department_id: int) -> ColumnElement[bool]:
+    """목록 필터: 그 학과로 등록된 글만."""
+    return Post.id.in_(select(PostDepartment.post_id).where(PostDepartment.department_id == department_id))

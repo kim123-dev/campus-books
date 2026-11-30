@@ -3,7 +3,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.schemas.post import SchoolBrief
+from app.schemas.post import DepartmentBrief, SchoolBrief
 
 
 def _strip(value: Any) -> Any:
@@ -16,6 +16,14 @@ class SchoolResponse(SchoolBrief):
 
 class SchoolListResponse(BaseModel):
     items: list[SchoolResponse]
+
+
+class DepartmentResponse(DepartmentBrief):
+    """공개 학과 목록(GET /schools/{school_id}/departments)의 한 항목."""
+
+
+class DepartmentListResponse(BaseModel):
+    items: list[DepartmentResponse]
 
 
 class MySchoolResponse(BaseModel):

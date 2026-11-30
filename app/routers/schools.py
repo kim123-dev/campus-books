@@ -1,21 +1,49 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import ActiveUser, CurrentUser
 from app.models import User
 from app.schemas.post import SchoolBrief
-from app.schemas.school import MySchoolResponse, MySchoolUpdate, SchoolListResponse, SchoolResponse
+from app.schemas.school import (
+    DepartmentListResponse,
+    DepartmentResponse,
+    MySchoolResponse,
+    MySchoolUpdate,
+    SchoolListResponse,
+    SchoolResponse,
+)
 from app.services import school_service
 
 router = APIRouter(tags=["schools"])
 
 
-@router.get("/schools", response_model=SchoolListResponse, summary="학교 목록 (활성 학교만, 로그인 불필요)")
-def list_schools(db: Annotated[Session, Depends(get_db)]) -> SchoolListResponse:
-    return SchoolListResponse(items=[SchoolResponse.model_validate(s) for s in school_service.list_active(db)])
+@router.get("/schools", response_model=SchoolListResponse, summary="학교 목록·검색 (활성 학교만, 로그인 불필요)")
+def list_schools(
+    db: Annotated[Session, Depends(get_db)],
+    q: Annotated[str | None, Query(max_length=100, description="학교명 검색 (공백·괄호 무시 부분 일치)")] = None,
+    limit: Annotated[int | None, Query(ge=1, le=500, description="최대 반환 개수")] = None,
+) -> SchoolListResponse:
+    schools = school_service.search_active_schools(db, q=q, limit=limit)
+    return SchoolListResponse(items=[SchoolResponse.model_validate(s) for s in schools])
+
+
+@router.get(
+    "/schools/{school_id}/departments",
+    response_model=DepartmentListResponse,
+    summary="학교별 학과 목록·검색 (활성 학과만, 로그인 불필요)",
+    responses={404: {"description": "없는 학교"}},
+)
+def list_school_departments(
+    school_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    q: Annotated[str | None, Query(max_length=100, description="학과명 검색 (공백·괄호 무시 부분 일치)")] = None,
+    limit: Annotated[int | None, Query(ge=1, le=500, description="최대 반환 개수")] = None,
+) -> DepartmentListResponse:
+    departments = school_service.list_active_departments(db, school_id=school_id, q=q, limit=limit)
+    return DepartmentListResponse(items=[DepartmentResponse.model_validate(d) for d in departments])
 
 
 @router.get(

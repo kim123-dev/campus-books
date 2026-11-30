@@ -7,7 +7,7 @@ from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.core.database import Base
 from app.models.post_image import PostImage
-from app.models.school import PostSchool, School
+from app.models.school import Department, PostDepartment, PostSchool, School
 from app.models.user import User
 
 
@@ -100,3 +100,25 @@ class Post(Base):
         if self.school_ref_id is None:
             return None
         return {"id": self.school_ref_id, "name": self.school_ref_name}
+
+    # 글의 학과(post_departments, 글당 최대 1행). 학교와 같이 스칼라 서브쿼리로 읽어 N+1을 막는다.
+    department_ref_id: Mapped[int | None] = column_property(
+        select(PostDepartment.department_id)
+        .where(PostDepartment.post_id == id)
+        .correlate_except(PostDepartment)
+        .scalar_subquery()
+    )
+    department_ref_name: Mapped[str | None] = column_property(
+        select(Department.name)
+        .join(PostDepartment, PostDepartment.department_id == Department.id)
+        .where(PostDepartment.post_id == id)
+        .correlate_except(PostDepartment, Department)
+        .scalar_subquery()
+    )
+
+    @property
+    def department(self) -> dict | None:
+        """응답용 학과 {id, name}. 학과 없는 글이면 None."""
+        if self.department_ref_id is None:
+            return None
+        return {"id": self.department_ref_id, "name": self.department_ref_name}
