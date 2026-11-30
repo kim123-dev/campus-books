@@ -1237,6 +1237,7 @@ a.button {
 }
 
 .post-card__condition,
+.post-card__sep,
 .post-card__meta {
   color: var(--color-muted);
   font-size: 12.5px;
@@ -3862,7 +3863,7 @@ a.button {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
-    background: var(--color-bar);
+    background: var(--color-surface);
     box-shadow: 0 -1px 0 var(--color-line);
   }
 
@@ -3941,9 +3942,9 @@ a.button {
     font-size: var(--text-sm);
   }
 
-  /* 탭 바에 가려지지 않도록 화면 아래를 비운다. */
+  /* 탭 바(64px + safe-area)에 마지막 카드가 가려지지 않도록 하단 여백을 넉넉히 둔다. */
   .has-tab-bar {
-    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+    padding-bottom: calc(80px + env(safe-area-inset-bottom));
   }
 
   .has-tab-bar .toast {

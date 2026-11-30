@@ -345,6 +345,7 @@ export function renderPostCard(post, { action = null } = {}) {
           { className: "post-card__top" },
           statusBadge(post.status),
           el("span", { className: "post-card__condition", text: t("card.condition", { condition: CONDITION_LABELS[post.condition] ?? post.condition }) }),
+          el("span", { className: "post-card__sep", text: "·", attrs: { "aria-hidden": "true" } }),
           time,
         ),
         // 학교·학과가 있는 글만: 원문 그대로 작은 회색 한 줄로 표시

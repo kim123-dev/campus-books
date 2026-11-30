@@ -61,10 +61,23 @@ try {
       overflow: document.documentElement.scrollWidth > window.innerWidth,
     }));
     await page.screenshot({ path: join(OUT, "webkit-home-375.png") });
+    // 맨 아래까지 스크롤해 하단 탭 바 불투명 배경과 마지막 카드 가림 여부를 함께 확인한다.
+    const bottomCheck = await page.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      const tabBar = document.querySelector(".tab-bar");
+      const items = document.querySelectorAll("#post-list > li");
+      const last = items[items.length - 1];
+      const bg = tabBar ? getComputedStyle(tabBar).backgroundColor : "";
+      const lastBottom = last ? Math.round(last.getBoundingClientRect().bottom) : 0;
+      const tabTop = tabBar ? Math.round(tabBar.getBoundingClientRect().top) : 0;
+      const metaText = document.querySelector(".post-card__top")?.textContent ?? "";
+      return { bg, opaque: bg === "rgb(255, 255, 255)", lastBottom, tabTop, clearOfTabBar: lastBottom <= tabTop, metaText };
+    });
+    await page.screenshot({ path: join(OUT, "webkit-home-bottom-375.png") });
     record(
-      loadedWithin3s && errors.length === 0 && !state.overflow,
+      loadedWithin3s && errors.length === 0 && !state.overflow && bottomCheck.opaque && bottomCheck.clearOfTabBar,
       "webkit-home-first-load",
-      `${elapsed}ms, posts=${state.posts}, tabBar=${state.hasTabBar}, logo=${state.hasLogo}, overflow=${state.overflow}, errors=${errors.length}, pending=${pending.size}`,
+      `${elapsed}ms, posts=${state.posts}, tabBar=${state.hasTabBar}(${bottomCheck.bg}), lastBottom=${bottomCheck.lastBottom}<=tabTop=${bottomCheck.tabTop}, meta="${bottomCheck.metaText}", overflow=${state.overflow}, errors=${errors.length}`,
     );
     await context.close();
   }
