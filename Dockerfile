@@ -14,6 +14,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 COPY static ./static
+COPY data/schools_departments.json ./data/schools_departments.json
 
 # root로 실행한다. Railway 볼륨은 root 소유로 붙어서, 다른 사용자로 바꾸면 사진을 저장하지 못한다.
 # PORT는 Railway가 넣어 준다. 프록시(HTTPS 종료) 뒤에 있으므로 X-Forwarded-* 헤더를 믿게 한다.
