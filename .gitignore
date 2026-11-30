@@ -24,3 +24,5 @@ node_modules/
 key.properties
 *.jks
 *.keystore
+
+data/raw/

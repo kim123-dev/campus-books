@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     # SECRET_KEY와 따로 두는 이유: 토큰 키를 바꿔도(유출 대응 등) 차단 목록이 그대로 맞아야 하기 때문이다.
     # 운영에서는 필수다. 개발·테스트에서 비워 두면 SECRET_KEY에서 만든 값을 쓴다.
     EMAIL_HASH_KEY: str | None = None
+    # 로컬 학과 데이터 수집 스크립트 전용 키. 서버 코드에서는 쓰지 않으며, .env에 있을 때 설정 검증이 실패하지 않도록만 허용한다.
+    data_go_kr_key: str | None = None
 
     @property
     def email_hash_key(self) -> bytes:
