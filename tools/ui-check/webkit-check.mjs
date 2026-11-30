@@ -5,7 +5,7 @@
 import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { BASE, ROOT, loginApi, readSeed } from "./lib.mjs";
+import { BASE, ROOT, api, loginApi, readSeed } from "./lib.mjs";
 
 const require = createRequire(join(ROOT, "package.json"));
 const { webkit, devices } = require("playwright");
@@ -150,6 +150,86 @@ try {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     record(ok && errors.length === 0 && !overflow, `webkit-${target.name}-first-load`, `${elapsed}ms, overflow=${overflow}, errors=${errors.length}`);
     await context.close();
+  }
+
+  // 3) 로그인 + 내 학교 설정 상태에서 "우리 학교만 보기" 토글 켜기·새로고침 유지·끄기·빈 결과 화면 확인
+  if (token) {
+    const schoolsResp = await api("GET", "/schools?limit=2", token);
+    const schools = schoolsResp.body?.items ?? [];
+    if (schools.length > 0) {
+      const mySchool = schools[0];
+      await api("PUT", "/users/me/school", token, { school_id: mySchool.id });
+      const context = await browser.newContext({ ...iphone, locale: "ko-KR" });
+      await context.addInitScript((tok) => {
+        try {
+          localStorage.setItem("campus-books.token", tok);
+        } catch {}
+      }, token);
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", (err) => errors.push(String(err)));
+      page.on("console", (msg) => {
+        if (msg.type() === "error") errors.push(msg.text());
+      });
+
+      await page.goto(`${BASE}/static/index.html`, { waitUntil: "domcontentloaded", timeout: 10000 });
+      await page.waitForFunction(
+        () => !document.getElementById("my-school-bar")?.hidden && document.getElementById("my-school-toggle")?.getAttribute("aria-pressed") === "false",
+        null,
+        { timeout: 3000 },
+      );
+
+      // 토글 켜기 → URL에 school_id 반영 + 활성 칩 표시 + 0건이면 "아직 우리 학교 글이 없어요" + "전체 보기" 버튼
+      await page.click("#my-school-toggle");
+      await page.waitForFunction(
+        (sid) =>
+          document.getElementById("my-school-toggle")?.getAttribute("aria-pressed") === "true" &&
+          new URLSearchParams(location.search).get("school_id") === String(sid) &&
+          !document.getElementById("active-filter-chips")?.hidden &&
+          document.getElementById("result-summary")?.textContent !== "불러오는 중…",
+        mySchool.id,
+        { timeout: 3000 },
+      );
+      const afterOn = await page.evaluate(() => ({
+        summary: document.getElementById("result-summary")?.textContent ?? "",
+        emptyBtnVisible: !document.getElementById("my-school-empty-actions")?.hidden,
+        posts: document.querySelectorAll("#post-list > li").length,
+      }));
+      await page.screenshot({ path: join(OUT, "webkit-my-school-on-375.png") });
+
+      // 쿼리 없이 홈으로 새로고침 → localStorage로 토글 ON 유지
+      await page.goto(`${BASE}/static/index.html`, { waitUntil: "domcontentloaded", timeout: 10000 });
+      await page.waitForFunction(
+        (sid) =>
+          document.getElementById("my-school-toggle")?.getAttribute("aria-pressed") === "true" &&
+          new URLSearchParams(location.search).get("school_id") === String(sid),
+        mySchool.id,
+        { timeout: 3000 },
+      );
+
+      // "전체 보기" 버튼(0건일 때) 또는 칩 ×로 해제 → 토글 OFF + 전체 글 복귀
+      if (afterOn.emptyBtnVisible) {
+        await page.click("#show-all-schools");
+      } else {
+        await page.click("#active-filter-chips .active-chip");
+      }
+      await page.waitForFunction(
+        () =>
+          document.getElementById("my-school-toggle")?.getAttribute("aria-pressed") === "false" &&
+          !new URLSearchParams(location.search).has("school_id") &&
+          document.querySelectorAll("#post-list > li").length > 0,
+        null,
+        { timeout: 3000 },
+      );
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      const emptyOk = afterOn.posts > 0 || (afterOn.summary.includes("아직 우리 학교 글이 없어요") && afterOn.emptyBtnVisible);
+      record(
+        emptyOk && !overflow && errors.length === 0,
+        "webkit-my-school-toggle",
+        `school=${mySchool.name}, postsOn=${afterOn.posts}, emptyBtn=${afterOn.emptyBtnVisible}, overflow=${overflow}, errors=${errors.length}`,
+      );
+      await context.close();
+    }
   }
 } finally {
   await browser.close();

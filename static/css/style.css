@@ -4419,3 +4419,61 @@ a.button {
   font-size: 16px;
   line-height: 1;
 }
+
+/* 홈 검색창 아래 "우리 학교만 보기" 원터치 토글 */
+.my-school-bar {
+  display: flex;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.my-school-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-sub);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.my-school-toggle__dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--color-muted);
+  border-radius: 50%;
+  background: transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.my-school-toggle__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.my-school-toggle[aria-pressed="true"] {
+  border-color: #5b3fd6;
+  background: #5b3fd6;
+  color: #ffffff;
+}
+
+.my-school-toggle[aria-pressed="true"] .my-school-toggle__dot {
+  border-color: #ffffff;
+  background: #ffffff;
+}
+
+.my-school-toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}

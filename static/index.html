@@ -51,6 +51,10 @@
             ><svg class="icon icon--filter" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span data-i18n="term.filter">필터</span></button>
           </div>
           <p class="field-error" data-error-for="q" hidden></p>
+          <!-- 로그인 + 내 학교 설정 사용자에게만 표시되는 "우리 학교만 보기" 토글 -->
+          <div id="my-school-bar" class="my-school-bar" hidden>
+            <button type="button" id="my-school-toggle" class="my-school-toggle" aria-pressed="false"></button>
+          </div>
           <!-- 학교·학과 필터가 걸려 있으면 검색창 바로 아래에 칩으로 보여주고 ×로 즉시 해제한다. -->
           <div id="active-filter-chips" class="active-chips" hidden></div>
         </div>
@@ -167,6 +171,9 @@
       <!-- 글이 하나도 없을 때만 보인다. 글쓰기 화면이 비로그인 사용자를 로그인 화면으로 보내고, 로그인 뒤 돌아온다. -->
       <p id="empty-actions" class="empty-actions" hidden>
         <a class="button button--primary" data-i18n="home.first_post" href="/static/post-form.html">첫 교재 올리기</a>
+      </p>
+      <p id="my-school-empty-actions" class="empty-actions" hidden>
+        <button type="button" id="show-all-schools" class="button button--primary" data-i18n="home.show_all_schools">전체 보기</button>
       </p>
       <ul id="post-list" class="post-list"></ul>
       <nav id="pagination" class="pagination" aria-label="페이지 이동" data-i18n-attr="aria-label:common.pagination_aria"></nav>

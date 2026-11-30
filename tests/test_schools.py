@@ -245,3 +245,22 @@ def test_deleting_post_and_withdrawing_clean_up(
     assert db_session.scalar(select(func.count()).select_from(UserSchool)) == 0
     # 학교 자체는 남는다.
     assert school_count(db_session) == 3
+
+
+def test_my_school_filter_returns_only_own_school_or_empty(
+    client: TestClient, seller: dict, buyer: dict, create_post, schools: dict
+) -> None:
+    # "우리 학교만 보기" 토글 흐름: /users/me/school 로 내 학교를 얻어 /posts?school_id= 로 필터링
+    create_post(seller, school_id=schools["default"])
+    assert client.put("/users/me/school", json={"school_id": schools["default"]}, headers=buyer).status_code == 200
+    my_school = client.get("/users/me/school", headers=buyer).json()["school"]
+    assert my_school["id"] == schools["default"]
+    res = client.get("/posts", params={"school_id": my_school["id"], "include_sold": "false"}).json()
+    assert res["total"] == 1
+
+    # 글이 없는 학교를 선택한 사용자는 0건이 반환된다.
+    assert client.put("/users/me/school", json={"school_id": schools["other"]}, headers=seller).status_code == 200
+    other_school = client.get("/users/me/school", headers=seller).json()["school"]
+    assert other_school["id"] == schools["other"]
+    empty_res = client.get("/posts", params={"school_id": other_school["id"], "include_sold": "false"}).json()
+    assert empty_res["total"] == 0 and empty_res["items"] == []

@@ -21,6 +21,8 @@ const PAGE_SIZE = 10;
 const FILTER_KEYS = ["q", "school_id", "department_id", "status", "course_name", "min_price", "max_price"];
 // 홈의 학교 안내를 닫았는지(이 브라우저에만 기록).
 const SCHOOL_HINT_KEY = "campus-books.school-hint-dismissed";
+// "우리 학교만 보기" 토글 상태(기본 꺼짐, 켜면 다음 방문에도 유지).
+const MY_SCHOOL_ONLY_KEY = "campus-books.my-school-only";
 // "필터" 버튼 안에 접어 두는 조건. 검색어(q)는 항상 보이는 한 줄 검색창에 있다.
 const FOLDED_KEYS = FILTER_KEYS.filter((key) => key !== "q");
 // "판매 완료 글도 보기" 체크(주소에는 켰을 때만 show_sold=1). 기본은 꺼짐이라 필터 개수에는 세지 않는다.
@@ -30,6 +32,10 @@ const form = document.getElementById("filter-form");
 const filterError = document.getElementById("filter-error");
 const summary = document.getElementById("result-summary");
 const emptyActions = document.getElementById("empty-actions");
+const mySchoolEmptyActions = document.getElementById("my-school-empty-actions");
+const showAllSchoolsBtn = document.getElementById("show-all-schools");
+const mySchoolBar = document.getElementById("my-school-bar");
+const mySchoolToggle = document.getElementById("my-school-toggle");
 const list = document.getElementById("post-list");
 const pagination = document.getElementById("pagination");
 const filterToggle = document.getElementById("filter-toggle");
@@ -38,6 +44,10 @@ const filterCount = el("span", { className: "count-badge filter-form__count", at
 
 // 응답이 늦게 도착한 이전 요청이 최신 결과를 덮어쓰지 않도록 요청마다 번호를 붙인다.
 let latestRequestId = 0;
+// 로그인 사용자의 내 학교(user_schools). 없거나 비로그인이면 null.
+let mySchool = null;
+// 마지막으로 그린 목록 결과(내 학교 정보가 조금 늦게 도착했을 때 빈 상태 문구를 즉시 맞추는 데 쓴다).
+let lastRendered = null;
 
 /**
  * 초기화 단계 하나를 실행한다. 한 단계가 예외를 내도(예: 휴대폰 브라우저에서만 없는 기능)
@@ -64,14 +74,51 @@ form.addEventListener("submit", (event) => {
   event.preventDefault();
   // 검색하면 필터를 접어 결과가 바로 보이게 한다. (오류가 나면 load가 다시 펼친다)
   setFilterOpen(false);
-  navigate(readForm(), 1); // 조건이 바뀌면 첫 페이지부터 본다.
+  const next = readForm();
+  // 필터에서 다른 학교를 고르거나 학교를 비웠으면 "우리 학교만 보기" 토글은 자동으로 끈다.
+  if (mySchool && String(next.school_id ?? "") !== String(mySchool.id)) {
+    saveMySchoolOnly(false);
+  }
+  navigate(next, 1); // 조건이 바뀌면 첫 페이지부터 본다.
 });
 
 document.getElementById("filter-reset").addEventListener("click", () => {
+  saveMySchoolOnly(false);
   form.reset();
   schoolPicker.clear({ notify: false });
   deptPicker.setDisabled(true, t("form.department_need_school"));
   navigate({}, 1);
+});
+
+mySchoolToggle?.addEventListener("click", () => {
+  if (!mySchool) return;
+  const current = readUrl().filters;
+  const isOn = isMySchoolFilter(current);
+  const next = { ...current };
+  if (isOn) {
+    saveMySchoolOnly(false);
+    delete next.school_id;
+    delete next.department_id;
+    schoolPicker.clear({ notify: false });
+    deptPicker.setDisabled(true, t("form.department_need_school"));
+  } else {
+    saveMySchoolOnly(true);
+    next.school_id = String(mySchool.id);
+    delete next.department_id;
+    schoolPicker.select(mySchool, { notify: false });
+    deptPicker.setDisabled(false, t("form.department_search_placeholder"));
+  }
+  navigate(next, 1);
+});
+
+showAllSchoolsBtn?.addEventListener("click", () => {
+  saveMySchoolOnly(false);
+  const next = { ...readUrl().filters };
+  delete next.school_id;
+  delete next.department_id;
+  schoolPicker.clear({ notify: false });
+  deptPicker.setDisabled(true, t("form.department_need_school"));
+  navigate(next, 1);
 });
 
 // 학교·학과 자동완성 초기화가 실패(예: 캐시된 옛 HTML과 어긋남)해도 목록 로딩은 멈추지 않게 빈 구현으로 대체한다.
@@ -177,6 +224,7 @@ function renderActiveChips(filters) {
       el("span", { className: "active-chip__x", text: "×", attrs: { "aria-hidden": "true" } }),
     );
     chip.addEventListener("click", () => {
+      saveMySchoolOnly(false);
       const next = { ...readUrl().filters };
       delete next.school_id;
       delete next.department_id;
@@ -260,8 +308,8 @@ const schoolsReady = safely(
   Promise.resolve(0),
 );
 
-// 내 학교가 비어 있으면 제목 아래 학교 안내. 보조 안내라 실패해도 조용히 넘어간다.
-safely("학교 안내", () => showSchoolHint().catch((error) => console.error("[home] 학교 안내 실패", error)));
+// 내 학교가 있으면 "우리 학교만 보기" 토글을, 비어 있으면 제목 아래 학교 안내를 띄운다.
+safely("내 학교", () => initMySchool().catch((error) => console.error("[home] 내 학교 확인 실패", error)));
 
 // ---------- 주소창 ↔ 조건 ----------
 
@@ -306,27 +354,88 @@ function toApiParams(filters) {
   return { ...rest, include_sold: showSold === "1" ? "true" : "false" };
 }
 
-function navigate(filters, page) {
+function navigate(filters, page, { replace = false } = {}) {
   const params = new URLSearchParams(filters);
   if (Number(page) > 1) params.set("page", page);
   const query = params.toString();
-  history.pushState(null, "", query ? `?${query}` : window.location.pathname);
+  const nextUrl = query ? `?${query}` : window.location.pathname;
+  if (replace) history.replaceState(null, "", nextUrl);
+  else history.pushState(null, "", nextUrl);
   load();
 }
 
-// ---------- 학교 안내 ----------
+// ---------- 내 학교 토글 · 학교 안내 ----------
 
-// 로그인했는데 내 학교가 비어 있으면 제목 아래에 작은 안내 한 줄(+ 선택하기, 닫기). 닫으면 다시 보이지 않는다.
-// 고를 학교가 없거나, 내 학교를 받지 못하면 보여주지 않는다(보조 안내라 조용히 넘어간다).
-async function showSchoolHint() {
-  if (readSchoolHintDismissed()) return;
-  const [me, schoolCount] = await Promise.all([mePromise, schoolsReady]);
-  if (me === null || schoolCount === 0) return;
+function isMySchoolFilter(filters) {
+  return Boolean(mySchool && filters.school_id && String(filters.school_id) === String(mySchool.id));
+}
+
+function syncMySchoolToggle(filters) {
+  if (!mySchool || !mySchoolToggle) return;
+  mySchoolToggle.setAttribute("aria-pressed", String(isMySchoolFilter(filters)));
+}
+
+function readMySchoolOnly() {
   try {
-    if ((await getMySchool()).school !== null) return;
+    return window.localStorage.getItem(MY_SCHOOL_ONLY_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function saveMySchoolOnly(on) {
+  try {
+    if (on) window.localStorage.setItem(MY_SCHOOL_ONLY_KEY, "1");
+    else window.localStorage.removeItem(MY_SCHOOL_ONLY_KEY);
+  } catch {
+    // 사생활 보호 모드 등에서 저장이 막혀도 이번 화면에서는 정상 동작한다.
+  }
+}
+
+async function initMySchool() {
+  const me = await mePromise;
+  if (me === null) return;
+  let school = null;
+  try {
+    school = (await getMySchool()).school ?? null;
   } catch {
     return;
   }
+  if (school === null) {
+    await showSchoolHint();
+    return;
+  }
+  mySchool = school;
+  if (mySchoolToggle && mySchoolBar) {
+    mySchoolToggle.replaceChildren(
+      el("span", { className: "my-school-toggle__dot", attrs: { "aria-hidden": "true" } }),
+      el("span", { className: "my-school-toggle__label", text: t("home.my_school_only", { school: mySchool.name }) }),
+    );
+    mySchoolBar.hidden = false;
+  }
+  const { filters, page } = readUrl();
+  if (readMySchoolOnly() && !filters.school_id) {
+    schoolPicker.select(mySchool, { notify: false });
+    deptPicker.setDisabled(false, t("form.department_search_placeholder"));
+    navigate({ ...filters, school_id: String(mySchool.id) }, 1, { replace: true });
+    return;
+  }
+  if (filters.school_id && String(filters.school_id) !== String(mySchool.id)) {
+    saveMySchoolOnly(false);
+  }
+  syncMySchoolToggle(filters);
+  // ?school_id=내학교 로 직접 열렸고 글이 0개였던 경우 "우리 학교 글이 없어요" 문구로 즉시 맞춘다.
+  if (lastRendered && lastRendered.data.total === 0 && isMySchoolFilter(lastRendered.filters)) {
+    render(lastRendered.data, lastRendered.filters, lastRendered.me);
+  }
+}
+
+// 로그인했는데 내 학교가 비어 있으면 제목 아래에 작은 안내 한 줄(+ 선택하기, 닫기). 닫으면 다시 보이지 않는다.
+// 고를 학교가 없으면 보여주지 않는다(보조 안내라 조용히 넘어간다).
+async function showSchoolHint() {
+  if (readSchoolHintDismissed()) return;
+  const schoolCount = await schoolsReady;
+  if (schoolCount === 0) return;
   const close = el("button", { type: "button", className: "school-hint__close", text: "×", attrs: { "aria-label": t("home.school_hint_close") } });
   const hint = el(
     "aside",
@@ -378,9 +487,11 @@ async function load() {
   // 학교 목록이 아직 없으면 학교 칸은 "전체"로 보이고, 목록이 도착하면 다시 채워진다(위 학교 목록 단계).
   safely("필터 채우기", () => fillForm(filters));
   safely("필터 개수", () => showFilterCount(filters));
+  safely("내 학교 토글", () => syncMySchoolToggle(filters));
   safely("오류 초기화", () => clearFormErrors(form, filterError));
   summary.textContent = t("common.loading");
   emptyActions.hidden = true;
+  if (mySchoolEmptyActions) mySchoolEmptyActions.hidden = true;
   list.replaceChildren();
   pagination.replaceChildren();
 
@@ -410,14 +521,21 @@ async function load() {
 }
 
 function render(data, filters, me) {
+  lastRendered = { data, filters, me };
   const { items, total, page, size } = data;
   const totalPages = Math.max(1, Math.ceil(total / size));
   const hasFilters = Object.keys(filters).length > 0;
+  emptyActions.hidden = true;
+  if (mySchoolEmptyActions) mySchoolEmptyActions.hidden = true;
 
   if (total === 0) {
-    // 검색·필터 결과가 없을 때와 글이 하나도 없을 때는 상황이 달라 그림도 다르게 둔다.
-    if (hasFilters) renderEmptyState(summary, t("home.empty_search"), { image: EMPTY_SEARCH_IMAGE });
-    else {
+    // 우리 학교만 보기 결과가 0건이면 전용 문구 + "전체 보기" 버튼을 보여준다.
+    if (isMySchoolFilter(filters)) {
+      renderEmptyState(summary, t("home.empty_my_school"), { image: EMPTY_SEARCH_IMAGE });
+      if (mySchoolEmptyActions) mySchoolEmptyActions.hidden = false;
+    } else if (hasFilters) {
+      renderEmptyState(summary, t("home.empty_search"), { image: EMPTY_SEARCH_IMAGE });
+    } else {
       renderEmptyState(summary, t("home.empty"), { image: EMPTY_POSTS_IMAGE });
       emptyActions.hidden = false; // "첫 교재 올리기"
     }
