@@ -1126,11 +1126,11 @@ a.button {
   text-align: center;
 }
 
-/* 글 목록: 모바일은 큼직한 가로형 카드(112px 썸네일), PC(768px+)는 당근·번개장터 스타일 3열 사진 강조 카드 그리드 */
+/* 글 목록: 모바일은 균형 잡힌 가로형 카드(108px 썸네일), PC(768px+)는 3열 사진 강조 카드 그리드 */
 .post-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1144,9 +1144,9 @@ a.button {
 
 .post-card.card {
   display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 14px;
+  align-items: stretch;
+  gap: 12px;
+  padding: 12px;
   border: 1px solid var(--color-divider);
   border-radius: 14px;
   background: var(--color-surface);
@@ -1175,12 +1175,13 @@ a.button {
   }
 }
 
-/* 모바일 정사각 썸네일: 기존 88px → 112px로 키워 사진이 시원하게 보이게 한다. */
+/* 모바일 정사각 썸네일: 텍스트 높이와 균형이 맞게 108px 세로 중앙 정렬 */
 .post-card__thumb {
   display: block;
   flex: none;
-  width: 112px;
-  height: 112px;
+  align-self: center;
+  width: 108px;
+  height: 108px;
   border-radius: 10px;
   background: var(--color-fill);
   object-fit: cover;
@@ -1190,7 +1191,8 @@ a.button {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 6px;
+  justify-content: center;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -1199,9 +1201,9 @@ a.button {
   display: -webkit-box;
   margin: 0;
   overflow: hidden;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: var(--weight-medium);
-  line-height: 1.4;
+  line-height: 1.35;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1210,9 +1212,9 @@ a.button {
 .post-card__price {
   margin: 0;
   color: var(--color-text);
-  font-size: 18px;
+  font-size: 17px;
   font-weight: var(--weight-bold);
-  line-height: 1.3;
+  line-height: 1.25;
   letter-spacing: -0.01em;
 }
 
@@ -1221,23 +1223,24 @@ a.button {
   color: var(--color-muted);
 }
 
-/* 작은 회색 줄: 상태 배지 · 책 상태 · 시간. 좁으면 다음 줄로 넘겨 시간이 잘리지 않게 한다. */
+/* 작은 회색 줄: 상태 배지 · 책 상태 · 시간. 한 줄에 깔끔하게 담기도록 간격을 줄인다. */
 .post-card__top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px var(--space-2);
+  gap: 3px 6px;
 }
 
 .post-card__top .badge {
-  padding: 2px var(--space-2);
+  padding: 1px 7px;
+  font-size: 12px;
 }
 
 .post-card__condition,
 .post-card__meta {
   color: var(--color-muted);
-  font-size: var(--text-sm);
-  line-height: 1.4;
+  font-size: 12.5px;
+  line-height: 1.35;
   white-space: nowrap;
 }
 
@@ -1246,17 +1249,15 @@ a.button {
   margin: 0;
   overflow: hidden;
   color: var(--color-muted);
-  font-size: var(--text-sm);
-  line-height: 1.4;
+  font-size: 12.5px;
+  line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* 모바일에서는 하트가 오른쪽 아래에 겹치므로 아래 줄들은 그만큼 비켜 둔다. */
-.post-list__item:has(.wish-button--card) .post-card__price,
-.post-list__item:has(.wish-button--card) .post-card__top,
+/* 모바일에서는 하트가 오른쪽 아래에 겹치므로 맨 아래 줄(학교·학과)만 비켜 둔다. */
 .post-list__item:has(.wish-button--card) .post-card__school {
-  margin-right: 44px;
+  margin-right: 38px;
 }
 
 /* 태블릿·PC(768px+): 당근·번개장터 스타일의 세로형 사진 강조 카드 그리드 */
@@ -1654,8 +1655,8 @@ a.button {
 /* 카드 위(모바일): 카드 안쪽 오른쪽 아래. */
 .wish-button--card {
   position: absolute;
-  right: 8px;
-  bottom: 8px;
+  right: 4px;
+  bottom: 4px;
   background: transparent;
 }
 
@@ -3952,12 +3953,13 @@ a.button {
   /* ----- 목록: 모양은 공통 구역과 같다 (행) ----- */
 
   .page-title {
-    margin: var(--space-4) 0 var(--space-3);
-    font-size: var(--text-xl);
+    margin: 12px 0 10px;
+    font-size: 20px;
   }
 
   .result-summary {
-    margin: var(--space-4) 0 0;
+    margin: 12px 0 8px;
+    font-size: 13.5px;
   }
 
   /* ----- 누르는 곳 44px 이상 ----- */
