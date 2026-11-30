@@ -114,12 +114,27 @@ def test_department_list_and_search(
     # 없는 학교는 404.
     assert client.get("/schools/999999/departments").status_code == 404
 
-    # 단일 학교·학과 조회 (URL 필터 복원용)
-    assert client.get(f"/schools/{pnu}").json() == {"id": pnu, "name": "부산대학교"}
-    assert client.get("/schools/999999").status_code == 404
+
+def test_single_school_and_department_lookup(
+    client: TestClient, sample_schools_and_depts: dict[str, int]
+) -> None:
+    pnu = sample_schools_and_depts["pnu"]
     cs = sample_schools_and_depts["cs"]
+    ku_biz = sample_schools_and_depts["ku_biz"]
+
+    # 정상 조회
+    assert client.get(f"/schools/{pnu}").status_code == 200
+    assert client.get(f"/schools/{pnu}").json() == {"id": pnu, "name": "부산대학교"}
+    assert client.get(f"/schools/{pnu}/departments/{cs}").status_code == 200
     assert client.get(f"/schools/{pnu}/departments/{cs}").json() == {"id": cs, "name": "컴퓨터공학과"}
-    assert client.get(f"/schools/{pnu}/departments/{sample_schools_and_depts['ku_biz']}").status_code == 404
+
+    # 없는 school_id / department_id → 404
+    assert client.get("/schools/999999").status_code == 404
+    assert client.get(f"/schools/999999/departments/{cs}").status_code == 404
+    assert client.get(f"/schools/{pnu}/departments/999999").status_code == 404
+
+    # 다른 학교에 속한 department_id → 404 (학교·학과 불일치 차단)
+    assert client.get(f"/schools/{pnu}/departments/{ku_biz}").status_code == 404
 
 
 # ---------- 글 작성·수정·필터·삭제 ----------
@@ -201,6 +216,29 @@ def test_post_update_filter_and_delete_department(
     # 새 학교의 학과로 지정 후 null로 해제
     set_new = client.patch(f"/posts/{p1}", json={"department_id": ids["ku_biz"]}, headers=seller)
     assert set_new.status_code == 200 and set_new.json()["department"]["id"] == ids["ku_biz"]
+
+    # 수정 시 학교·학과 불일치(현재 학교와 다른 학교 학과, 학교 변경 + 불일치 학과, 학교 해제 + 학과 지정) → 400
+    assert (
+        client.patch(f"/posts/{p1}", json={"department_id": ids["cs"]}, headers=seller).status_code
+        == 400
+    )
+    assert (
+        client.patch(
+            f"/posts/{p1}",
+            json={"school_id": ids["pnu"], "department_id": ids["ku_biz"]},
+            headers=seller,
+        ).status_code
+        == 400
+    )
+    assert (
+        client.patch(
+            f"/posts/{p1}",
+            json={"school_id": None, "department_id": ids["ku_biz"]},
+            headers=seller,
+        ).status_code
+        == 400
+    )
+
     cleared = client.patch(f"/posts/{p1}", json={"department_id": None}, headers=seller)
     assert cleared.status_code == 200 and cleared.json()["department"] is None
 
