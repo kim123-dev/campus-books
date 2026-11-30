@@ -397,3 +397,20 @@ def test_my_posts_and_wishlist_still_show_sold(
     assert [item["title"] for item in wished["items"]] == ["다 팔린 책"]
     assert client.get(f"/posts/{post['id']}").json()["status"] == "SOLD"
     assert search(client, include_sold="false").json()["total"] == 0
+
+
+# ---------- 가격순 정렬 ----------
+
+
+def test_sort_price_asc_puts_free_after_paid(client: TestClient, auth_headers: dict, create_post) -> None:
+    create_post(auth_headers, title="무료1", price=0)
+    create_post(auth_headers, title="비싼책", price=25000)
+    create_post(auth_headers, title="싼책", price=8000)
+    create_post(auth_headers, title="중간책", price=15000)
+    create_post(auth_headers, title="무료2", price=0)
+
+    assert titles(search(client, sort="price_asc")) == ["싼책", "중간책", "비싼책", "무료2", "무료1"]
+    assert titles(search(client, sort="price_desc")) == ["비싼책", "중간책", "싼책", "무료2", "무료1"]
+    # 허용값 외에는 최신순으로 처리한다.
+    assert titles(search(client, sort="unknown")) == ["무료2", "중간책", "싼책", "비싼책", "무료1"]
+    assert titles(search(client, sort="latest")) == ["무료2", "중간책", "싼책", "비싼책", "무료1"]

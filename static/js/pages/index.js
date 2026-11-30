@@ -27,10 +27,14 @@ const MY_SCHOOL_ONLY_KEY = "campus-books.my-school-only";
 const FOLDED_KEYS = FILTER_KEYS.filter((key) => key !== "q");
 // "판매 완료 글도 보기" 체크(주소에는 켰을 때만 show_sold=1). 기본은 꺼짐이라 필터 개수에는 세지 않는다.
 const SHOW_SOLD_KEY = "show_sold";
+// 정렬 기준(주소에는 기본 latest가 아닐 때만 sort=price_asc|price_desc). 필터 개수에는 세지 않는다.
+const SORT_KEY = "sort";
+const SORT_VALUES = new Set(["latest", "price_asc", "price_desc"]);
 
 const form = document.getElementById("filter-form");
 const filterError = document.getElementById("filter-error");
 const summary = document.getElementById("result-summary");
+const sortSelect = document.getElementById("sort-select");
 const emptyActions = document.getElementById("empty-actions");
 const mySchoolEmptyActions = document.getElementById("my-school-empty-actions");
 const showAllSchoolsBtn = document.getElementById("show-all-schools");
@@ -118,6 +122,14 @@ showAllSchoolsBtn?.addEventListener("click", () => {
   delete next.department_id;
   schoolPicker.clear({ notify: false });
   deptPicker.setDisabled(true, t("form.department_need_school"));
+  navigate(next, 1);
+});
+
+sortSelect?.addEventListener("change", () => {
+  const next = { ...readUrl().filters };
+  const val = sortSelect.value;
+  if (SORT_VALUES.has(val) && val !== "latest") next[SORT_KEY] = val;
+  else delete next[SORT_KEY];
   navigate(next, 1);
 });
 
@@ -321,6 +333,8 @@ function readUrl() {
     if (value) filters[key] = value;
   }
   if (params.get(SHOW_SOLD_KEY) === "1") filters[SHOW_SOLD_KEY] = "1";
+  const sort = params.get(SORT_KEY);
+  if (sort && SORT_VALUES.has(sort) && sort !== "latest") filters[SORT_KEY] = sort;
   // page는 서버가 검증한다. (0이나 문자이면 422 메시지를 보여준다)
   return { filters, page: params.get("page") ?? "1" };
 }
@@ -335,6 +349,8 @@ function readForm() {
   }
   const showSold = form.elements.namedItem(SHOW_SOLD_KEY);
   if (showSold?.checked) filters[SHOW_SOLD_KEY] = "1";
+  const sort = sortSelect?.value;
+  if (sort && SORT_VALUES.has(sort) && sort !== "latest") filters[SORT_KEY] = sort;
   return filters;
 }
 
@@ -345,6 +361,7 @@ function fillForm(filters) {
   }
   const showSold = form.elements.namedItem(SHOW_SOLD_KEY);
   if (showSold) showSold.checked = filters[SHOW_SOLD_KEY] === "1";
+  if (sortSelect) sortSelect.value = filters[SORT_KEY] ?? "latest";
   syncPickersFromUrl(filters);
 }
 
@@ -524,7 +541,7 @@ function render(data, filters, me) {
   lastRendered = { data, filters, me };
   const { items, total, page, size } = data;
   const totalPages = Math.max(1, Math.ceil(total / size));
-  const hasFilters = Object.keys(filters).length > 0;
+  const hasFilters = Object.keys(filters).some((key) => key !== SORT_KEY);
   emptyActions.hidden = true;
   if (mySchoolEmptyActions) mySchoolEmptyActions.hidden = true;
 

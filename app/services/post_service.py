@@ -1,4 +1,4 @@
-from sqlalchemy import ColumnElement, delete, func, or_, select, update
+from sqlalchemy import ColumnElement, case, delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
@@ -267,14 +267,15 @@ def list_posts(
     search: PostSearchParams | None = None,
     viewer: User | None = None,
 ) -> tuple[list[Post], int]:
-    """글 목록(최신순). (현재 페이지 글, 검색 조건에 맞는 전체 글 수)를 돌려준다.
+    """글 목록(정렬 지원). (현재 페이지 글, 검색 조건에 맞는 전체 글 수)를 돌려준다.
     viewer가 있으면 그 사람이 차단한 사용자의 글을 뺀다. (전체 글 수도 같은 조건)
     """
     conditions = _search_conditions(search) if search is not None else []
     if viewer is not None:
         # 하위 쿼리로 같은 SELECT 안에 넣어, 차단 목록을 따로 조회하는 쿼리가 늘지 않게 한다.
         conditions.append(Post.seller_id.not_in(block_service.blocked_ids_query(viewer.id)))
-    return _paginate(db, page, size, *conditions)
+    sort = search.sort if search is not None else "latest"
+    return _paginate(db, page, size, *conditions, order_by=_order_by(sort))
 
 
 def list_posts_by_seller(
@@ -336,11 +337,25 @@ def escape_like(text: str) -> str:
     )
 
 
+def _order_by(sort: str) -> tuple[ColumnElement, ...]:
+    """목록 정렬 기준. 낮은 가격순에서는 무료 나눔(0원)을 유료 글 뒤에 최신순으로 모아 보여준다."""
+    if sort == "price_asc":
+        return (case((Post.price == 0, 1), else_=0).asc(), Post.price.asc(), Post.created_at.desc(), Post.id.desc())
+    if sort == "price_desc":
+        return (Post.price.desc(), Post.created_at.desc(), Post.id.desc())
+    return (Post.created_at.desc(), Post.id.desc())
+
+
 # 목록 조회 규칙(정렬, 페이지 계산, 판매자 함께 불러오기)을 한곳에서 관리한다.
 def _paginate(
-    db: Session, page: int, size: int, *conditions: ColumnElement[bool]
+    db: Session,
+    page: int,
+    size: int,
+    *conditions: ColumnElement[bool],
+    order_by: tuple[ColumnElement, ...] | None = None,
 ) -> tuple[list[Post], int]:
     total = db.scalar(select(func.count()).select_from(Post).where(*conditions)) or 0
+    ordering = order_by if order_by is not None else (Post.created_at.desc(), Post.id.desc())
 
     posts = db.scalars(
         select(Post)
@@ -348,7 +363,7 @@ def _paginate(
         .options(joinedload(Post.seller))
         .where(*conditions)
         # SQLite는 시간을 초 단위로 저장해 같은 초에 쓴 글이 생길 수 있으므로 id로 한 번 더 정렬한다.
-        .order_by(Post.created_at.desc(), Post.id.desc())
+        .order_by(*ordering)
         .offset((page - 1) * size)
         .limit(size)
     ).all()

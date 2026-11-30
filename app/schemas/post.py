@@ -183,6 +183,17 @@ class PostSearchParams(BaseModel):
     include_sold: bool = Field(
         default=True, description="false면 판매 완료(SOLD) 글을 뺀다. status를 지정하면 무시된다."
     )
+    sort: str = Field(
+        default="latest",
+        description="정렬 기준: latest(최신순), price_asc(낮은 가격순, 무료 나눔은 유료 글 뒤), price_desc(높은 가격순)",
+    )
+
+    @field_validator("sort", mode="before")
+    @classmethod
+    def normalize_sort(cls, value: Any) -> str:
+        if isinstance(value, str) and value in {"latest", "price_asc", "price_desc"}:
+            return value
+        return "latest"
 
     # ?q= 처럼 빈 값이나 공백만 보내면 조건을 걸지 않은 것으로 본다.
     @field_validator("q", "course_name", mode="before")
