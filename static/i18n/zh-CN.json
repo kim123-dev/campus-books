@@ -258,6 +258,8 @@
   "post.lightbox_close": "关闭图片查看器",
   "post.lightbox_prev": "上一张图片",
   "post.lightbox_next": "下一张图片",
+  "post.seller_other_posts": "该卖家的其他教材",
+  "post.seller_other_more": "查看全部",
   "post.status_to.ON_SALE": "改为{@term.on_sale}",
   "post.status_to.RESERVED": "改为{@term.reserved}",
   "post.status_to.SOLD": "改为{@term.sold}",

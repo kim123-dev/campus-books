@@ -7,6 +7,7 @@ import {
   deletePost,
   getPost,
   getPostBuyer,
+  listProfilePosts,
   reportPost,
   startConversation,
   unblockUser,
@@ -29,6 +30,7 @@ import {
   formatPrice,
   icon,
   readPostIdFromUrl,
+  renderPostCard,
   safeImageUrl,
   setErrorText,
   statusBadge,
@@ -190,9 +192,42 @@ function renderDetail(post) {
       el("h2", { className: "post-detail__subtitle", text: t("post.description") }),
       description,
       renderSafety(post),
+      renderSellerOtherSection(post),
     ].filter(Boolean),
   );
   setupContactBar(post, heart, contact);
+}
+
+/** 같은 판매자의 다른 판매 중 교재를 비동기로 불러와 상세 하단에 최대 3건 보여준다. */
+function renderSellerOtherSection(post) {
+  if (post.is_seller_blocked === true) return null;
+  const listEl = el("ul", { className: "post-list seller-other__list" });
+  const section = el(
+    "section",
+    { className: "seller-other", attrs: { id: "seller-other-posts", "aria-labelledby": "seller-other-title" }, hidden: true },
+    el(
+      "div",
+      { className: "seller-other__head" },
+      el("h2", { className: "post-detail__subtitle seller-other__title", attrs: { id: "seller-other-title" }, text: t("post.seller_other_posts") }),
+      el("a", {
+        className: "seller-other__more",
+        href: `/static/user.html?id=${encodeURIComponent(post.seller.id)}`,
+        text: t("post.seller_other_more"),
+      }),
+    ),
+    listEl,
+  );
+  listProfilePosts(post.seller.id, { page: 1, size: 5 })
+    .then(({ items }) => {
+      const others = (items ?? []).filter((item) => item.id !== post.id).slice(0, 3);
+      if (others.length === 0) return;
+      listEl.replaceChildren(...others.map((item) => renderPostCard(item)));
+      section.hidden = false;
+    })
+    .catch(() => {
+      // 보조 영역이므로 실패해도 상세 화면을 방해하지 않는다.
+    });
+  return section;
 }
 
 // ---------- 모바일 하단 연락 바 ----------

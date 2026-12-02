@@ -258,6 +258,8 @@
   "post.lightbox_close": "사진 뷰어 닫기",
   "post.lightbox_prev": "이전 사진",
   "post.lightbox_next": "다음 사진",
+  "post.seller_other_posts": "이 판매자의 다른 교재",
+  "post.seller_other_more": "모두 보기",
   "post.status_to.ON_SALE": "판매 중으로 변경",
   "post.status_to.RESERVED": "예약 중으로 변경",
   "post.status_to.SOLD": "판매 완료로 변경",

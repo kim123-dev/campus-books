@@ -60,6 +60,20 @@ const photoStatus = document.getElementById("photo-status");
 
 form.addEventListener("submit", onSubmit);
 photoInput.addEventListener("change", onPhotosSelected);
+// 새 글 작성 시 제목을 입력하면 교재명 칸을 자동으로 채워 중복 입력 부담을 줄인다.
+// 사용자가 교재명 칸을 직접 수정하거나 기존 글 수정 화면이면 자동 채우기를 멈춘다.
+let bookTitleTouched = isEdit;
+form.elements.book_title?.addEventListener("input", () => {
+  bookTitleTouched = true;
+});
+form.elements.title?.addEventListener("input", () => {
+  if (bookTitleTouched || !form.elements.book_title) return;
+  const cleaned = form.elements.title.value
+    .trim()
+    .replace(/\s*(팝니다|팔아요|판매합니다|판매|무료\s*나눔|나눔)\.?$/u, "")
+    .trim();
+  form.elements.book_title.value = cleaned || form.elements.title.value.trim();
+});
 renderPhotos();
 init();
 
