@@ -6,6 +6,7 @@ import { languageMenu } from "./lang-picker.js";
 import { notificationBell } from "./notification-panel.js";
 import { clearToken, getToken } from "./token.js";
 import { stopRealtime, subscribeRealtime } from "./realtime.js";
+import { themeToggleButton } from "./theme.js";
 import { el, formatMonthDayTime, icon } from "./ui.js";
 
 export const LOGIN_PAGE = "/static/login.html";
@@ -99,8 +100,8 @@ export async function renderHeader(container) {
         el("img", { className: "site-logo__mark", src: LOGO_IMAGE, alt: "", width: 128, height: 128, decoding: "async" }),
         "Campus Books",
       ),
-      // 언어 버튼은 로그인 여부와 관계없이 모든 화면에 둔다. (기능 플래그가 꺼져 있으면 null이라 그리지 않는다)
-      el("div", { className: "site-header__right" }, nav, bellSlot, languageMenu()),
+      // 언어 버튼과 테마 토글은 로그인 여부와 관계없이 모든 화면에 둔다.
+      el("div", { className: "site-header__right" }, nav, bellSlot, themeToggleButton(), languageMenu()),
     ),
   );
   // 모바일 하단 탭 바는 로그인 확인을 기다리지 않고 바로 그려, 화면이 뜬 뒤 아래가 밀리지 않게 한다.

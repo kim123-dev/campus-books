@@ -240,6 +240,17 @@
               <p class="field-hint" data-i18n="lang.hint">메뉴·안내 문구의 언어를 바꿔요. 다른 사람이 쓴 글과 쪽지는 쓴 그대로 보여요.</p>
             </div>
           </li>
+          <!-- 화면 테마(시스템 / 라이트 / 다크) -->
+          <li id="theme-row">
+            <button id="theme-toggle-row" type="button" class="settings-row" aria-expanded="false" aria-controls="theme-panel">
+              <span data-i18n="theme.title">화면 테마</span>
+              <span id="theme-current" class="settings-row__value"></span>
+            </button>
+            <div id="theme-panel" class="account-form" hidden>
+              <p class="field-hint" data-i18n="theme.hint">시스템 설정을 따르거나 라이트·다크 모드를 직접 고를 수 있어요.</p>
+              <div id="theme-options" class="theme-options"></div>
+            </div>
+          </li>
           <li id="admin-row" hidden>
             <a class="settings-row" href="/static/admin-dashboard.html"><span data-i18n="term.admin">관리</span></a>
           </li>

@@ -56,6 +56,13 @@
 
   "lang.button_aria": "选择语言 (Language)",
   "lang.title": "语言",
+  "theme.title": "外观主题",
+  "theme.system": "跟随系统",
+  "theme.light": "浅色",
+  "theme.dark": "深色",
+  "theme.toggle_to_dark": "切换到深色模式",
+  "theme.toggle_to_light": "切换到浅色模式",
+  "theme.hint": "可跟随系统设置，或手动选择浅色/深色模式。",
   "lang.hint": "切换菜单和提示文字的语言。其他用户发布的内容和私信将按原文显示。",
 
   "err.network": "无法连接服务器，请稍后再试。",

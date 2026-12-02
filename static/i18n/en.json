@@ -62,6 +62,13 @@
 
   "lang.button_aria": "Language",
   "lang.title": "Language",
+  "theme.title": "Appearance",
+  "theme.system": "System",
+  "theme.light": "Light",
+  "theme.dark": "Dark",
+  "theme.toggle_to_dark": "Switch to dark mode",
+  "theme.toggle_to_light": "Switch to light mode",
+  "theme.hint": "Match your device setting or choose light or dark mode.",
   "lang.hint": "Changes the language of menus and labels. Posts and messages written by others stay as written.",
 
   "err.network": "Can't connect to the server. Please try again in a moment.",

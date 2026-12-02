@@ -24,6 +24,7 @@ import { languageOptions } from "../lang-picker.js";
 import { createAutocomplete } from "../school-picker.js";
 import { renderSecurityQuestionFields } from "../security-question.js";
 import { clearToken, getToken, setToken } from "../token.js";
+import { getThemePreference, onThemeChange, setThemePreference } from "../theme.js";
 import {
   clearFormErrors,
   el,
@@ -101,6 +102,7 @@ async function init() {
   setUpAccount(me);
   setUpCampusVerification(me);
   setUpLanguage();
+  setUpTheme();
   setUpSchool();
   setUpTabs();
   // 뒤로 가기/앞으로 가기로 주소가 바뀌면 그 탭·페이지를 다시 불러온다.
@@ -204,6 +206,46 @@ function setUpCampusVerification(me) {
       verifyBtn.disabled = false;
       verifyBtn.textContent = t("me.campus_verify_btn");
     }
+  });
+}
+
+function setUpTheme() {
+  const toggle = document.getElementById("theme-toggle-row");
+  const current = document.getElementById("theme-current");
+  const panel = document.getElementById("theme-panel");
+  const optionsBox = document.getElementById("theme-options");
+  if (!toggle || !panel || !optionsBox) return;
+
+  const MODES = [
+    { key: "system", label: t("theme.system") },
+    { key: "light", label: t("theme.light") },
+    { key: "dark", label: t("theme.dark") },
+  ];
+
+  const render = () => {
+    const pref = getThemePreference();
+    const active = MODES.find((m) => m.key === pref) ?? MODES[0];
+    current.textContent = active.label;
+    optionsBox.replaceChildren(
+      ...MODES.map((mode) => {
+        const btn = el("button", {
+          type: "button",
+          className: "button theme-option",
+          text: mode.label,
+          attrs: { "aria-pressed": String(mode.key === pref) },
+        });
+        btn.addEventListener("click", () => setThemePreference(mode.key));
+        return btn;
+      }),
+    );
+  };
+
+  render();
+  onThemeChange(render);
+  toggle.addEventListener("click", () => {
+    const opening = panel.hidden;
+    panel.hidden = !opening;
+    toggle.setAttribute("aria-expanded", String(opening));
   });
 }
 

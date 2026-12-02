@@ -56,6 +56,13 @@
 
   "lang.button_aria": "언어 선택 (Language)",
   "lang.title": "언어",
+  "theme.title": "화면 테마",
+  "theme.system": "시스템 따르기",
+  "theme.light": "라이트",
+  "theme.dark": "다크",
+  "theme.toggle_to_dark": "다크 모드로 전환",
+  "theme.toggle_to_light": "라이트 모드로 전환",
+  "theme.hint": "시스템 설정을 따르거나 라이트·다크 모드를 직접 고를 수 있어요.",
   "lang.hint": "메뉴·안내 문구의 언어를 바꿔요. 다른 사람이 쓴 글과 쪽지는 쓴 그대로 보여요.",
 
   "err.network": "서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.",

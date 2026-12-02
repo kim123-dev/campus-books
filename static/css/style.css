@@ -95,6 +95,95 @@
   --font-body: "Pretendard", system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
 
+/* ---------- 다크 모드 토큰 ---------- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-primary: #8b74f7;
+  --color-primary-hover: #765ce8;
+  --color-primary-soft: rgba(139, 116, 247, 0.2);
+  --color-on-primary: #ffffff;
+
+  --color-bg: #111318;
+  --color-surface: #191d24;
+  --color-fill: #232833;
+  --color-fill-hover: #2c3340;
+  --color-divider: #272d38;
+  --color-line: #2e3543;
+  --color-line-strong: #434d60;
+  --color-bar: rgba(25, 29, 36, 0.97);
+  --color-overlay: rgba(0, 0, 0, 0.72);
+  --color-backdrop: rgba(0, 0, 0, 0.62);
+
+  --color-text: #eef1f6;
+  --color-sub: #c2c9d6;
+  --color-muted: #98a2b3;
+
+  --color-danger: #f87171;
+  --color-danger-hover: #ef4444;
+  --color-danger-soft: rgba(248, 113, 113, 0.16);
+
+  --color-on-sale: #34d399;
+  --color-on-sale-bg: rgba(52, 211, 153, 0.16);
+  --color-reserved: #fbbf24;
+  --color-reserved-bg: rgba(251, 191, 36, 0.16);
+  --color-sold: #98a2b3;
+  --color-sold-bg: #272d38;
+
+  --shadow-overlay: 0 0 0 1px var(--color-line), 0 8px 24px rgba(0, 0, 0, 0.45);
+  --focus-ring: 0 0 0 3px rgba(139, 116, 247, 0.45);
+}
+
+:root[data-theme="dark"] .campus-badge {
+  background: rgba(139, 116, 247, 0.22);
+  color: #c4b5fd;
+}
+
+:root[data-theme="dark"] .oauth-btn--google {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-color: var(--color-line-strong);
+}
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.theme-toggle:hover {
+  background: var(--color-fill);
+}
+
+.theme-toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.theme-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.theme-option[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: var(--weight-bold);
+}
+
 *,
 *::before,
 *::after {
@@ -5107,4 +5196,24 @@ a.button {
   background: rgba(239, 68, 68, 0.85);
   box-shadow: 0 0 6px rgba(239, 68, 68, 0.6);
   pointer-events: none;
+}
+
+@media (max-width: 420px) {
+  .site-header__inner {
+    gap: 4px;
+  }
+
+  .site-logo {
+    font-size: 1rem;
+  }
+
+  .site-nav a {
+    min-width: 34px;
+    padding: 0 6px;
+    font-size: 0.875rem;
+  }
+
+  .lang-button {
+    min-width: 36px;
+  }
 }

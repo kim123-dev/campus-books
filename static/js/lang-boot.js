@@ -63,6 +63,16 @@
   root.setAttribute("lang", lang);
   if (LANG_SWITCH_ENABLED) root.setAttribute("data-lang-switch", "");
 
+  // 화면을 그리기 전에 테마(light/dark/system)를 적용해 다크 모드에서 흰 화면 깜빡임을 막는다.
+  try {
+    var storedTheme = localStorage.getItem("campus-books.theme");
+    var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var effectiveTheme = storedTheme === "dark" || storedTheme === "light" ? storedTheme : prefersDark ? "dark" : "light";
+    root.setAttribute("data-theme", effectiveTheme);
+  } catch (e) {
+    root.setAttribute("data-theme", "light");
+  }
+
   // 사전을 <script defer>로 내려받아 ES 모듈보다 반드시 먼저 window.__CAMPUS_BOOKS_I18N__에 넣어 둔다.
   // i18n.js에서 top-level await를 쓰면 iOS Safari(<27)에서 화면을 누르기 전까지 모듈 실행이 멈추는 문제가 있어
   // 파싱을 막지 않는 defer 스크립트로 순서를 보장한다. (lang은 normalize를 거친 ko/en/zh-CN 중 하나)
