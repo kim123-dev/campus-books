@@ -47,6 +47,7 @@ let preparing = false;
 let submitting = false;
 
 const pageStatus = document.getElementById("page-status");
+const formSkeleton = document.getElementById("form-skeleton");
 const pageError = document.getElementById("page-error");
 const pageErrorText = document.getElementById("page-error-text");
 const pageErrorLink = document.getElementById("page-error-link");
@@ -288,12 +289,14 @@ function showForm() {
   document.getElementById("cancel-link").href = isEdit ? postDetailUrl(postId) : HOME_PAGE;
 
   pageStatus.hidden = true;
+  if (formSkeleton) formSkeleton.hidden = true;
   formCard.hidden = false;
   form.elements.title.focus();
 }
 
 function showPageError(message, linkHref, linkText, original = null) {
   pageStatus.hidden = true;
+  if (formSkeleton) formSkeleton.hidden = true;
   formCard.hidden = true;
   setErrorText(pageErrorText, message, original);
   pageErrorLink.href = linkHref;

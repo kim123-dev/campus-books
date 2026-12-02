@@ -5366,3 +5366,51 @@ a.button {
   gap: 10px;
   padding: var(--space-4);
 }
+
+.skeleton-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  pointer-events: none;
+}
+
+.skeleton-form[hidden] {
+  display: none;
+}
+
+.skeleton-form__title {
+  width: 140px;
+  height: 26px;
+}
+
+.skeleton-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skeleton-form__label {
+  width: 90px;
+  height: 14px;
+}
+
+.skeleton-form__input {
+  width: 100%;
+  height: 44px;
+}
+
+.skeleton-form__textarea {
+  width: 100%;
+  height: 120px;
+}
+
+.skeleton-form__actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.skeleton-form__btn {
+  width: 96px;
+  height: 44px;
+}

@@ -24,7 +24,32 @@
     <header id="site-header" class="site-header"></header>
 
     <main class="container">
-      <p id="page-status" class="result-summary" aria-live="polite" data-i18n="common.loading">불러오는 중…</p>
+      <p id="page-status" class="visually-hidden" aria-live="polite" data-i18n="common.loading">불러오는 중…</p>
+
+      <!-- 글쓰기·수정 폼 초기화(내 정보·학교·기존 글 조회) 중 표시되는 스켈레톤 -->
+      <section id="form-skeleton" class="card form-card skeleton-form" aria-hidden="true">
+        <span class="skeleton-box skeleton-form__title"></span>
+        <div class="skeleton-form__field">
+          <span class="skeleton-box skeleton-form__label"></span>
+          <span class="skeleton-box skeleton-form__input"></span>
+        </div>
+        <div class="skeleton-form__field">
+          <span class="skeleton-box skeleton-form__label"></span>
+          <span class="skeleton-box skeleton-form__input"></span>
+        </div>
+        <div class="skeleton-form__field">
+          <span class="skeleton-box skeleton-form__label"></span>
+          <span class="skeleton-box skeleton-form__input"></span>
+        </div>
+        <div class="skeleton-form__field">
+          <span class="skeleton-box skeleton-form__label"></span>
+          <span class="skeleton-box skeleton-form__textarea"></span>
+        </div>
+        <div class="skeleton-form__actions">
+          <span class="skeleton-box skeleton-form__btn"></span>
+          <span class="skeleton-box skeleton-form__btn"></span>
+        </div>
+      </section>
 
       <!-- 수정할 수 없는 글(남의 글, 판매 완료, 없는 글)이면 폼 대신 보여준다. -->
       <div id="page-error" class="card page-error" hidden>
