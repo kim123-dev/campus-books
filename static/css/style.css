@@ -5083,10 +5083,28 @@ a.button {
   background: var(--color-fill);
 }
 
+.isbn-scanner__frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+}
+
 .isbn-scanner__video {
+  display: block;
   width: 100%;
   max-height: 240px;
   border-radius: var(--radius-control);
   background: #000000;
   object-fit: cover;
+}
+
+.isbn-scanner__guide {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 50%;
+  height: 2px;
+  background: rgba(239, 68, 68, 0.85);
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.6);
+  pointer-events: none;
 }

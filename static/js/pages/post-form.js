@@ -4,6 +4,7 @@
 // 글을 쓰는 동안 업로드가 끝나므로 저장 버튼을 누른 뒤 기다리는 시간이 거의 없다.
 import { createPost, deletePendingImage, getMySchool, getPost, listDepartments, listSchools, lookupBookByIsbn, updatePost, uploadPendingImage } from "../api.js";
 import { redirectToLogin, renderHeader } from "../auth.js";
+import { decodeIsbnFromCanvas } from "../barcode-ean13.js";
 import { t } from "../i18n.js";
 import { preparePhoto } from "../photo-resize.js";
 import { createAutocomplete } from "../school-picker.js";
@@ -151,8 +152,8 @@ function setupIsbnLookup() {
     }
   });
 
-  // BarcodeDetector + 카메라 지원 브라우저(안드로이드 Chrome 등)에서만 스캔 버튼을 노출한다.
-  if (scanBtn && typeof window.BarcodeDetector === "function" && navigator.mediaDevices?.getUserMedia) {
+  // 카메라 접근이 가능한 모든 브라우저(아이폰 Safari·안드로이드 Chrome·PC)에서 바코드 스캔을 지원한다.
+  if (scanBtn && navigator.mediaDevices?.getUserMedia) {
     scanBtn.hidden = false;
     closeScanBtn?.addEventListener("click", stopScanner);
     window.addEventListener("pagehide", stopScanner);
@@ -161,29 +162,51 @@ function setupIsbnLookup() {
       errorEl.hidden = true;
       statusEl.hidden = true;
       try {
-        const detector = new window.BarcodeDetector({ formats: ["ean_13", "ean_8"] });
+        const nativeDetector =
+          typeof window.BarcodeDetector === "function"
+            ? new window.BarcodeDetector({ formats: ["ean_13", "ean_8"] })
+            : null;
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
         scanStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" } },
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } },
           audio: false,
         });
         video.srcObject = scanStream;
         await video.play();
         scannerBox.hidden = false;
 
-        const tick = async () => {
+        let lastScanAt = 0;
+        const tick = async (ts) => {
           if (!scanStream) return;
-          try {
-            const codes = await detector.detect(video);
-            const hit = codes.find((item) => item?.rawValue);
-            if (hit) {
-              const value = hit.rawValue;
+          if (ts - lastScanAt >= 150 && video.readyState >= 2 && video.videoWidth > 0) {
+            lastScanAt = ts;
+            let detected = null;
+            if (nativeDetector) {
+              try {
+                const codes = await nativeDetector.detect(video);
+                detected = codes.find((item) => item?.rawValue)?.rawValue ?? null;
+              } catch {
+                detected = null;
+              }
+            }
+            // 아이폰 Safari 등 BarcodeDetector 미지원 브라우저는 순수 JS EAN-13 디코더로 읽는다.
+            if (!detected && ctx) {
+              const targetW = Math.min(960, video.videoWidth);
+              const targetH = Math.round((video.videoHeight / video.videoWidth) * targetW);
+              if (canvas.width !== targetW || canvas.height !== targetH) {
+                canvas.width = targetW;
+                canvas.height = targetH;
+              }
+              ctx.drawImage(video, 0, 0, targetW, targetH);
+              detected = decodeIsbnFromCanvas(canvas);
+            }
+            if (detected) {
               stopScanner();
-              input.value = value;
-              runLookup(value);
+              input.value = detected;
+              runLookup(detected);
               return;
             }
-          } catch {
-            // 프레임 준비 전 예외는 다음 프레임에서 다시 시도한다.
           }
           scanFrameId = window.requestAnimationFrame(tick);
         };

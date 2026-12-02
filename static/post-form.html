@@ -54,7 +54,10 @@
               <button type="button" id="isbn-scan-btn" class="button" data-i18n="form.isbn_scan" hidden>바코드 스캔</button>
             </div>
             <div id="isbn-scanner" class="isbn-scanner" hidden>
-              <video id="isbn-video" class="isbn-scanner__video" playsinline muted></video>
+              <div class="isbn-scanner__frame">
+                <video id="isbn-video" class="isbn-scanner__video" playsinline muted></video>
+                <div class="isbn-scanner__guide" aria-hidden="true"></div>
+              </div>
               <button type="button" id="isbn-scan-close" class="button" data-i18n="common.cancel">취소</button>
             </div>
             <p id="isbn-status" class="field-success" role="status" hidden></p>
