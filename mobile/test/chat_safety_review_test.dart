@@ -164,6 +164,8 @@ void main() {
     expect(find.text('구매자박'), findsOneWidget);
     await tester.tap(find.byKey(const Key('leave-conv-15')));
     await settle(tester);
+    await tester.tap(find.text('쪽지 삭제 (나가기)'));
+    await settle(tester);
     await tester.tap(find.byKey(const Key('confirm-leave-conv-btn')));
     await settle(tester);
 

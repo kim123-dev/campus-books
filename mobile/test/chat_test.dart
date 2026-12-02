@@ -67,7 +67,8 @@ void main() {
     await settle(tester);
 
     expect(find.text('김철홍'), findsOneWidget);
-    expect(find.text('[판매 중] 운영체제 공룡책'), findsOneWidget);
+    expect(find.text('판매 중'), findsOneWidget);
+    expect(find.text('운영체제 공룡책'), findsOneWidget);
     expect(find.text('내일 공학관 앞에서 뵐게요'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
   });

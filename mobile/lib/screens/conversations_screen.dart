@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../api/api_error.dart';
 import '../chat/chat_api.dart';
 import '../chat/chat_models.dart';
-import '../posts/post_format.dart';
+import '../posts/post_card.dart';
 import '../providers.dart';
 import '../widgets/skeletons.dart';
 import '../widgets/state_views.dart';
@@ -170,34 +170,52 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
         body: '관심 있는 교재에서 판매자에게 쪽지를 보내 보세요.',
       );
     }
-    return ListView.separated(
+    return ListView.builder(
       controller: _scroll,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      itemCount: _items.length + (_loadingMore ? 1 : 0),
-      separatorBuilder: (_, _) => const Divider(height: 1, indent: 16, endIndent: 16),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      itemCount: _items.length + 1 + (_loadingMore ? 1 : 0),
       itemBuilder: (context, index) {
-        if (index >= _items.length) {
+        if (index == 0) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              '대화방 $_total개',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.outline,
+                    fontWeight: FontWeight.w500,
+                  ),
+            ),
+          );
+        }
+        final itemIdx = index - 1;
+        if (itemIdx >= _items.length) {
           return const Padding(
             padding: EdgeInsets.all(16),
             child: Center(child: CircularProgressIndicator()),
           );
         }
-        final conv = _items[index];
-        return Dismissible(
-          key: ValueKey('conv-${conv.id}'),
-          direction: DismissDirection.endToStart,
-          confirmDismiss: (_) => _confirmAndLeave(conv),
-          background: Container(
-            color: Theme.of(context).colorScheme.error,
-            alignment: Alignment.centerRight,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.onError),
-          ),
-          child: _ConversationTile(
-            conversation: conv,
-            onTap: () => _openChat(conv),
-            onDelete: () => _confirmAndLeave(conv),
+        final conv = _items[itemIdx];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Dismissible(
+            key: ValueKey('conv-${conv.id}'),
+            direction: DismissDirection.endToStart,
+            confirmDismiss: (_) => _confirmAndLeave(conv),
+            background: Container(
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.error,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              alignment: Alignment.centerRight,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.onError),
+            ),
+            child: _ConversationTile(
+              conversation: conv,
+              onTap: () => _openChat(conv),
+              onDelete: () => _confirmAndLeave(conv),
+            ),
           ),
         );
       },
@@ -230,100 +248,126 @@ class _ConversationTile extends StatelessWidget {
       preview = last.isMine ? '나: $body' : body;
     }
 
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          conversation.partner.nickname,
-                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: cs.secondaryContainer,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          roleLabel,
-                          style: theme.textTheme.labelSmall?.copyWith(color: cs.onSecondaryContainer),
-                        ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        _formatShortTime(last?.createdAt ?? conversation.lastMessageAt),
-                        style: theme.textTheme.bodySmall?.copyWith(color: cs.outline),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    post != null ? '[${statusLabels[post.status] ?? post.status}] ${post.title}' : '삭제된 게시글',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: post != null ? cs.onSurfaceVariant : cs.outline,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          preview,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: conversation.unreadCount > 0 ? FontWeight.w600 : FontWeight.normal,
-                            color: last == null ? cs.outline : cs.onSurface,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Material(
+            color: cs.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: cs.outlineVariant),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            conversation.partner.nickname,
+                            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
-                      ),
-                      if (conversation.unreadCount > 0) ...[
                         const SizedBox(width: 8),
-                        Badge.count(count: conversation.unreadCount),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: cs.primaryContainer,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            roleLabel,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: cs.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          _formatShortTime(last?.createdAt ?? conversation.lastMessageAt),
+                          style: theme.textTheme.bodySmall?.copyWith(color: cs.outline, fontSize: 12),
+                        ),
                       ],
-                      IconButton(
-                        key: Key('leave-conv-${conversation.id}'),
-                        tooltip: '쪽지 삭제',
-                        visualDensity: VisualDensity.compact,
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                        icon: Icon(Icons.delete_outline, size: 18, color: cs.outline),
-                        onPressed: onDelete,
-                      ),
-                    ],
-                  ),
-                ],
+                    ),
+                    const SizedBox(height: 7),
+                    Row(
+                      children: [
+                        if (post != null) ...[
+                          StatusBadge(status: post.status),
+                          const SizedBox(width: 7),
+                        ],
+                        Expanded(
+                          child: Text(
+                            post != null ? post.title : '삭제된 게시글',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: post != null ? cs.onSurface : cs.outline,
+                              fontSize: 13.5,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            preview,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: conversation.unreadCount > 0 ? FontWeight.w600 : FontWeight.normal,
+                              color: last == null ? cs.outline : cs.onSurfaceVariant,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (conversation.unreadCount > 0) ...[
+                          const SizedBox(width: 8),
+                          Badge.count(count: conversation.unreadCount),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 4),
+        PopupMenuButton<String>(
+          key: Key('leave-conv-${conversation.id}'),
+          tooltip: '대화 관리',
+          icon: Icon(Icons.more_horiz, color: cs.outline),
+          onSelected: (v) {
+            if (v == 'delete') onDelete();
+          },
+          itemBuilder: (_) => [
+            PopupMenuItem(
+              value: 'delete',
+              child: Text('쪽지 삭제 (나가기)', style: TextStyle(color: cs.error)),
             ),
           ],
         ),
-      ),
+      ],
     );
   }
 }
 
 String _formatShortTime(DateTime dt) {
-  final now = DateTime.now();
-  if (dt.year == now.year && dt.month == now.month && dt.day == now.day) {
-    final h = dt.hour.toString().padLeft(2, '0');
-    final m = dt.minute.toString().padLeft(2, '0');
-    return '$h:$m';
-  }
-  return '${dt.month}/${dt.day}';
+  final mo = dt.month.toString().padLeft(2, '0');
+  final d = dt.day.toString().padLeft(2, '0');
+  final h = dt.hour.toString().padLeft(2, '0');
+  final m = dt.minute.toString().padLeft(2, '0');
+  return '$mo.$d $h:$m';
 }
