@@ -210,6 +210,12 @@ class _MeScreenState extends ConsumerState<MeScreen> {
             icon: const Icon(Icons.edit_outlined, size: 16),
             label: const Text('닉네임 변경'),
           ),
+          OutlinedButton.icon(
+            key: const Key('blocks-list-btn'),
+            onPressed: () => context.push('/blocks'),
+            icon: const Icon(Icons.block_outlined, size: 16),
+            label: const Text('차단 목록'),
+          ),
           TextButton(
             key: const Key('withdraw-btn'),
             onPressed: _openWithdrawDialog,

@@ -278,12 +278,161 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     });
   }
 
+  Future<void> _reloadDetail() async {
+    try {
+      final updated = await ref.read(chatApiProvider).detail(widget.conversationId);
+      if (mounted) setState(() => _detail = updated);
+    } catch (_) {
+      // 일시적 오류는 무시
+    }
+  }
+
+  Future<void> _openReviewDialog(TradeReviewState trade) async {
+    final submitted = await showDialog<bool>(
+      context: context,
+      builder: (_) => _ReviewDialog(
+        api: ref.read(chatApiProvider),
+        tradeId: trade.tradeId,
+        partnerNickname: _detail?.partner.nickname ?? '상대방',
+      ),
+    );
+    if (submitted == true && mounted) {
+      await _reloadDetail();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('거래 후기를 남겼습니다.')));
+    }
+  }
+
+  Future<void> _openReportDialog(ChatPartner partner) async {
+    final reported = await showDialog<bool>(
+      context: context,
+      builder: (_) => _ReportDialog(
+        api: ref.read(chatApiProvider),
+        userId: partner.id,
+        nickname: partner.nickname,
+      ),
+    );
+    if (reported == true && mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('신고가 접수되었습니다.')));
+    }
+  }
+
+  Future<void> _toggleBlock(ConversationDetail detail) async {
+    final api = ref.read(chatApiProvider);
+    final blocking = !detail.blockedByMe;
+    if (blocking) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('사용자 차단'),
+          content: Text('${detail.partner.nickname}님을 차단할까요? 차단하면 서로 쪽지를 보낼 수 없습니다.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('취소')),
+            FilledButton(
+              key: const Key('confirm-block-btn'),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('차단'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+    try {
+      if (blocking) {
+        await api.blockUser(detail.partner.id);
+      } else {
+        await api.unblockUser(detail.partner.id);
+      }
+      if (!mounted) return;
+      await _reloadDetail();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(blocking ? '상대를 차단했습니다.' : '차단을 해제했습니다.')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(ApiError.from(e).message)));
+    }
+  }
+
+  Future<void> _confirmLeave() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('대화방 나가기'),
+        content: const Text('대화방을 나가면 내 쪽지함에서 사라집니다. 계속할까요?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('취소')),
+          FilledButton(
+            key: const Key('confirm-leave-btn'),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('나가기'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await ref.read(chatApiProvider).leaveConversation(widget.conversationId);
+      if (!mounted) return;
+      ref.read(unreadCountProvider).refresh();
+      if (context.canPop()) {
+        context.pop(true);
+      } else {
+        context.go('/messages');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(ApiError.from(e).message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final detail = _detail;
     return Scaffold(
       appBar: AppBar(
         title: Text(detail?.partner.nickname ?? '쪽지'),
+        actions: [
+          if (detail != null)
+            PopupMenuButton<String>(
+              key: const Key('chat-more-menu'),
+              tooltip: '대화 관리',
+              onSelected: (action) {
+                switch (action) {
+                  case 'report':
+                    _openReportDialog(detail.partner);
+                  case 'block':
+                    _toggleBlock(detail);
+                  case 'leave':
+                    _confirmLeave();
+                }
+              },
+              itemBuilder: (context) => [
+                if (!detail.partner.withdrawn) ...[
+                  const PopupMenuItem(value: 'report', child: Text('상대 신고')),
+                  PopupMenuItem(
+                    value: 'block',
+                    child: Text(detail.blockedByMe ? '차단 해제' : '상대 차단'),
+                  ),
+                ],
+                PopupMenuItem(
+                  value: 'leave',
+                  child: Text('대화방 나가기', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                ),
+              ],
+            ),
+        ],
       ),
       body: _loading
           ? const LoadingView()
@@ -293,10 +442,63 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   children: [
                     if (detail != null) _PostBanner(detail: detail),
                     if (detail != null) _offerBanner(detail),
+                    if (detail != null) _reviewBanner(detail),
                     Expanded(child: _messageList()),
                     if (detail != null) _inputBar(detail),
                   ],
                 ),
+    );
+  }
+
+  /// 거래 완료 후 후기 작성 가능 배너 (이미 작성했으면 완료 안내 표시)
+  Widget _reviewBanner(ConversationDetail detail) {
+    final trade = detail.trade;
+    if (trade == null) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    if (trade.written) {
+      return Container(
+        key: const Key('review-done-banner'),
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerHighest,
+          border: Border(bottom: BorderSide(color: cs.outlineVariant)),
+        ),
+        child: Text('거래 후기를 남겼습니다.', style: theme.textTheme.bodySmall),
+      );
+    }
+    if (!trade.canWrite) return const SizedBox.shrink();
+    return Container(
+      key: const Key('review-banner'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: cs.primaryContainer,
+        border: Border(bottom: BorderSide(color: cs.outlineVariant)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '거래가 완료되었어요! 후기를 남겨 주세요.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: cs.onPrimaryContainer,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          FilledButton(
+            key: const Key('write-review-btn'),
+            onPressed: () => _openReviewDialog(trade),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(64, 34),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            child: const Text('후기 작성'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -747,6 +949,195 @@ class _ChatPhotoThumbState extends ConsumerState<_ChatPhotoThumb> {
           child: Image.memory(_bytes!, fit: BoxFit.cover),
         ),
       ),
+    );
+  }
+}
+
+/// 거래 후기 작성 대화상자 (좋아요/아쉬워요 + 선택 한줄평)
+class _ReviewDialog extends StatefulWidget {
+  const _ReviewDialog({required this.api, required this.tradeId, required this.partnerNickname});
+  final ChatApi api;
+  final int tradeId;
+  final String partnerNickname;
+
+  @override
+  State<_ReviewDialog> createState() => _ReviewDialogState();
+}
+
+class _ReviewDialogState extends State<_ReviewDialog> {
+  String _rating = 'GOOD';
+  final _content = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _content.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.api.createReview(widget.tradeId, rating: _rating, content: _content.text);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) setState(() => _error = ApiError.from(e).message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('${widget.partnerNickname}님과의 거래 후기'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SegmentedButton<String>(
+              key: const Key('review-rating-selector'),
+              segments: const [
+                ButtonSegment(value: 'GOOD', label: Text('좋아요'), icon: Icon(Icons.thumb_up_outlined)),
+                ButtonSegment(value: 'BAD', label: Text('아쉬워요'), icon: Icon(Icons.thumb_down_outlined)),
+              ],
+              selected: {_rating},
+              onSelectionChanged: _busy ? null : (next) => setState(() => _rating = next.first),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('review-content-input'),
+              controller: _content,
+              enabled: !_busy,
+              maxLength: 200,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: '후기 내용 (선택, 최대 200자)'),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          child: const Text('취소'),
+        ),
+        FilledButton(
+          key: const Key('review-submit-btn'),
+          onPressed: _busy ? null : _submit,
+          child: Text(_busy ? '등록 중…' : '후기 등록'),
+        ),
+      ],
+    );
+  }
+}
+
+/// 사용자 신고 대화상자 (사유 선택 + 상세 설명)
+class _ReportDialog extends StatefulWidget {
+  const _ReportDialog({required this.api, required this.userId, required this.nickname});
+  final ChatApi api;
+  final int userId;
+  final String nickname;
+
+  @override
+  State<_ReportDialog> createState() => _ReportDialogState();
+}
+
+class _ReportDialogState extends State<_ReportDialog> {
+  static const _reasons = [
+    ('FRAUD', '사기 의심'),
+    ('ABUSE', '욕설·비방'),
+    ('SPAM', '스팸·광고'),
+    ('INAPPROPRIATE', '부적절한 행동'),
+    ('OTHER', '기타'),
+  ];
+
+  String _reason = 'FRAUD';
+  final _description = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _description.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_reason == 'OTHER' && _description.text.trim().isEmpty) {
+      setState(() => _error = '기타 사유는 설명을 입력해 주세요.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.api.reportUser(widget.userId, reason: _reason, description: _description.text);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) setState(() => _error = ApiError.from(e).message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('${widget.nickname}님 신고'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DropdownButtonFormField<String>(
+              key: const Key('report-reason-dropdown'),
+              initialValue: _reason,
+              decoration: const InputDecoration(labelText: '신고 사유'),
+              items: [
+                for (final (value, label) in _reasons)
+                  DropdownMenuItem(value: value, child: Text(label)),
+              ],
+              onChanged: _busy ? null : (v) => setState(() => _reason = v ?? 'FRAUD'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('report-desc-input'),
+              controller: _description,
+              enabled: !_busy,
+              maxLength: 500,
+              maxLines: 3,
+              decoration: InputDecoration(
+                labelText: _reason == 'OTHER' ? '상세 설명 (필수)' : '상세 설명 (선택)',
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          child: const Text('취소'),
+        ),
+        FilledButton(
+          key: const Key('report-submit-btn'),
+          onPressed: _busy ? null : _submit,
+          child: Text(_busy ? '접수 중…' : '신고 접수'),
+        ),
+      ],
     );
   }
 }

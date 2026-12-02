@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 
 import 'auth/auth_service.dart';
 import 'screens/alerts_screen.dart';
+import 'screens/blocks_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/conversations_screen.dart';
 import 'screens/home_shell.dart';
@@ -56,6 +57,10 @@ GoRouter buildRouter(Session session) {
       GoRoute(
         path: '/alerts',
         builder: (context, state) => const AlertsScreen(),
+      ),
+      GoRoute(
+        path: '/blocks',
+        builder: (context, state) => const BlocksScreen(),
       ),
       GoRoute(
         path: '/users/:id',

@@ -114,4 +114,50 @@ class ChatApi {
     );
     return PriceOffer.fromJson(response.data as Map<String, dynamic>);
   }
+
+  /// POST /conversations/{id}/leave. 대화방을 내 목록에서만 숨긴다.
+  Future<void> leaveConversation(int conversationId) async {
+    await dio.post<dynamic>('/conversations/$conversationId/leave');
+  }
+
+  /// POST /trades/{tradeId}/reviews. 거래 후기 작성 (rating: GOOD | BAD).
+  Future<void> createReview(int tradeId, {required String rating, String? content}) async {
+    await dio.post<dynamic>(
+      '/trades/$tradeId/reviews',
+      data: {
+        'rating': rating,
+        if (content != null && content.trim().isNotEmpty) 'content': content.trim(),
+      },
+    );
+  }
+
+  /// POST /users/{userId}/reports. 사용자 신고.
+  Future<void> reportUser(int userId, {required String reason, String? description}) async {
+    await dio.post<dynamic>(
+      '/users/$userId/reports',
+      data: {
+        'reason': reason,
+        if (description != null && description.trim().isNotEmpty) 'description': description.trim(),
+      },
+    );
+  }
+
+  /// POST /users/{userId}/block. 사용자 차단.
+  Future<void> blockUser(int userId) async {
+    await dio.post<dynamic>('/users/$userId/block');
+  }
+
+  /// DELETE /users/{userId}/block. 사용자 차단 해제.
+  Future<void> unblockUser(int userId) async {
+    await dio.delete<dynamic>('/users/$userId/block');
+  }
+
+  /// GET /users/me/blocks. 내가 차단한 사용자 목록.
+  Future<List<BlockedUserItem>> listBlocks() async {
+    final response = await dio.get<dynamic>('/users/me/blocks');
+    final items = (response.data as Map<String, dynamic>)['items'] as List;
+    return [
+      for (final item in items.cast<Map<String, dynamic>>()) BlockedUserItem.fromJson(item),
+    ];
+  }
 }

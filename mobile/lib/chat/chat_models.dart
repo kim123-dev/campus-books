@@ -84,6 +84,48 @@ class ConversationSummary {
       );
 }
 
+class TradeReviewState {
+  const TradeReviewState({
+    required this.tradeId,
+    required this.written,
+    required this.canWrite,
+    required this.deadline,
+  });
+
+  final int tradeId;
+  final bool written;
+  final bool canWrite;
+  final DateTime deadline;
+
+  factory TradeReviewState.fromJson(Map<String, dynamic> json) => TradeReviewState(
+        tradeId: json['trade_id'] as int,
+        written: (json['written'] as bool?) ?? false,
+        canWrite: (json['can_write'] as bool?) ?? false,
+        deadline: DateTime.parse(json['deadline'] as String).toLocal(),
+      );
+}
+
+class BlockedUserItem {
+  const BlockedUserItem({
+    required this.userId,
+    required this.nickname,
+    required this.createdAt,
+  });
+
+  final int userId;
+  final String nickname;
+  final DateTime createdAt;
+
+  factory BlockedUserItem.fromJson(Map<String, dynamic> json) {
+    final user = json['user'] as Map<String, dynamic>;
+    return BlockedUserItem(
+      userId: user['id'] as int,
+      nickname: user['nickname'] as String,
+      createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
+    );
+  }
+}
+
 class ConversationDetail extends ConversationSummary {
   const ConversationDetail({
     required super.id,
@@ -96,10 +138,12 @@ class ConversationDetail extends ConversationSummary {
     required super.lastMessageAt,
     required this.canSend,
     required this.blockedByMe,
+    this.trade,
   });
 
   final bool canSend;
   final bool blockedByMe;
+  final TradeReviewState? trade;
 
   factory ConversationDetail.fromJson(Map<String, dynamic> json) {
     final base = ConversationSummary.fromJson(json);
@@ -114,6 +158,7 @@ class ConversationDetail extends ConversationSummary {
       lastMessageAt: base.lastMessageAt,
       canSend: (json['can_send'] as bool?) ?? true,
       blockedByMe: (json['blocked_by_me'] as bool?) ?? false,
+      trade: json['trade'] == null ? null : TradeReviewState.fromJson(json['trade'] as Map<String, dynamic>),
     );
   }
 }
