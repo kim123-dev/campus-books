@@ -9,12 +9,15 @@
 //   상대 메시지가 내 말풍선으로 그려지거나 다른 계정 이름으로 전송되므로, 계정이 바뀌면 멈춘다.
 import {
   blockUser,
+  createPriceOffer,
   createReview,
   fetchMessageImage,
   getConversation,
+  getConversationOffer,
   listMessages,
   reportMessage,
   reportUser,
+  respondPriceOffer,
   sendMessage,
   sendMessageImage,
   unblockUser,
@@ -39,6 +42,7 @@ import {
   clearFormErrors,
   el,
   formatMonthDayTime,
+  formatPrice,
   formatShortDate,
   icon,
   readPostIdFromUrl,
@@ -82,7 +86,10 @@ const chatActions = document.getElementById("chat-actions");
 const safetyNotice = document.getElementById("chat-safety-notice");
 const blockedNotice = document.getElementById("chat-blocked");
 const reviewBox = document.getElementById("chat-review");
+const offerBox = document.getElementById("chat-offer");
 const quickReplies = document.getElementById("quick-replies");
+const autoOpenOffer = new URLSearchParams(window.location.search).get("offer") === "1";
+let offerFormOpen = autoOpenOffer;
 // 빈 대화에서 구매자가 첫 쪽지를 쉽게 시작하도록 보여주는 문장(사전 키).
 const QUICK_REPLY_KEYS = ["chat.quick_available", "chat.quick_price", "chat.quick_meet"];
 
@@ -174,6 +181,7 @@ async function init() {
   renderChatHeader(conversation);
   applyBlockState(conversation);
   renderReviewState(conversation);
+  loadOfferState();
   addMessages(first.items);
   hasOlder = first.has_more;
   updateOlderButton();
@@ -693,8 +701,151 @@ if (conversationId !== null) {
   subscribeRealtime((event) => {
     if (event.type === "message" && Number(event.conversation_id) === conversationId) {
       schedulePoll(0);
+      loadOfferState();
     }
   });
+}
+
+// ---------- 가격 제안 (네고 카드) ----------
+
+async function loadOfferState() {
+  if (!offerBox || conversationId === null) return;
+  try {
+    const state = await getConversationOffer(conversationId);
+    renderOfferState(state);
+  } catch {
+    // 보조 기능이라 실패해도 대화는 계속 진행되게 둔다.
+  }
+}
+
+function renderOfferState(state) {
+  if (!offerBox) return;
+  const offer = state?.offer ?? null;
+  const canPropose = Boolean(state?.can_propose) && canSend;
+  const hasVisibleOffer = offer !== null && (offer.status === "PENDING" || offer.status === "ACCEPTED");
+
+  if (!hasVisibleOffer && !canPropose) {
+    offerBox.hidden = true;
+    offerBox.replaceChildren();
+    return;
+  }
+
+  const card = el("div", { className: "offer-card" });
+  const errEl = el("p", { className: "form-error offer-card__error", attrs: { role: "alert" }, hidden: true });
+
+  if (offer && offer.status === "PENDING") {
+    const priceText = formatPrice(offer.offered_price);
+    const row = el(
+      "div",
+      { className: "offer-card__row" },
+      el("span", { className: "offer-card__label", text: t("offer.pending_label", { price: priceText }) }),
+    );
+    const actions = el("div", { className: "offer-card__actions" });
+    if (myRole === "SELLER") {
+      const acceptBtn = el("button", { type: "button", className: "button button--primary offer-card__btn", text: t("offer.accept") });
+      const declineBtn = el("button", { type: "button", className: "button offer-card__btn", text: t("offer.decline") });
+      const handleRespond = async (action) => {
+        errEl.hidden = true;
+        acceptBtn.disabled = true;
+        declineBtn.disabled = true;
+        try {
+          await respondPriceOffer(conversationId, offer.id, action);
+          await loadOfferState();
+          schedulePoll(0);
+        } catch (error) {
+          setErrorText(errEl, error.message, error.original);
+          errEl.hidden = false;
+          acceptBtn.disabled = false;
+          declineBtn.disabled = false;
+        }
+      };
+      acceptBtn.addEventListener("click", () => handleRespond("ACCEPT"));
+      declineBtn.addEventListener("click", () => handleRespond("DECLINE"));
+      actions.append(acceptBtn, declineBtn);
+    } else {
+      const cancelBtn = el("button", { type: "button", className: "button offer-card__btn", text: t("offer.cancel") });
+      cancelBtn.addEventListener("click", async () => {
+        errEl.hidden = true;
+        cancelBtn.disabled = true;
+        try {
+          await respondPriceOffer(conversationId, offer.id, "CANCEL");
+          await loadOfferState();
+          schedulePoll(0);
+        } catch (error) {
+          setErrorText(errEl, error.message, error.original);
+          errEl.hidden = false;
+          cancelBtn.disabled = false;
+        }
+      });
+      actions.append(cancelBtn);
+    }
+    row.append(actions);
+    card.append(row, errEl);
+  } else if (offer && offer.status === "ACCEPTED") {
+    const priceText = formatPrice(offer.offered_price);
+    card.classList.add("offer-card--accepted");
+    card.append(el("p", { className: "offer-card__label", text: t("offer.accepted_label", { price: priceText }) }));
+  }
+
+  if (canPropose && !(offer && offer.status === "ACCEPTED")) {
+    const openBtn = el("button", {
+      type: "button",
+      className: "button offer-card__btn",
+      text: t("offer.propose_btn"),
+      attrs: { id: "open-offer-form" },
+    });
+    const offerForm = el("form", { className: "offer-card__form", hidden: !offerFormOpen, attrs: { novalidate: "" } });
+    const priceInput = el("input", {
+      type: "number",
+      name: "offered_price",
+      attrs: {
+        id: "offer-price-input",
+        min: "0",
+        max: String(Math.max(0, (state.original_price ?? 1) - 1)),
+        step: "100",
+        inputmode: "numeric",
+        placeholder: t("offer.price_placeholder", { max: Number(state.original_price ?? 0).toLocaleString() }),
+      },
+    });
+    const sendBtn = el("button", { type: "submit", className: "button button--primary offer-card__btn", text: t("offer.submit") });
+    offerForm.append(priceInput, sendBtn);
+
+    openBtn.addEventListener("click", () => {
+      offerFormOpen = !offerFormOpen;
+      offerForm.hidden = !offerFormOpen;
+      if (offerFormOpen) priceInput.focus();
+    });
+
+    offerForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      errEl.hidden = true;
+      const raw = priceInput.value.trim();
+      const parsed = Number(raw);
+      if (raw === "" || !Number.isInteger(parsed) || parsed < 0) {
+        errEl.textContent = t("offer.invalid_price");
+        errEl.hidden = false;
+        priceInput.focus();
+        return;
+      }
+      sendBtn.disabled = true;
+      try {
+        await createPriceOffer(conversationId, parsed);
+        offerFormOpen = false;
+        await loadOfferState();
+        schedulePoll(0);
+      } catch (error) {
+        setErrorText(errEl, error.message, error.original);
+        errEl.hidden = false;
+        sendBtn.disabled = false;
+      }
+    });
+
+    const bar = el("div", { className: "offer-card__row" }, openBtn);
+    card.append(bar, offerForm, errEl);
+  }
+
+  offerBox.replaceChildren(card);
+  offerBox.hidden = false;
 }
 
 function cancelPoll() {
@@ -721,7 +872,10 @@ async function poll() {
     hideConnection();
     const added = addNewerMessages(data.items);
     // 상대 메시지를 받았으면 서버가 방금 읽음 처리했으므로 헤더 숫자를 맞춘다.
-    if (added.some((message) => !message.is_mine)) refreshUnreadBadge();
+    if (added.some((message) => !message.is_mine)) {
+      refreshUnreadBadge();
+      loadOfferState();
+    }
     // 한 번에 다 못 받았으면 쉬지 않고 이어서 받는다. (after_id가 없을 때 has_more는 이전 메시지라 제외)
     if (data.has_more && afterId !== null) nextDelay = 0;
   } catch (error) {

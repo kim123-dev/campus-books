@@ -18,6 +18,7 @@ from app.models.pending_image import PendingImage
 from app.models.post import BookCondition, Post, PostStatus
 from app.models.post_image import MAX_IMAGES_PER_POST, PostImage
 from app.models.post_meta import BookTag, PostBump, PostTag, PostTradeOption
+from app.models.price_offer import PriceOffer, PriceOfferStatus
 from app.models.recovery import PasswordResetAttempt, PasswordResetEmailCode
 from app.models.refresh_token import RefreshToken
 from app.models.security_question import PasswordResetMethod, PasswordResetNotice, SecurityQuestion
@@ -56,6 +57,8 @@ __all__ = [
     "PostBump",
     "PostTag",
     "PostTradeOption",
+    "PriceOffer",
+    "PriceOfferStatus",
     "Conversation",
     "ConversationUserState",
     "Message",

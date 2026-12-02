@@ -5217,3 +5217,65 @@ a.button {
     min-width: 36px;
   }
 }
+
+/* ---------- 대화방 가격 제안(네고) 카드 ---------- */
+.chat__offer {
+  margin-top: 8px;
+}
+
+.offer-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-fill);
+}
+
+.offer-card--accepted {
+  border-color: var(--color-on-sale);
+  background: var(--color-on-sale-bg);
+  color: var(--color-on-sale);
+}
+
+.offer-card__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.offer-card__label {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+
+.offer-card__actions {
+  display: flex;
+  gap: 6px;
+}
+
+.offer-card__btn {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: var(--text-sm);
+}
+
+.offer-card__form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.offer-card__form input {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.offer-card__error {
+  margin: 0;
+  font-size: var(--text-sm);
+}

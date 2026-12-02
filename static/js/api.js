@@ -378,6 +378,27 @@ export function getConversation(conversationId) {
   return request(`/conversations/${encodeURIComponent(conversationId)}`);
 }
 
+/** 대화방 최신 가격 제안 상태 조회. 응답: { offer, can_propose, original_price } */
+export function getConversationOffer(conversationId) {
+  return request(`/conversations/${encodeURIComponent(conversationId)}/offer`);
+}
+
+/** 가격 제안 생성(구매자). */
+export function createPriceOffer(conversationId, offeredPrice) {
+  return request(`/conversations/${encodeURIComponent(conversationId)}/offers`, {
+    method: "POST",
+    json: { offered_price: offeredPrice },
+  });
+}
+
+/** 가격 제안 응답(판매자 ACCEPT/DECLINE, 구매자 CANCEL). */
+export function respondPriceOffer(conversationId, offerId, action) {
+  return request(`/conversations/${encodeURIComponent(conversationId)}/offers/${encodeURIComponent(offerId)}/respond`, {
+    method: "POST",
+    json: { action },
+  });
+}
+
 /** 헤더 배지용 안 읽은 쪽지 수. */
 export function getUnreadCount() {
   return request("/conversations/unread-count");

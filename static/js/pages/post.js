@@ -559,7 +559,10 @@ function renderContact(post) {
 
   const isOwner = currentUser !== null && currentUser.id === post.seller.id;
   const actions = [];
-  if (currentUser !== null && !isOwner) actions.push(renderInquiryButton(post));
+  if (currentUser !== null && !isOwner) {
+    actions.push(renderInquiryButton(post));
+    if (post.status === "ON_SALE" && post.price > 0) actions.push(renderOfferButton(post));
+  }
 
   if (currentUser === null) {
     return contactSection(
@@ -598,6 +601,33 @@ function renderInquiryButton(post) {
         return;
       }
       // 400(내 글, 그사이 판매 완료됨), 404(그사이 삭제됨)는 서버 메시지를 그대로 보여준다. (다른 언어는 상태 코드별 문장 + 원문)
+      setErrorText(errorText, error.message, error.original);
+      errorText.hidden = false;
+      button.disabled = false;
+    }
+  });
+  return button;
+}
+
+function renderOfferButton(post) {
+  const button = el("button", {
+    type: "button",
+    className: "button",
+    text: t("offer.propose_btn"),
+    attrs: { id: "post-offer-button" },
+  });
+  button.addEventListener("click", async () => {
+    const errorText = document.getElementById("contact-error");
+    errorText.hidden = true;
+    button.disabled = true;
+    try {
+      const conversation = await startConversation(post.id);
+      window.location.href = `/static/chat.html?id=${encodeURIComponent(conversation.id)}&offer=1`;
+    } catch (error) {
+      if (error.status === 401) {
+        redirectToLogin();
+        return;
+      }
       setErrorText(errorText, error.message, error.original);
       errorText.hidden = false;
       button.disabled = false;

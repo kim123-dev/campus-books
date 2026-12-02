@@ -392,6 +392,34 @@ class BookNotFoundError(NotFoundError):
     message = "해당 ISBN의 교재 정보를 찾을 수 없습니다."
 
 
+class PriceOfferNotFoundError(NotFoundError):
+    message = "가격 제안을 찾을 수 없습니다."
+
+
+class OfferBuyerOnlyError(BadRequestError):
+    message = "구매자만 가격을 제안할 수 있습니다."
+
+
+class OfferNotAvailableError(BadRequestError):
+    message = "판매 중인 유료 교재에만 가격을 제안할 수 있습니다."
+
+
+class InvalidOfferPriceError(BadRequestError):
+    message = "현재 판매가보다 낮은 가격만 제안할 수 있습니다."
+
+
+class OfferAlreadyPendingError(ConflictError):
+    message = "이미 응답을 기다리는 가격 제안이 있습니다."
+
+
+class OfferAlreadyResolvedError(ConflictError):
+    message = "이미 처리된 가격 제안입니다."
+
+
+class OfferActionForbiddenError(ForbiddenError):
+    message = "이 가격 제안에 해당 조치를 할 권한이 없습니다."
+
+
 class AlreadyCampusVerifiedError(ConflictError):
     message = "이미 대학 이메일 인증을 완료했습니다."
 
