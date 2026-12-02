@@ -1,10 +1,11 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
 import 'post_format.dart';
 import 'post_models.dart';
 
-/// 목록 카드: 대표 사진, 제목, 가격, 판매 상태, 올린 시간
+/// 목록 카드: 웹(.card.post-card)과 동일한 12px 둥근 카드 + 1px 테두리 스타일.
 class PostCard extends StatelessWidget {
   const PostCard({super.key, required this.post, required this.imageBase, required this.onTap, this.now, this.trailing});
 
@@ -23,53 +24,75 @@ class PostCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     final sold = post.status == 'SOLD';
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Opacity(
-              opacity: sold ? 0.5 : 1,
-              child: PostThumbnail(url: post.thumbnailUrl == null ? null : '$imageBase${post.thumbnailUrl}', size: 88),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(post.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 4),
-                  Text(
-                    formatPrice(post.price),
-                    key: const Key('price'),
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+      child: Material(
+        color: cs.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: cs.outlineVariant),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Opacity(
+                  opacity: sold ? 0.5 : 1,
+                  child: PostThumbnail(
+                    url: post.thumbnailUrl == null ? null : '$imageBase${post.thumbnailUrl}',
+                    size: 88,
                   ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      StatusBadge(status: post.status),
                       Text(
-                        formatPostedAt(post.createdAt, now: now),
-                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline),
+                        post.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        formatPrice(post.price),
+                        key: const Key('price'),
+                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          StatusBadge(status: post.status),
+                          Text(
+                            formatPostedAt(post.createdAt, now: now),
+                            style: theme.textTheme.bodySmall?.copyWith(color: cs.outline),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
-              ),
+                ),
+                ?trailing,
+              ],
             ),
-            ?trailing,
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
+/// 웹과 동일한 상태 배지(판매 중: 초록, 예약 중: 주황, 판매 완료: 회색, 둥근 알약 형태).
 class StatusBadge extends StatelessWidget {
   const StatusBadge({super.key, required this.status});
 
@@ -77,17 +100,26 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final (background, foreground) = switch (status) {
-      'RESERVED' => (scheme.tertiaryContainer, scheme.onTertiaryContainer),
-      'SOLD' => (scheme.surfaceContainerHighest, scheme.onSurfaceVariant),
-      _ => (scheme.primaryContainer, scheme.onPrimaryContainer),
+      'RESERVED' => isDark
+          ? (AppColors.reservedBgDark, AppColors.reservedDark)
+          : (AppColors.reservedBgLight, AppColors.reservedLight),
+      'SOLD' => isDark
+          ? (AppColors.soldBgDark, AppColors.soldDark)
+          : (AppColors.soldBgLight, AppColors.soldLight),
+      _ => isDark
+          ? (AppColors.onSaleBgDark, AppColors.onSaleDark)
+          : (AppColors.onSaleBgLight, AppColors.onSaleLight),
     };
     return DecoratedBox(
-      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(6)),
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(999)),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        child: Text(statusLabels[status] ?? status, style: TextStyle(color: foreground, fontSize: 12)),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        child: Text(
+          statusLabels[status] ?? status,
+          style: TextStyle(color: foreground, fontSize: 12, fontWeight: FontWeight.w600),
+        ),
       ),
     );
   }

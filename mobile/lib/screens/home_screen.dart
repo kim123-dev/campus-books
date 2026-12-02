@@ -69,9 +69,33 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final imageBase = ref.watch(dioProvider).options.baseUrl;
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('캠퍼스북스'),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: cs.primary,
+                borderRadius: BorderRadius.circular(7),
+              ),
+              child: const Icon(Icons.menu_book_rounded, color: Colors.white, size: 17),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'Campus Books',
+              style: TextStyle(
+                color: cs.primary,
+                fontWeight: FontWeight.w700,
+                fontSize: 19,
+                letterSpacing: -0.3,
+              ),
+            ),
+          ],
+        ),
         actions: [
           Builder(
             builder: (context) {
@@ -84,47 +108,70 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               );
             },
           ),
-          ListenableBuilder(
-            listenable: _feed,
-            builder: (context, _) => IconButton(
-              key: const Key('open-filter'),
-              tooltip: '필터',
-              color: _feed.query.hasAdvancedFilters ? Theme.of(context).colorScheme.primary : null,
-              onPressed: _openFilterSheet,
-              icon: const Icon(Icons.tune),
-            ),
-          ),
         ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(112),
+          preferredSize: const Size.fromHeight(106),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
             child: Column(
               children: [
-                TextField(
-                  key: const Key('search'),
-                  controller: _search,
-                  textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    hintText: '제목·교재명·과목명 검색',
-                    prefixIcon: const Icon(Icons.search),
-                    isDense: true,
-                    suffixIcon: ListenableBuilder(
-                      listenable: _search,
-                      builder: (context, _) => _search.text.isEmpty
-                          ? const SizedBox.shrink()
-                          : IconButton(
-                              tooltip: '지우기',
-                              icon: const Icon(Icons.clear),
-                              onPressed: () {
-                                _search.clear();
-                                _feed.searchNow('');
-                              },
-                            ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('search'),
+                        controller: _search,
+                        textInputAction: TextInputAction.search,
+                        decoration: InputDecoration(
+                          hintText: '교재명, 과목명',
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                          suffixIcon: ListenableBuilder(
+                            listenable: _search,
+                            builder: (context, _) => _search.text.isEmpty
+                                ? const SizedBox.shrink()
+                                : IconButton(
+                                    tooltip: '지우기',
+                                    icon: const Icon(Icons.clear, size: 18),
+                                    onPressed: () {
+                                      _search.clear();
+                                      _feed.searchNow('');
+                                    },
+                                  ),
+                          ),
+                        ),
+                        onChanged: _feed.setSearchText,
+                        onSubmitted: _feed.searchNow,
+                      ),
                     ),
-                  ),
-                  onChanged: _feed.setSearchText,
-                  onSubmitted: _feed.searchNow,
+                    const SizedBox(width: 6),
+                    FilledButton(
+                      onPressed: () => _feed.searchNow(_search.text),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(46, 46),
+                        padding: EdgeInsets.zero,
+                      ),
+                      child: const Icon(Icons.search, size: 20),
+                    ),
+                    const SizedBox(width: 6),
+                    ListenableBuilder(
+                      listenable: _feed,
+                      builder: (context, _) => OutlinedButton.icon(
+                        key: const Key('open-filter'),
+                        onPressed: _openFilterSheet,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(68, 46),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          foregroundColor: _feed.query.hasAdvancedFilters ? cs.primary : cs.onSurface,
+                          side: BorderSide(
+                            color: _feed.query.hasAdvancedFilters ? cs.primary : cs.outlineVariant,
+                          ),
+                        ),
+                        icon: const Icon(Icons.tune, size: 18),
+                        label: const Text('필터'),
+                      ),
+                    ),
+                  ],
                 ),
                 ListenableBuilder(
                   listenable: _feed,
@@ -132,7 +179,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     key: const Key('include-sold'),
                     contentPadding: EdgeInsets.zero,
                     dense: true,
-                    title: const Text('판매 완료 글도 보기'),
+                    visualDensity: VisualDensity.compact,
+                    title: Text('판매 완료 글도 보기', style: TextStyle(fontSize: 13, color: cs.outline)),
                     value: _feed.query.includeSold,
                     onChanged: _feed.setIncludeSold,
                   ),
@@ -169,13 +217,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             : null,
       );
     }
-    return ListView.separated(
+    return ListView.builder(
       key: const Key('post-list'),
       controller: _scroll,
       physics: const AlwaysScrollableScrollPhysics(),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.only(top: 10, bottom: 16),
       itemCount: feed.items.length + 1,
-      separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (context, index) {
         if (index == feed.items.length) return _footer();
         final post = feed.items[index];
