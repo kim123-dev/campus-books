@@ -38,6 +38,29 @@
         <!-- 각 칸의 name은 API 필드 이름과 같게 맞춰, 422 에러가 해당 칸 아래에 바로 연결되게 한다. -->
         <!-- maxlength 등은 서버 규칙과 같게 둔 입력 편의용이고, 실제 검사는 서버가 한다. -->
         <form id="post-form" class="post-form" novalidate>
+          <!-- ISBN 자동 입력(선택): 10·13자리 ISBN을 입력하거나 바코드를 스캔하면 교재명을 채워 준다. -->
+          <div class="field isbn-box">
+            <label for="isbn-input" data-i18n="form.isbn_label">ISBN으로 교재 자동 입력 (선택)</label>
+            <div class="isbn-row">
+              <input
+                id="isbn-input"
+                type="text"
+                inputmode="numeric"
+                maxlength="20"
+                placeholder="978896626..."
+                data-i18n-attr="placeholder:form.isbn_placeholder"
+              />
+              <button type="button" id="isbn-lookup-btn" class="button" data-i18n="form.isbn_lookup">조회</button>
+              <button type="button" id="isbn-scan-btn" class="button" data-i18n="form.isbn_scan" hidden>바코드 스캔</button>
+            </div>
+            <div id="isbn-scanner" class="isbn-scanner" hidden>
+              <video id="isbn-video" class="isbn-scanner__video" playsinline muted></video>
+              <button type="button" id="isbn-scan-close" class="button" data-i18n="common.cancel">취소</button>
+            </div>
+            <p id="isbn-status" class="field-success" role="status" hidden></p>
+            <p id="isbn-error" class="form-error" role="alert" hidden></p>
+          </div>
+
           <div class="field">
             <label for="title" data-i18n="field.title">제목</label>
             <input id="title" name="title" type="text" maxlength="100" required />

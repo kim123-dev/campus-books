@@ -2,7 +2,7 @@
 // 입력 규칙 검사는 서버가 하고, 화면은 서버 메시지를 칸 아래(422)나 폼 아래(400·403·404)에 보여준다.
 // 사진은 고르는 즉시 "임시 사진"으로 올려 두고, 저장할 때 글(JSON)과 함께 사진 번호만 보낸다.
 // 글을 쓰는 동안 업로드가 끝나므로 저장 버튼을 누른 뒤 기다리는 시간이 거의 없다.
-import { createPost, deletePendingImage, getMySchool, getPost, listDepartments, listSchools, updatePost, uploadPendingImage } from "../api.js";
+import { createPost, deletePendingImage, getMySchool, getPost, listDepartments, listSchools, lookupBookByIsbn, updatePost, uploadPendingImage } from "../api.js";
 import { redirectToLogin, renderHeader } from "../auth.js";
 import { t } from "../i18n.js";
 import { preparePhoto } from "../photo-resize.js";
@@ -75,8 +75,127 @@ form.elements.title?.addEventListener("input", () => {
     .trim();
   form.elements.book_title.value = cleaned || form.elements.title.value.trim();
 });
+setupIsbnLookup();
 renderPhotos();
 init();
+
+// ---------- ISBN 조회 & 바코드 스캔 ----------
+
+function setupIsbnLookup() {
+  const input = document.getElementById("isbn-input");
+  const lookupBtn = document.getElementById("isbn-lookup-btn");
+  const scanBtn = document.getElementById("isbn-scan-btn");
+  const scannerBox = document.getElementById("isbn-scanner");
+  const video = document.getElementById("isbn-video");
+  const closeScanBtn = document.getElementById("isbn-scan-close");
+  const statusEl = document.getElementById("isbn-status");
+  const errorEl = document.getElementById("isbn-error");
+  if (!input || !lookupBtn) return;
+
+  let scanStream = null;
+  let scanFrameId = null;
+
+  const stopScanner = () => {
+    if (scanFrameId !== null) {
+      window.cancelAnimationFrame(scanFrameId);
+      scanFrameId = null;
+    }
+    if (scanStream) {
+      for (const track of scanStream.getTracks()) track.stop();
+      scanStream = null;
+    }
+    if (video) video.srcObject = null;
+    if (scannerBox) scannerBox.hidden = true;
+  };
+
+  const runLookup = async (rawValue) => {
+    statusEl.hidden = true;
+    errorEl.hidden = true;
+    const cleaned = String(rawValue || "").replace(/[\s-]+/g, "").trim();
+    if (!cleaned) {
+      errorEl.textContent = t("form.isbn_required");
+      errorEl.hidden = false;
+      input.focus();
+      return;
+    }
+    lookupBtn.disabled = true;
+    lookupBtn.textContent = t("form.isbn_searching");
+    try {
+      const book = await lookupBookByIsbn(cleaned);
+      if (form.elements.book_title) {
+        form.elements.book_title.value = book.title;
+        bookTitleTouched = true;
+      }
+      if (form.elements.title && !form.elements.title.value.trim()) {
+        form.elements.title.value = book.title;
+      }
+      const meta = [book.authors, book.publisher].filter(Boolean).join(" · ");
+      statusEl.textContent = meta
+        ? t("form.isbn_found_meta", { title: book.title, meta })
+        : t("form.isbn_found", { title: book.title });
+      statusEl.hidden = false;
+    } catch (error) {
+      setErrorText(errorEl, error.message, error.original);
+      errorEl.hidden = false;
+    } finally {
+      lookupBtn.disabled = false;
+      lookupBtn.textContent = t("form.isbn_lookup");
+    }
+  };
+
+  lookupBtn.addEventListener("click", () => runLookup(input.value));
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      runLookup(input.value);
+    }
+  });
+
+  // BarcodeDetector + 카메라 지원 브라우저(안드로이드 Chrome 등)에서만 스캔 버튼을 노출한다.
+  if (scanBtn && typeof window.BarcodeDetector === "function" && navigator.mediaDevices?.getUserMedia) {
+    scanBtn.hidden = false;
+    closeScanBtn?.addEventListener("click", stopScanner);
+    window.addEventListener("pagehide", stopScanner);
+
+    scanBtn.addEventListener("click", async () => {
+      errorEl.hidden = true;
+      statusEl.hidden = true;
+      try {
+        const detector = new window.BarcodeDetector({ formats: ["ean_13", "ean_8"] });
+        scanStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false,
+        });
+        video.srcObject = scanStream;
+        await video.play();
+        scannerBox.hidden = false;
+
+        const tick = async () => {
+          if (!scanStream) return;
+          try {
+            const codes = await detector.detect(video);
+            const hit = codes.find((item) => item?.rawValue);
+            if (hit) {
+              const value = hit.rawValue;
+              stopScanner();
+              input.value = value;
+              runLookup(value);
+              return;
+            }
+          } catch {
+            // 프레임 준비 전 예외는 다음 프레임에서 다시 시도한다.
+          }
+          scanFrameId = window.requestAnimationFrame(tick);
+        };
+        scanFrameId = window.requestAnimationFrame(tick);
+      } catch {
+        stopScanner();
+        errorEl.textContent = t("form.isbn_camera_error");
+        errorEl.hidden = false;
+      }
+    });
+  }
+}
 
 // ---------- 화면 준비 ----------
 

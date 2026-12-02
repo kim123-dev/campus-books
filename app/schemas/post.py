@@ -369,3 +369,12 @@ class PostListResponse(BaseModel):
     total: int
     page: int
     size: int
+
+
+class IsbnBookResponse(BaseModel):
+    """ISBN으로 조회한 교재 기본 정보."""
+
+    isbn: str
+    title: str
+    authors: str | None = None
+    publisher: str | None = None

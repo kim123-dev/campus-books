@@ -384,6 +384,14 @@ class InvalidCampusCodeError(BadRequestError):
     message = "인증 코드가 올바르지 않거나 만료되었습니다."
 
 
+class InvalidIsbnError(BadRequestError):
+    message = "ISBN은 숫자 10자리 또는 13자리로 입력해 주세요."
+
+
+class BookNotFoundError(NotFoundError):
+    message = "해당 ISBN의 교재 정보를 찾을 수 없습니다."
+
+
 class AlreadyCampusVerifiedError(ConflictError):
     message = "이미 대학 이메일 인증을 완료했습니다."
 

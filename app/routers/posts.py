@@ -7,6 +7,7 @@ from app.core.database import get_db
 from app.core.deps import ActiveUser, CurrentUser, OptionalCurrentUser
 from app.models import Post
 from app.schemas.post import (
+    IsbnBookResponse,
     PageQuery,
     PostCreate,
     PostDetailResponse,
@@ -17,7 +18,7 @@ from app.schemas.post import (
     SizeQuery,
 )
 from app.schemas.trade import BuyerUpdate, PostBuyerResponse
-from app.services import block_service, campus_verification_service, post_service, review_service, wishlist_service
+from app.services import block_service, campus_verification_service, isbn_service, post_service, review_service, wishlist_service
 
 router = APIRouter(prefix="/posts", tags=["posts"])
 
@@ -48,6 +49,22 @@ def list_posts(
     posts, total = post_service.list_posts(db, page, size, search, viewer=current_user)
     items = wishlist_service.with_wishlist_flags(db, posts, current_user)
     return PostListResponse(items=items, total=total, page=page, size=size)
+
+
+# 글쓰기 화면의 ISBN 자동 입력용. 익명 프록시 악용을 막기 위해 로그인 사용자만 호출한다.
+@router.get(
+    "/isbn/{isbn}",
+    response_model=IsbnBookResponse,
+    summary="ISBN으로 교재 정보 조회 (글쓰기 자동 입력용)",
+    responses={
+        400: {"description": "ISBN 10·13자리 형식 오류"},
+        401: {"description": "로그인 필요"},
+        404: {"description": "교재 정보 없음"},
+    },
+)
+def lookup_book_by_isbn(isbn: str, _: CurrentUser) -> IsbnBookResponse:
+    book = isbn_service.lookup_isbn(isbn)
+    return IsbnBookResponse(isbn=book.isbn, title=book.title, authors=book.authors, publisher=book.publisher)
 
 
 # 상세는 로그인 없이도 볼 수 있지만, 연락 방법(오픈채팅 링크)은 로그인한 사용자에게만 준다.

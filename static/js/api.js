@@ -190,6 +190,11 @@ export function deletePost(postId) {
   return request(`/posts/${encodeURIComponent(postId)}`, { method: "DELETE" });
 }
 
+/** ISBN(10·13자리)으로 교재 제목·저자·출판사 조회. */
+export function lookupBookByIsbn(isbn) {
+  return request(`/posts/isbn/${encodeURIComponent(isbn)}`);
+}
+
 /**
  * 임시 사진 한 장 올리기(글에 붙이기 전). 응답: {id}. 글을 저장할 때 이 id를 image_ids·add_image_ids로 보낸다.
  * 413(25MB 초과), 422(형식·해상도·손상), 429. onProgress(0~1)로 보낸 비율을 알려주고, signal로 취소한다.

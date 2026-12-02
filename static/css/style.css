@@ -5059,3 +5059,34 @@ a.button {
   line-height: 1.4;
   white-space: nowrap;
 }
+
+/* 글쓰기 ISBN 자동 입력 & 바코드 스캐너 */
+.isbn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.isbn-row input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.isbn-scanner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-fill);
+}
+
+.isbn-scanner__video {
+  width: 100%;
+  max-height: 240px;
+  border-radius: var(--radius-control);
+  background: #000000;
+  object-fit: cover;
+}
