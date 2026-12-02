@@ -29,34 +29,49 @@
 
         <p id="login-notice" class="form-notice" role="status" hidden></p>
 
-        <!-- name="username"은 서버 API 필드 이름과 같게 맞춰, 422 에러가 이 칸에 바로 연결되게 한다. -->
-        <form id="login-form" class="auth-form" novalidate>
-          <div class="field">
-            <label for="username" data-i18n="field.email">이메일</label>
-            <input id="username" name="username" type="email" autocomplete="email" required />
-            <p class="field-error" data-error-for="username" hidden></p>
-          </div>
+        <!-- 간편 로그인(카카오·구글)을 맨 위에 두고, 활성화된 경우 기존 이메일 로그인은 아래 토글로 접어 둔다. -->
+        <section id="oauth-section" class="oauth-section oauth-section--top" hidden></section>
+        <p id="oauth-error" class="form-error" role="alert" hidden></p>
 
-          <div class="field">
-            <label for="password" data-i18n="field.password">비밀번호</label>
-            <input id="password" name="password" type="password" autocomplete="current-password" required />
-            <p class="field-error" data-error-for="password" hidden></p>
-          </div>
-
-          <p id="login-error" class="form-error" role="alert" hidden></p>
-
-          <button type="submit" class="button button--primary button--block" data-i18n="term.login">로그인</button>
-        </form>
-
-        <section id="oauth-section" class="oauth-section" hidden></section>
-
-        <p class="auth-switch auth-switch--forgot">
-          <a id="reset-link" data-i18n="login.forgot" href="/static/reset-password.html">비밀번호를 잊으셨나요?</a>
+        <p id="email-login-toggle-wrap" class="auth-email-toggle" hidden>
+          <button
+            type="button"
+            id="email-login-toggle"
+            class="link-button auth-email-toggle__button"
+            aria-expanded="false"
+            aria-controls="email-login-panel"
+            data-i18n="login.email_toggle"
+          >이메일로 로그인</button>
         </p>
 
-        <p class="auth-switch">
-          <span data-i18n="login.no_account">아직 회원이 아니신가요?</span> <a id="signup-link" data-i18n="term.signup" href="/static/signup.html">회원가입</a>
-        </p>
+        <div id="email-login-panel" class="email-login-panel">
+          <!-- name="username"은 서버 API 필드 이름과 같게 맞춰, 422 에러가 이 칸에 바로 연결되게 한다. -->
+          <form id="login-form" class="auth-form" novalidate>
+            <div class="field">
+              <label for="username" data-i18n="field.email">이메일</label>
+              <input id="username" name="username" type="email" autocomplete="email" required />
+              <p class="field-error" data-error-for="username" hidden></p>
+            </div>
+
+            <div class="field">
+              <label for="password" data-i18n="field.password">비밀번호</label>
+              <input id="password" name="password" type="password" autocomplete="current-password" required />
+              <p class="field-error" data-error-for="password" hidden></p>
+            </div>
+
+            <p id="login-error" class="form-error" role="alert" hidden></p>
+
+            <button type="submit" class="button button--primary button--block" data-i18n="term.login">로그인</button>
+          </form>
+
+          <p class="auth-switch auth-switch--forgot">
+            <a id="reset-link" data-i18n="login.forgot" href="/static/reset-password.html">비밀번호를 잊으셨나요?</a>
+          </p>
+
+          <p class="auth-switch">
+            <span data-i18n="login.no_account">아직 회원이 아니신가요?</span> <a id="signup-link" data-i18n="term.signup" href="/static/signup.html">회원가입</a>
+          </p>
+        </div>
       </section>
     </main>
   </body>

@@ -128,6 +128,7 @@
   "auth.oauth_google": "Continue with Google",
   "auth.oauth_failed": "Social login failed. Please try again.",
   "auth.oauth_banned": "This email is not allowed to sign up.",
+  "login.email_toggle": "Log in with email",
   "login.failed": "Incorrect email or password.",
   "login.suspended": "This account is suspended.",
 

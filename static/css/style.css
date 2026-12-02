@@ -4801,6 +4801,29 @@ a.button {
   margin-top: var(--space-5);
 }
 
+.oauth-section--top {
+  margin-top: 0;
+}
+
+.auth-email-toggle {
+  margin: var(--space-4) 0 0;
+  text-align: center;
+}
+
+.auth-email-toggle__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.email-login-panel {
+  margin-top: var(--space-4);
+}
+
 .oauth-divider {
   display: flex;
   align-items: center;

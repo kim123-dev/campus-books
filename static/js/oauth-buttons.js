@@ -13,14 +13,14 @@ const PROVIDER_META = {
  * 활성화된 소셜 로그인 버튼을 section 안에 그린다.
  * 활성 제공자가 없으면 section을 숨긴 채로 둔다.
  */
-export async function renderOAuthButtons(section, nextPath) {
-  if (!section) return;
+export async function renderOAuthButtons(section, nextPath, { showDivider = true } = {}) {
+  if (!section) return false;
   let providers = [];
   try {
     const res = await request("/auth/oauth/providers");
     providers = Array.isArray(res?.providers) ? res.providers : [];
   } catch {
-    return;
+    return false;
   }
   const links = [];
   for (const provider of providers) {
@@ -38,9 +38,14 @@ export async function renderOAuthButtons(section, nextPath) {
       }),
     );
   }
-  if (links.length === 0) return;
-  const divider = el("p", { className: "oauth-divider" }, el("span", { text: t("auth.oauth_or") }));
+  if (links.length === 0) return false;
   const list = el("div", { className: "oauth-buttons" }, ...links);
-  section.replaceChildren(divider, list);
+  if (showDivider) {
+    const divider = el("p", { className: "oauth-divider" }, el("span", { text: t("auth.oauth_or") }));
+    section.replaceChildren(divider, list);
+  } else {
+    section.replaceChildren(list);
+  }
   section.hidden = false;
+  return true;
 }

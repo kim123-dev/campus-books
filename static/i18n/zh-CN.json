@@ -116,6 +116,7 @@
   "auth.oauth_google": "使用 Google 继续",
   "auth.oauth_failed": "快捷登录失败，请重试。",
   "auth.oauth_banned": "该邮箱已被限制注册。",
+  "login.email_toggle": "使用邮箱登录",
   "login.failed": "电子邮箱或密码不正确。",
   "login.suspended": "该账号已{@term.suspension}。",
 

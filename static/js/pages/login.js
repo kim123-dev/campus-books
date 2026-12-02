@@ -37,13 +37,36 @@ if (queryParams.get("joined") === "1") {
   notice.textContent = t("login.reset_done");
   notice.hidden = false;
 } else if (queryParams.get("oauth_error")) {
-  errorBox.textContent = queryParams.get("oauth_error") === "banned" ? t("auth.oauth_banned") : t("auth.oauth_failed");
-  errorBox.hidden = false;
+  const oauthErrorBox = document.getElementById("oauth-error") ?? errorBox;
+  oauthErrorBox.textContent = queryParams.get("oauth_error") === "banned" ? t("auth.oauth_banned") : t("auth.oauth_failed");
+  oauthErrorBox.hidden = false;
 }
+
+const emailToggleWrap = document.getElementById("email-login-toggle-wrap");
+const emailToggle = document.getElementById("email-login-toggle");
+const emailPanel = document.getElementById("email-login-panel");
+const forceEmailOpen = queryParams.get("joined") === "1" || queryParams.get("reset") === "1";
+
+emailToggle?.addEventListener("click", () => {
+  const open = emailPanel.hidden;
+  emailPanel.hidden = !open;
+  emailToggle.setAttribute("aria-expanded", String(open));
+  if (open) form.elements.username?.focus();
+});
 
 redirectIfLoggedIn();
 renderHeader(document.getElementById("site-header"));
-renderOAuthButtons(document.getElementById("oauth-section"), next);
+renderOAuthButtons(document.getElementById("oauth-section"), next, { showDivider: false }).then((hasOAuth) => {
+  if (!hasOAuth || !emailToggleWrap || !emailPanel || !emailToggle) return;
+  emailToggleWrap.hidden = false;
+  if (!forceEmailOpen) {
+    emailPanel.hidden = true;
+    emailToggle.setAttribute("aria-expanded", "false");
+  } else {
+    emailPanel.hidden = false;
+    emailToggle.setAttribute("aria-expanded", "true");
+  }
+});
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
