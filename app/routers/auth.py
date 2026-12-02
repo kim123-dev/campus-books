@@ -25,7 +25,7 @@ from app.schemas.user import (
     UserCreate,
     UserResponse,
 )
-from app.services import auth_service, password_reset_service, token_service
+from app.services import auth_service, password_reset_service, signup_rate_limit, token_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -36,9 +36,13 @@ router = APIRouter(prefix="/auth", tags=["auth"])
     response_model=UserResponse,
     status_code=status.HTTP_201_CREATED,
     summary="회원가입 (본인 확인 질문과 답 함께)",
-    responses={409: {"description": "이메일 또는 닉네임 중복"}},
+    responses={
+        409: {"description": "이메일 또는 닉네임 중복"},
+        429: {"description": "같은 IP에서 1시간 10회 초과"},
+    },
 )
-def signup(data: UserCreate, db: Annotated[Session, Depends(get_db)]) -> User:
+def signup(data: UserCreate, request: Request, db: Annotated[Session, Depends(get_db)]) -> User:
+    signup_rate_limit.check_and_record(client_ip(request))
     return auth_service.signup(db, data)
 
 

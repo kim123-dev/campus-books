@@ -1,3 +1,5 @@
+from datetime import UTC, datetime, timedelta
+
 from sqlalchemy import ColumnElement, case, delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
@@ -12,6 +14,7 @@ from app.core.exceptions import (
     PostNotFoundError,
     PostNotSoldError,
     SoldPostNotEditableError,
+    TooManyRequestsError,
 )
 from app.models import Conversation, Post, PostStatus, PostTag, PostTradeOption, User, Wishlist
 from app.schemas.post import PostCreate, PostDetailResponse, PostSearchParams, PostUpdate
@@ -39,12 +42,52 @@ ALLOWED_TRANSITIONS: dict[PostStatus, set[PostStatus]] = {
 }
 
 
+# 글 도배 및 알림 매칭 과부하 방지: 사용자당 10분 10건, 24시간 30건 제한
+POST_WINDOW_SECONDS = 600
+MAX_POSTS_PER_WINDOW = 10
+POST_DAY_SECONDS = 86400
+MAX_POSTS_PER_DAY = 30
+
+
+def _check_post_rate_limit(db: Session, seller: User) -> None:
+    now = datetime.now(UTC).replace(tzinfo=None)
+    window_since = now - timedelta(seconds=POST_WINDOW_SECONDS)
+    recent = (
+        db.scalar(
+            select(func.count())
+            .select_from(Post)
+            .where(Post.seller_id == seller.id, Post.created_at >= window_since)
+        )
+        or 0
+    )
+    if recent >= MAX_POSTS_PER_WINDOW:
+        raise TooManyRequestsError(
+            retry_after=POST_WINDOW_SECONDS,
+            message="글을 너무 자주 올리고 있습니다. 잠시 후 다시 시도해 주세요.",
+        )
+    day_since = now - timedelta(seconds=POST_DAY_SECONDS)
+    daily = (
+        db.scalar(
+            select(func.count())
+            .select_from(Post)
+            .where(Post.seller_id == seller.id, Post.created_at >= day_since)
+        )
+        or 0
+    )
+    if daily >= MAX_POSTS_PER_DAY:
+        raise TooManyRequestsError(
+            retry_after=POST_DAY_SECONDS,
+            message="하루에 올릴 수 있는 글 수(30건)를 넘었습니다. 내일 다시 시도해 주세요.",
+        )
+
+
 def create_post(db: Session, seller: User, data: PostCreate) -> Post:
     """판매글 작성. status는 모델 기본값(ON_SALE)을 따른다.
 
     image_ids로 받은 임시 사진을 글과 한 트랜잭션으로 붙인다. 사진 없는 글이 먼저 공개되는 순간이 없고,
     찾는 교재 알림도 사진이 붙은 글로 나간다. 400: 없는(지워진) 임시 사진.
     """
+    _check_post_rate_limit(db, seller)
     # 학교·학과는 글을 저장하기 전에 확인한다. (없는 학교·학과 404, 비활성·소속 불일치 400)
     school_service.check_post_school(db, data.school_id)
     school_service.check_post_department(db, data.school_id, data.department_id)
