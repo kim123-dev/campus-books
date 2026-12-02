@@ -482,6 +482,16 @@ export function verifyResetEmailCode(data) {
   return request("/auth/password-reset/email/verify", { method: "POST", json: data });
 }
 
+/** 대학 이메일(.ac.kr / .edu) 6자리 인증 코드 발송 */
+export function sendCampusVerificationCode(campusEmail) {
+  return request("/users/me/campus-verification/send", { method: "POST", json: { campus_email: campusEmail } });
+}
+
+/** 대학 이메일 6자리 인증 코드 확인 → { verified, domain, verified_at } */
+export function verifyCampusVerificationCode(code) {
+  return request("/users/me/campus-verification/verify", { method: "POST", json: { code } });
+}
+
 // ---------- 찾는 교재 알림 ----------
 
 export function listAlerts() {

@@ -50,6 +50,7 @@ def test_profile_has_no_private_fields(client: TestClient, db_session: Session, 
         "nickname": "판매자",
         # 후기가 없으면 기본 학점 3.5(B+)다.
         "manner": {"good": 0, "bad": 0, "total": 0, "good_ratio": None, "gpa": 3.5, "grade": "B+"},
+        "campus_verified": False,
     }
 
 

@@ -110,4 +110,5 @@ class ProfileResponse(BaseModel):
     id: int
     nickname: str
     manner: MannerSummary
+    campus_verified: bool = False
 

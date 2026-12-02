@@ -39,7 +39,11 @@ async function init(id) {
     return;
   }
   document.title = t("title.profile_of", { nickname: data.nickname }); // document.title은 글자로만 처리되어 안전하다.
-  document.getElementById("profile-name").textContent = data.nickname;
+  const nameEl = document.getElementById("profile-name");
+  nameEl.replaceChildren(
+    document.createTextNode(data.nickname),
+    ...(data.campus_verified ? [el("span", { className: "campus-badge", text: t("badge.campus_verified") })] : []),
+  );
   renderManner(data.manner);
   pageStatus.hidden = true;
   profile.hidden = false;

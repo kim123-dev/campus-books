@@ -25,13 +25,14 @@ def is_email_configured(settings: Settings | None = None) -> bool:
     return bool((cfg.BREVO_API_KEY or "").strip() and (cfg.MAIL_FROM or "").strip())
 
 
-def send_password_reset_code(
+def _send_brevo_email(
     to_email: str,
-    code: str,
-    expires_minutes: int = 10,
+    subject: str,
+    text_body: str,
+    html_body: str,
     settings: Settings | None = None,
 ) -> None:
-    """비밀번호 재설정용 6자리 인증 코드를 Brevo HTTP API로 발송한다."""
+    """Brevo HTTP API로 단건 메일을 발송한다."""
     cfg = settings or get_settings()
     if not is_email_configured(cfg):
         raise EmailResetDisabledError()
@@ -40,28 +41,10 @@ def send_password_reset_code(
     sender_email = (cfg.MAIL_FROM or "").strip()
     api_key = (cfg.BREVO_API_KEY or "").strip()
 
-    text_body = (
-        f"Campus Books 비밀번호 재설정 인증 코드입니다.\n\n"
-        f"인증 코드: {code}\n"
-        f"유효 시간: {expires_minutes}분\n\n"
-        f"본인이 요청하지 않았다면 이 메일을 무시해 주세요."
-    )
-    html_body = (
-        "<div style=\"font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;"
-        "max-width:480px;margin:0 auto;padding:24px;color:#111827;\">"
-        "<h2 style=\"margin:0 0 12px;font-size:20px;\">Campus Books 비밀번호 재설정</h2>"
-        "<p style=\"margin:0 0 16px;font-size:15px;line-height:1.6;\">"
-        "아래 6자리 인증 코드를 비밀번호 재설정 화면에 입력해 주세요.</p>"
-        f"<div style=\"padding:16px;border-radius:10px;background:#f3f4f6;text-align:center;"
-        f"font-size:28px;font-weight:700;letter-spacing:6px;\">{code}</div>"
-        f"<p style=\"margin:16px 0 0;font-size:13px;color:#6b7280;\">"
-        f"이 코드는 {expires_minutes}분 동안 유효합니다. 본인이 요청하지 않았다면 이 메일을 무시해 주세요.</p>"
-        "</div>"
-    )
     payload = {
         "sender": {"name": sender_name, "email": sender_email},
         "to": [{"email": to_email}],
-        "subject": "[Campus Books] 비밀번호 재설정 인증 코드",
+        "subject": subject,
         "textContent": text_body,
         "htmlContent": html_body,
     }
@@ -84,3 +67,59 @@ def send_password_reset_code(
     if response.status_code < 200 or response.status_code >= 300:
         logger.warning("Brevo 이메일 발송 실패: status=%s", response.status_code)
         raise EmailDeliveryError()
+
+
+def send_password_reset_code(
+    to_email: str,
+    code: str,
+    expires_minutes: int = 10,
+    settings: Settings | None = None,
+) -> None:
+    """비밀번호 재설정용 6자리 인증 코드를 Brevo HTTP API로 발송한다."""
+    text_body = (
+        f"Campus Books 비밀번호 재설정 인증 코드입니다.\n\n"
+        f"인증 코드: {code}\n"
+        f"유효 시간: {expires_minutes}분\n\n"
+        f"본인이 요청하지 않았다면 이 메일을 무시해 주세요."
+    )
+    html_body = (
+        "<div style=\"font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;"
+        "max-width:480px;margin:0 auto;padding:24px;color:#111827;\">"
+        "<h2 style=\"margin:0 0 12px;font-size:20px;\">Campus Books 비밀번호 재설정</h2>"
+        "<p style=\"margin:0 0 16px;font-size:15px;line-height:1.6;\">"
+        "아래 6자리 인증 코드를 비밀번호 재설정 화면에 입력해 주세요.</p>"
+        f"<div style=\"padding:16px;border-radius:10px;background:#f3f4f6;text-align:center;"
+        f"font-size:28px;font-weight:700;letter-spacing:6px;\">{code}</div>"
+        f"<p style=\"margin:16px 0 0;font-size:13px;color:#6b7280;\">"
+        f"이 코드는 {expires_minutes}분 동안 유효합니다. 본인이 요청하지 않았다면 이 메일을 무시해 주세요.</p>"
+        "</div>"
+    )
+    _send_brevo_email(to_email, "[Campus Books] 비밀번호 재설정 인증 코드", text_body, html_body, settings=settings)
+
+
+def send_campus_verification_code(
+    to_email: str,
+    code: str,
+    expires_minutes: int = 10,
+    settings: Settings | None = None,
+) -> None:
+    """대학 이메일 재학생 인증용 6자리 코드를 Brevo HTTP API로 발송한다."""
+    text_body = (
+        f"Campus Books 대학 이메일 인증 코드입니다.\n\n"
+        f"인증 코드: {code}\n"
+        f"유효 시간: {expires_minutes}분\n\n"
+        f"본인이 요청하지 않았다면 이 메일을 무시해 주세요."
+    )
+    html_body = (
+        "<div style=\"font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;"
+        "max-width:480px;margin:0 auto;padding:24px;color:#111827;\">"
+        "<h2 style=\"margin:0 0 12px;font-size:20px;\">Campus Books 대학 이메일 인증</h2>"
+        "<p style=\"margin:0 0 16px;font-size:15px;line-height:1.6;\">"
+        "아래 6자리 인증 코드를 내 정보 화면에 입력하면 재학생 인증 배지가 표시됩니다.</p>"
+        f"<div style=\"padding:16px;border-radius:10px;background:#f3f4f6;text-align:center;"
+        f"font-size:28px;font-weight:700;letter-spacing:6px;\">{code}</div>"
+        f"<p style=\"margin:16px 0 0;font-size:13px;color:#6b7280;\">"
+        f"이 코드는 {expires_minutes}분 동안 유효합니다. 본인이 요청하지 않았다면 이 메일을 무시해 주세요.</p>"
+        "</div>"
+    )
+    _send_brevo_email(to_email, "[Campus Books] 대학 이메일 인증 코드", text_body, html_body, settings=settings)

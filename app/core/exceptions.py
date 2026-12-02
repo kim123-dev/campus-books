@@ -376,6 +376,22 @@ class BumpCooldownError(BadRequestError):
     message = "끌올은 3일에 한 번만 할 수 있습니다."
 
 
+class InvalidCampusEmailError(BadRequestError):
+    message = "대학 이메일(.ac.kr 또는 .edu)만 인증할 수 있습니다."
+
+
+class InvalidCampusCodeError(BadRequestError):
+    message = "인증 코드가 올바르지 않거나 만료되었습니다."
+
+
+class AlreadyCampusVerifiedError(ConflictError):
+    message = "이미 대학 이메일 인증을 완료했습니다."
+
+
+class CampusEmailAlreadyUsedError(ConflictError):
+    message = "이미 다른 계정에서 인증한 대학 이메일입니다."
+
+
 class EmailResetDisabledError(BadRequestError):
     message = "이메일 인증 기능이 설정되지 않았습니다."
 
@@ -442,6 +458,10 @@ class PasswordResetRateLimitError(TooManyRequestsError):
 
 class PasswordResetLockedError(TooManyRequestsError):
     message = "답을 여러 번 틀려 24시간 동안 이 이메일로 비밀번호를 재설정할 수 없습니다."
+
+
+class CampusVerificationRateLimitError(TooManyRequestsError):
+    message = "인증 코드를 너무 자주 요청하고 있습니다. 잠시 후 다시 시도해 주세요."
 
 
 class ImageUploadRateLimitError(TooManyRequestsError):

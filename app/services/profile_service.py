@@ -5,13 +5,18 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import UserNotFoundError
 from app.models import Post, User
 from app.schemas.review import ProfileResponse, ReviewResponse
-from app.services import post_service, review_service, user_service
+from app.services import campus_verification_service, post_service, review_service, user_service
 
 
 def get_profile(db: Session, user_id: int) -> ProfileResponse:
     """이메일·권한·정지 여부는 응답에 넣지 않는다."""
     user = _get_user(db, user_id)
-    return ProfileResponse(id=user.id, nickname=user.nickname, manner=review_service.manner_summary(db, user.id))
+    return ProfileResponse(
+        id=user.id,
+        nickname=user.nickname,
+        manner=review_service.manner_summary(db, user.id),
+        campus_verified=campus_verification_service.is_verified(db, user.id),
+    )
 
 
 def list_selling_posts(db: Session, user_id: int, page: int, size: int) -> tuple[list[Post], int]:

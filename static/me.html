@@ -140,6 +140,36 @@
               <p id="department-error" class="form-error" role="alert" hidden></p>
             </div>
           </li>
+          <!-- 대학 이메일(.ac.kr / .edu) 재학생 인증 -->
+          <li id="campus-verify-row" hidden>
+            <button id="campus-verify-toggle" type="button" class="settings-row" aria-expanded="false" aria-controls="campus-verify-panel">
+              <span data-i18n="me.campus_verify">대학 이메일 인증</span>
+              <span id="campus-verify-current" class="settings-row__value"></span>
+            </button>
+            <div id="campus-verify-panel" class="account-form" hidden>
+              <p id="campus-verify-hint" class="field-hint" data-i18n="me.campus_hint">대학 이메일(.ac.kr / .edu)을 인증하면 프로필과 판매글에 재학생 인증 배지가 표시돼요.</p>
+              <form id="campus-send-form" class="auth-form" novalidate>
+                <div class="field">
+                  <label for="campus-email" data-i18n="me.campus_email_label">대학 이메일</label>
+                  <input id="campus-email" name="campus_email" type="email" autocomplete="email" placeholder="name@university.ac.kr" data-i18n-attr="placeholder:me.campus_email_placeholder" required />
+                  <p class="field-error" data-error-for="campus_email" hidden></p>
+                </div>
+                <p id="campus-send-error" class="form-error" role="alert" hidden></p>
+                <button id="campus-send-btn" type="submit" class="button button--primary" data-i18n="me.campus_send">인증 코드 보내기</button>
+              </form>
+              <form id="campus-code-form" class="auth-form" novalidate hidden>
+                <p id="campus-sent-msg" class="field-success" role="status" hidden></p>
+                <div class="field">
+                  <label for="campus-code" data-i18n="me.campus_code_label">인증 코드 (6자리)</label>
+                  <input id="campus-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required />
+                  <p class="field-error" data-error-for="code" hidden></p>
+                </div>
+                <p id="campus-verify-error" class="form-error" role="alert" hidden></p>
+                <button id="campus-verify-btn" type="submit" class="button button--primary" data-i18n="me.campus_verify_btn">인증 확인</button>
+              </form>
+              <p id="campus-verified-done" class="field-success" role="status" hidden></p>
+            </div>
+          </li>
           <li>
             <button id="nickname-toggle" type="button" class="settings-row" aria-expanded="false" aria-controls="nickname-form">
               <span data-i18n="me.change_nickname">닉네임 변경</span>

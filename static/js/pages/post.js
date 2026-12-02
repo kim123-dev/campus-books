@@ -181,6 +181,7 @@ function renderDetail(post) {
         href: `/static/user.html?id=${encodeURIComponent(post.seller.id)}`,
         text: post.seller.nickname,
       }),
+      post.seller_campus_verified && el("span", { className: "campus-badge", text: t("badge.campus_verified") }),
       manner && el("span", { className: "post-detail__seller-gpa", text: t("post.seller_gpa", { gpa: manner.gpa.toFixed(1), grade: manner.grade }) }),
     ),
   );

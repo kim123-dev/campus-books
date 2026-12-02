@@ -10,6 +10,7 @@ from app.models.appointment import (
 from app.models.banned_email import BannedEmail
 from app.models.block import UserBlock
 from app.models.book_alert import MAX_ALERTS_PER_USER, AlertNotification, BookAlert
+from app.models.campus_verification import CampusEmailVerification, UserCampusVerification
 from app.models.conversation import Conversation, ConversationUserState, Message, MessageImage
 from app.models.nickname_change import NicknameChange
 from app.models.oauth import OAuthAccount
@@ -47,6 +48,8 @@ __all__ = [
     "MAX_ALERTS_PER_USER",
     "AlertNotification",
     "BookAlert",
+    "CampusEmailVerification",
+    "UserCampusVerification",
     "MAX_IMAGES_PER_POST",
     "BookCondition",
     "BookTag",

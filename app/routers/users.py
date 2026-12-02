@@ -9,6 +9,10 @@ from app.models import User
 from app.schemas.post import PageQuery, PostListResponse, SizeQuery
 from app.schemas.security_question import SecurityQuestionUpdate
 from app.schemas.user import (
+    CampusEmailSendRequest,
+    CampusEmailSendResponse,
+    CampusEmailVerifyRequest,
+    CampusVerificationResponse,
     MeResponse,
     NicknameUpdate,
     PasswordChange,
@@ -17,6 +21,7 @@ from app.schemas.user import (
 )
 from app.services import (
     account_service,
+    campus_verification_service,
     password_reset_service,
     post_service,
     security_question_service,
@@ -59,6 +64,7 @@ def update_me(
 
 def _me_response(db: Session, user: User) -> MeResponse:
     # 기간이 지난 정지는 null로 보여준다. 화면은 이 값이 있을 때만 정지 안내를 띄운다.
+    campus_row = campus_verification_service.get_verification(db, user.id)
     return MeResponse.model_validate(user).model_copy(
         update={
             "suspended_until": user_service.active_suspension_end(user),
@@ -66,6 +72,9 @@ def _me_response(db: Session, user: User) -> MeResponse:
             "security_question": security_question_service.current_question(db, user),
             "security_question_changeable_at": security_question_service.changeable_at(db, user),
             "password_reset_notice": password_reset_service.pending_notice(db, user),
+            "campus_verified": campus_row is not None,
+            "campus_domain": campus_row.domain if campus_row is not None else None,
+            "campus_verification_enabled": campus_verification_service.is_enabled(),
         }
     )
 
@@ -165,3 +174,49 @@ def set_security_question(
 )
 def dismiss_password_reset_notice(current_user: CurrentUser, db: Annotated[Session, Depends(get_db)]) -> None:
     password_reset_service.dismiss_notices(db, current_user)
+
+
+@router.post(
+    "/me/campus-verification/send",
+    response_model=CampusEmailSendResponse,
+    summary="대학 이메일(.ac.kr / .edu) 6자리 인증 코드 발송",
+    responses={
+        400: {"description": "대학 이메일 아님, 이메일 기능 미설정"},
+        401: {"description": "로그인 필요"},
+        403: {"description": "이용 정지 중"},
+        409: {"description": "이미 인증 완료, 다른 계정에서 사용 중인 대학 이메일"},
+        429: {"description": "60초 쿨다운 또는 24시간 5회 초과"},
+        503: {"description": "외부 메일 발송 오류"},
+    },
+)
+def send_campus_verification_code(
+    data: CampusEmailSendRequest,
+    current_user: ActiveUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> CampusEmailSendResponse:
+    campus_verification_service.send_code(db, current_user, data.campus_email)
+    return CampusEmailSendResponse(
+        message="대학 이메일로 6자리 인증 코드를 보냈어요. 메일함(스팸함 포함)을 확인해 주세요.",
+        expires_in=campus_verification_service.CODE_MINUTES * 60,
+        cooldown_seconds=int(campus_verification_service.SEND_COOLDOWN.total_seconds()),
+    )
+
+
+@router.post(
+    "/me/campus-verification/verify",
+    response_model=CampusVerificationResponse,
+    summary="대학 이메일 6자리 인증 코드 확인 (재학생 인증 완료)",
+    responses={
+        400: {"description": "코드 불일치·만료·5회 실패, 이메일 기능 미설정"},
+        401: {"description": "로그인 필요"},
+        403: {"description": "이용 정지 중"},
+        409: {"description": "이미 인증 완료, 다른 계정에서 사용 중인 대학 이메일"},
+    },
+)
+def verify_campus_verification_code(
+    data: CampusEmailVerifyRequest,
+    current_user: ActiveUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> CampusVerificationResponse:
+    row = campus_verification_service.verify_code(db, current_user, data.code)
+    return CampusVerificationResponse(verified=True, domain=row.domain, verified_at=row.verified_at)

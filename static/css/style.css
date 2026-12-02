@@ -5043,3 +5043,19 @@ a.button {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* 대학 이메일 재학생 인증 배지 */
+.campus-badge {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-accent-tint, #eef2ff);
+  color: var(--color-accent, #5b3fd6);
+  font-size: 12px;
+  font-weight: var(--weight-bold);
+  line-height: 1.4;
+  white-space: nowrap;
+}

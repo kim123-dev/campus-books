@@ -96,6 +96,10 @@ class MeResponse(UserResponse):
     security_question_changeable_at: datetime | None = None
     # 아직 확인하지 않은 "비밀번호가 재설정됐어요" 안내. 없으면 null.
     password_reset_notice: PasswordResetNoticeResponse | None = None
+    # 대학 이메일(.ac.kr / .edu) 재학생 인증 여부와 인증된 도메인(예: snu.ac.kr).
+    campus_verified: bool = False
+    campus_domain: str | None = None
+    campus_verification_enabled: bool = False
 
 
 class LoginForm(BaseModel):
@@ -184,3 +188,48 @@ class PasswordResetRequest(BaseModel):
 
     reset_token: str = Field(min_length=1, max_length=1000)
     new_password: NewPassword
+
+
+class CampusEmailSendRequest(BaseModel):
+    """대학 이메일(.ac.kr / .edu) 6자리 인증 코드 발송 요청."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    campus_email: EmailStr
+
+    @field_validator("campus_email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.lower()
+
+
+class CampusEmailSendResponse(BaseModel):
+    """대학 이메일 인증 코드 발송 응답."""
+
+    message: str
+    expires_in: int = Field(description="인증 코드 유효 시간(초)")
+    cooldown_seconds: int = Field(description="재요청 대기 시간(초)")
+
+
+class CampusEmailVerifyRequest(BaseModel):
+    """대학 이메일 6자리 인증 코드 확인 요청."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(min_length=1, max_length=20)
+
+    @field_validator("code")
+    @classmethod
+    def normalize_code(cls, value: str) -> str:
+        digits = value.strip().replace(" ", "")
+        if len(digits) != 6 or not digits.isdigit():
+            raise ValueError("인증 코드는 숫자 6자리로 입력해 주세요.")
+        return digits
+
+
+class CampusVerificationResponse(BaseModel):
+    """대학 이메일 인증 완료 결과."""
+
+    verified: bool
+    domain: str | None = None
+    verified_at: datetime | None = None

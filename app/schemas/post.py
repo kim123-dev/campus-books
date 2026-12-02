@@ -347,6 +347,8 @@ class PostDetailResponse(PostResponse):
     # 판매자의 매너 학점. 프로필에 들어가지 않아도 상세에서 바로 보이게 한다.
     # 상세 조회에서만 채우고, 작성·수정·상태 변경 응답에서는 null이다.
     seller_manner: MannerSummary | None = None
+    # 판매자의 대학 이메일(.ac.kr / .edu) 재학생 인증 여부.
+    seller_campus_verified: bool = False
     # 교재 상태 체크 태그 목록(post_tags)
     tags: list[str] = Field(default_factory=list)
     # 거래 방식·희망 장소(post_trade_options)

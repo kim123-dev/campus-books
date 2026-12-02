@@ -148,6 +148,7 @@ def to_detail_response(
     is_wishlisted: bool | None = None,
     is_seller_blocked: bool | None = None,
     seller_manner: MannerSummary | None = None,
+    seller_campus_verified: bool = False,
 ) -> PostDetailResponse:
     """상세 응답을 만든다. show_contact가 False면 오픈채팅 링크를 null로 비운다."""
     # 링크를 모아 스팸을 보내는 수집을 막기 위해, 연락 방법은 로그인한 사용자에게만 보여준다.
@@ -157,6 +158,7 @@ def to_detail_response(
             "is_wishlisted": is_wishlisted,
             "is_seller_blocked": is_seller_blocked,
             "seller_manner": seller_manner,
+            "seller_campus_verified": seller_campus_verified,
         }
     )
     if not show_contact:

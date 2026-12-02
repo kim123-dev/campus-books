@@ -10,10 +10,12 @@ import {
   listMyPosts,
   listSchools,
   listWishlist,
+  sendCampusVerificationCode,
   setSecurityQuestion,
   updateMe,
   updateMyDepartment,
   updateMySchool,
+  verifyCampusVerificationCode,
   withdraw,
 } from "../api.js";
 import { logout, redirectToLogin, renderHeader } from "../auth.js";
@@ -97,6 +99,7 @@ async function init() {
   renderProfile(me);
   loadManner(me.id);
   setUpAccount(me);
+  setUpCampusVerification(me);
   setUpLanguage();
   setUpSchool();
   setUpTabs();
@@ -108,7 +111,11 @@ async function init() {
 // ---------- 내 정보 ----------
 
 function renderProfile(me) {
-  document.getElementById("profile-nickname").textContent = t("me.nickname", { nickname: me.nickname });
+  const nickEl = document.getElementById("profile-nickname");
+  nickEl.replaceChildren(
+    document.createTextNode(t("me.nickname", { nickname: me.nickname })),
+    ...(me.campus_verified ? [el("span", { className: "campus-badge", text: t("badge.campus_verified") })] : []),
+  );
   // 가입일은 날짜만 보여준다.
   document.getElementById("profile-meta").textContent = t("me.meta", { email: me.email, date: formatDateOnly(me.created_at) });
   document.getElementById("profile-public-link").href = `/static/user.html?id=${encodeURIComponent(me.id)}`;
@@ -117,6 +124,87 @@ function renderProfile(me) {
   document.getElementById("logout-button").addEventListener("click", logout);
   profile.hidden = false;
   document.getElementById("account").hidden = false;
+}
+
+function setUpCampusVerification(me) {
+  const row = document.getElementById("campus-verify-row");
+  const toggle = document.getElementById("campus-verify-toggle");
+  const current = document.getElementById("campus-verify-current");
+  const panel = document.getElementById("campus-verify-panel");
+  const sendForm = document.getElementById("campus-send-form");
+  const sendError = document.getElementById("campus-send-error");
+  const sendBtn = document.getElementById("campus-send-btn");
+  const codeForm = document.getElementById("campus-code-form");
+  const sentMsg = document.getElementById("campus-sent-msg");
+  const verifyError = document.getElementById("campus-verify-error");
+  const verifyBtn = document.getElementById("campus-verify-btn");
+  const doneMsg = document.getElementById("campus-verified-done");
+  if (!row) return;
+
+  if (!me.campus_verified && !me.campus_verification_enabled) {
+    row.hidden = true;
+    return;
+  }
+  row.hidden = false;
+
+  const applyVerifiedState = (verified, domain) => {
+    if (verified) {
+      current.textContent = domain ? t("me.campus_verified_state", { domain }) : t("badge.campus_verified");
+      sendForm.hidden = true;
+      codeForm.hidden = true;
+      doneMsg.textContent = t("me.campus_done", { domain: domain || "" });
+      doneMsg.hidden = false;
+    } else {
+      current.textContent = t("me.campus_unverified");
+      sendForm.hidden = false;
+      doneMsg.hidden = true;
+    }
+  };
+  applyVerifiedState(me.campus_verified, me.campus_domain);
+
+  toggle.addEventListener("click", () => {
+    const opening = panel.hidden;
+    panel.hidden = !opening;
+    toggle.setAttribute("aria-expanded", String(opening));
+  });
+
+  sendForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    clearFormErrors(sendForm, sendError);
+    sendBtn.disabled = true;
+    sendBtn.textContent = t("me.campus_sending");
+    try {
+      await sendCampusVerificationCode(sendForm.elements.campus_email.value.trim());
+      sentMsg.textContent = t("me.campus_sent");
+      sentMsg.hidden = false;
+      codeForm.hidden = false;
+      codeForm.elements.code.focus();
+    } catch (error) {
+      showFormErrors(sendForm, sendError, error);
+    } finally {
+      sendBtn.disabled = false;
+      sendBtn.textContent = t("me.campus_send");
+    }
+  });
+
+  codeForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    clearFormErrors(codeForm, verifyError);
+    verifyBtn.disabled = true;
+    verifyBtn.textContent = t("me.campus_verifying");
+    try {
+      const res = await verifyCampusVerificationCode(codeForm.elements.code.value.trim());
+      me.campus_verified = true;
+      me.campus_domain = res.domain;
+      applyVerifiedState(true, res.domain);
+      renderProfile(me);
+    } catch (error) {
+      showFormErrors(codeForm, verifyError, error);
+    } finally {
+      verifyBtn.disabled = false;
+      verifyBtn.textContent = t("me.campus_verify_btn");
+    }
+  });
 }
 
 /** 매너 학점 요약 한 줄. 다른 사람이 보는 공개 프로필과 같은 값이다. 보조 정보라 실패하면 줄을 숨긴다. */
