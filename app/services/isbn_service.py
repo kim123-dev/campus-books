@@ -1,6 +1,7 @@
 """ISBN(10·13자리)으로 교재 제목·저자·출판사를 조회하는 서비스.
 
-별도 유료 API 키 없이 Google Books API를 우선 조회하고, 결과가 없으면 Open Library API로 폴백한다.
+KAKAO_CLIENT_ID(카카오 REST API 키)가 설정되어 있으면 한국 도서 커버리지가 가장 높은
+카카오 책 검색 API를 최우선으로 조회하고, 없으면 Google Books → Open Library 순으로 폴백한다.
 """
 
 from __future__ import annotations
@@ -11,10 +12,12 @@ from dataclasses import dataclass
 
 import httpx
 
+from app.core.config import get_settings
 from app.core.exceptions import BookNotFoundError, InvalidIsbnError
 
 logger = logging.getLogger(__name__)
 
+KAKAO_BOOKS_URL = "https://dapi.kakao.com/v3/search/book"
 GOOGLE_BOOKS_URL = "https://www.googleapis.com/books/v1/volumes"
 OPEN_LIBRARY_URL = "https://openlibrary.org/api/books"
 LOOKUP_TIMEOUT_SECONDS = 6.0
@@ -39,12 +42,48 @@ def normalize_isbn(raw: str) -> str:
 
 
 def lookup_isbn(raw_isbn: str) -> IsbnBook:
-    """ISBN으로 도서 정보를 조회한다. Google Books → Open Library 순서로 시도한다."""
+    """ISBN으로 도서 정보를 조회한다. 카카오 책 검색 → Google Books → Open Library 순으로 시도한다."""
     isbn = normalize_isbn(raw_isbn)
-    book = _query_google_books(isbn) or _query_open_library(isbn)
+    book = _query_kakao_books(isbn) or _query_google_books(isbn) or _query_open_library(isbn)
     if book is None:
         raise BookNotFoundError()
     return book
+
+
+def _query_kakao_books(isbn: str) -> IsbnBook | None:
+    rest_api_key = (get_settings().KAKAO_CLIENT_ID or "").strip()
+    if not rest_api_key:
+        return None
+    try:
+        res = httpx.get(
+            KAKAO_BOOKS_URL,
+            headers={"Authorization": f"KakaoAK {rest_api_key}"},
+            params={"target": "isbn", "query": isbn, "size": 1},
+            timeout=LOOKUP_TIMEOUT_SECONDS,
+        )
+        if res.status_code != 200:
+            logger.warning("카카오 책 검색 API 응답 오류: status=%s", res.status_code)
+            return None
+        payload = res.json()
+    except (httpx.HTTPError, ValueError):
+        logger.warning("카카오 책 검색 ISBN 조회 실패")
+        return None
+
+    docs = payload.get("documents") or []
+    if not docs:
+        return None
+    doc = docs[0]
+    title = str(doc.get("title") or "").strip()
+    if not title:
+        return None
+    authors_list = [str(a).strip() for a in (doc.get("authors") or []) if str(a).strip()]
+    publisher = str(doc.get("publisher") or "").strip() or None
+    return IsbnBook(
+        isbn=isbn,
+        title=title[:200],
+        authors=", ".join(authors_list)[:200] if authors_list else None,
+        publisher=publisher[:100] if publisher else None,
+    )
 
 
 def _query_google_books(isbn: str) -> IsbnBook | None:

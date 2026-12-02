@@ -4,7 +4,44 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.config import get_settings
 from app.services import isbn_service
+
+
+def test_isbn_lookup_kakao_books_primary(
+    client: TestClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("KAKAO_CLIENT_ID", "kakao-rest-key-test")
+    get_settings.cache_clear()
+    try:
+        def fake_get(url: str, *, headers: dict | None = None, params: dict, timeout: float):
+            assert url == isbn_service.KAKAO_BOOKS_URL
+            assert headers == {"Authorization": "KakaoAK kakao-rest-key-test"}
+            assert params["query"] == "9791192932477"
+            return httpx.Response(
+                200,
+                json={
+                    "documents": [
+                        {
+                            "title": "한국 최신 전공교재",
+                            "authors": ["김저자"],
+                            "publisher": "테스트출판사",
+                        }
+                    ]
+                },
+            )
+
+        monkeypatch.setattr(httpx, "get", fake_get)
+        res = client.get("/posts/isbn/979-11-92932-47-7", headers=auth_headers)
+        assert res.status_code == 200
+        assert res.json() == {
+            "isbn": "9791192932477",
+            "title": "한국 최신 전공교재",
+            "authors": "김저자",
+            "publisher": "테스트출판사",
+        }
+    finally:
+        get_settings.cache_clear()
 
 
 def test_isbn_lookup_requires_login_and_valid_format(client: TestClient, auth_headers: dict[str, str]) -> None:
