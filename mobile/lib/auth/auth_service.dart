@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 
 import '../api/auth_interceptor.dart';
 import '../api/token_storage.dart';
@@ -57,6 +58,50 @@ class AuthService {
       options: Options(contentType: Headers.formUrlEncodedContentType, extra: {skipAuth: true}),
     );
     await storage.save(TokenPair.fromJson(response.data as Map<String, dynamic>));
+    _myId = null;
+    session.signIn();
+  }
+
+  /// 서버에서 활성화된 소셜 로그인 제공자 목록('kakao', 'google').
+  Future<List<String>> oauthProviders() async {
+    try {
+      final response = await dio.get<dynamic>(
+        '/auth/oauth/providers',
+        options: Options(extra: {skipAuth: true}),
+      );
+      final list = (response.data as Map)['providers'] as List?;
+      return list?.cast<String>() ?? const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// 시스템 브라우저(Custom Tabs)로 소셜 로그인을 진행하고 딥링크 토큰을 저장한다.
+  Future<void> loginWithOAuth(String provider) async {
+    final startUrl = '${dio.options.baseUrl}/auth/oauth/$provider/start?client=app';
+    final callbackUrl = await FlutterWebAuth2.authenticate(
+      url: startUrl,
+      callbackUrlScheme: 'campusbooks',
+    );
+    await completeOAuthCallback(callbackUrl);
+  }
+
+  /// campusbooks://oauth-callback#access_token=...&refresh_token=... 프래그먼트를 파싱해 로그인 완료 처리한다.
+  Future<void> completeOAuthCallback(String callbackUrl) async {
+    final uri = Uri.parse(callbackUrl);
+    final params = Uri.splitQueryString(uri.fragment);
+    final error = params['oauth_error'];
+    if (error != null && error.isNotEmpty) {
+      throw FormatException(
+        error == 'banned' ? '이용이 제한된 이메일입니다.' : '소셜 로그인에 실패했습니다. 다시 시도해 주세요.',
+      );
+    }
+    final access = params['access_token'];
+    final refresh = params['refresh_token'];
+    if (access == null || access.isEmpty || refresh == null || refresh.isEmpty) {
+      throw const FormatException('로그인 토큰을 받지 못했습니다.');
+    }
+    await storage.save(TokenPair(accessToken: access, refreshToken: refresh));
     _myId = null;
     session.signIn();
   }

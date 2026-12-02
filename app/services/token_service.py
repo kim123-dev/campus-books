@@ -34,6 +34,13 @@ def login(db: Session, data: AppLoginForm, ip: str, now: datetime | None = None)
     return response
 
 
+def issue_for_user(db: Session, user: User, device_name: str | None = "Android") -> TokenPairResponse:
+    """OAuth 등 이미 인증이 끝난 사용자에게 앱용 액세스·갱신 토큰 쌍을 발급한다."""
+    response = _issue(db, user, device_name, user_service.utc_now())
+    db.commit()
+    return response
+
+
 def refresh(db: Session, raw_token: str, now: datetime | None = None) -> TokenPairResponse:
     """갱신 토큰으로 새 토큰 두 개를 받는다. 실패는 모두 401(새 토큰 없음).
     순서: 없는 토큰 → 재사용(모두 폐기) → 만료 → 탈퇴·비밀번호 바뀜(모두 폐기) → 정지 중 → 교체.

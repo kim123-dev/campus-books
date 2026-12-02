@@ -19,8 +19,40 @@ class LoginScreen extends ConsumerStatefulWidget {
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
+  List<String> _oauthProviders = const [];
   bool _busy = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadOAuthProviders();
+  }
+
+  Future<void> _loadOAuthProviders() async {
+    final providers = await ref.read(authServiceProvider).oauthProviders();
+    if (mounted && providers.isNotEmpty) {
+      setState(() => _oauthProviders = providers);
+    }
+  }
+
+  Future<void> _submitOAuth(String provider) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(authServiceProvider).loginWithOAuth(provider);
+    } on FormatException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      // 사용자가 브라우저 창을 닫아 취소한 경우 포함
+      if (mounted) setState(() => _error = '소셜 로그인이 취소되었거나 실패했습니다.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -95,6 +127,43 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 onPressed: _busy ? null : _submit,
                 child: Text(_busy ? '로그인 중…' : '로그인'),
               ),
+              if (_oauthProviders.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    const Expanded(child: Divider()),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        '또는',
+                        style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.outline),
+                      ),
+                    ),
+                    const Expanded(child: Divider()),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (_oauthProviders.contains('kakao')) ...[
+                  FilledButton.icon(
+                    key: const Key('oauth-kakao'),
+                    onPressed: _busy ? null : () => _submitOAuth('kakao'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFFEE500),
+                      foregroundColor: const Color(0xFF191919),
+                    ),
+                    icon: const Icon(Icons.chat_bubble, size: 18),
+                    label: const Text('카카오로 계속하기'),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                if (_oauthProviders.contains('google'))
+                  OutlinedButton.icon(
+                    key: const Key('oauth-google'),
+                    onPressed: _busy ? null : () => _submitOAuth('google'),
+                    icon: const Icon(Icons.g_mobiledata, size: 24),
+                    label: const Text('Google로 계속하기'),
+                  ),
+              ],
               const SizedBox(height: 8),
               TextButton(
                 key: const Key('forgot-password-btn'),

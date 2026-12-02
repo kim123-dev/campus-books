@@ -176,3 +176,36 @@ def test_admin_linked_to_google_blocks_password_login(
 
     # Google OAuth가 연결된 이후에는 비밀번호 로그인이 차단(401)된다.
     assert client.post("/auth/login", data={"username": "admin@gmail.com", "password": "AdminPass123!"}).status_code == 401
+
+
+def test_oauth_app_client_redirects_with_token_pair(client: TestClient, oauth_enabled, monkeypatch) -> None:
+    async def fake_google(provider: str, code: str, redirect_uri: str, settings=None):
+        return oauth_service.OAuthProfile(
+            provider="google",
+            provider_user_id="g-app-77",
+            email="appuser@gmail.com",
+            email_verified=True,
+            nickname="앱유저",
+        )
+
+    monkeypatch.setattr(oauth_service, "exchange_code_for_profile", fake_google)
+    start = client.get(
+        "/auth/oauth/google/start?client=app",
+        headers={"Host": "campus-books.example", "X-Forwarded-Proto": "https"},
+        follow_redirects=False,
+    )
+    assert start.status_code == 302
+    state = parse_qs(urlparse(start.headers["location"]).query)["state"][0]
+    assert oauth_service.verify_state_detail(state, "google") == ("/static/index.html", "app")
+
+    cb = client.get(f"/auth/oauth/google/callback?code=app-ok&state={state}", follow_redirects=False)
+    assert cb.status_code == 302
+    loc = urlparse(cb.headers["location"])
+    assert loc.scheme == "campusbooks"
+    assert loc.netloc == "oauth-callback"
+    frag = parse_qs(loc.fragment)
+    access = frag["access_token"][0]
+    refresh = frag["refresh_token"][0]
+    assert client.get("/users/me", headers={"Authorization": f"Bearer {access}"}).json()["nickname"] == "앱유저"
+    refreshed = client.post("/auth/refresh", json={"refresh_token": refresh})
+    assert refreshed.status_code == 200

@@ -62,20 +62,21 @@ def safe_next_path(raw: str | None) -> str:
     return raw
 
 
-def create_state(provider: str, next_path: str) -> str:
+def create_state(provider: str, next_path: str, *, client: str = "web") -> str:
     settings = get_settings()
     payload = {
         "type": "oauth_state",
         "provider": provider,
         "next": safe_next_path(next_path),
+        "client": "app" if client == "app" else "web",
         "nonce": secrets.token_urlsafe(12),
         "exp": datetime.now(UTC) + timedelta(minutes=STATE_EXPIRE_MINUTES),
     }
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=ALGORITHM)
 
 
-def verify_state(state: str, expected_provider: str) -> str | None:
-    """서명된 state를 검증하고 안전한 next 경로를 돌려준다. 유효하지 않으면 None."""
+def verify_state_detail(state: str, expected_provider: str) -> tuple[str, str] | None:
+    """서명된 state를 검증하고 (안전한 next 경로, client)를 돌려준다. 유효하지 않으면 None."""
     settings = get_settings()
     try:
         payload = jwt.decode(state, settings.SECRET_KEY, algorithms=[ALGORITHM])
@@ -83,7 +84,14 @@ def verify_state(state: str, expected_provider: str) -> str | None:
         return None
     if payload.get("type") != "oauth_state" or payload.get("provider") != expected_provider:
         return None
-    return safe_next_path(payload.get("next"))
+    client = "app" if payload.get("client") == "app" else "web"
+    return safe_next_path(payload.get("next")), client
+
+
+def verify_state(state: str, expected_provider: str) -> str | None:
+    """서명된 state를 검증하고 안전한 next 경로를 돌려준다. 유효하지 않으면 None."""
+    detail = verify_state_detail(state, expected_provider)
+    return detail[0] if detail is not None else None
 
 
 def build_authorize_url(provider: str, redirect_uri: str, state: str, settings: Settings | None = None) -> str:

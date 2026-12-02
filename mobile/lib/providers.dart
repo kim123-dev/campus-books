@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'admin/admin_api.dart';
 import 'api/api_client.dart';
 import 'api/token_storage.dart';
 import 'auth/auth_service.dart';
@@ -43,6 +44,8 @@ final localPrefsProvider = Provider<LocalPrefs>((ref) {
 });
 
 final chatApiProvider = Provider<ChatApi>((ref) => ChatApi(ref.watch(dioProvider)));
+
+final adminApiProvider = Provider<AdminApi>((ref) => AdminApi(ref.watch(dioProvider)));
 
 final realtimeClientProvider = Provider<RealtimeClient>((ref) {
   final client = RealtimeClient(

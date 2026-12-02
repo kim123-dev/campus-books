@@ -222,6 +222,13 @@ class _MeScreenState extends ConsumerState<MeScreen> {
             icon: const Icon(Icons.notifications_active_outlined, size: 16),
             label: const Text('찾는 교재 알림'),
           ),
+          if (me['role'] == 'ADMIN')
+            FilledButton.tonalIcon(
+              key: const Key('open-admin-btn'),
+              onPressed: () => context.push('/admin'),
+              icon: const Icon(Icons.admin_panel_settings_outlined, size: 16),
+              label: const Text('관리자 페이지'),
+            ),
           TextButton(
             key: const Key('withdraw-btn'),
             onPressed: _openWithdrawDialog,
