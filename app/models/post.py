@@ -7,7 +7,7 @@ from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.core.database import Base
 from app.models.post_image import PostImage
-from app.models.post_meta import PostTag, PostTradeOption
+from app.models.post_meta import PostBump, PostTag, PostTradeOption
 from app.models.school import Department, PostDepartment, PostSchool, School
 from app.models.user import User
 
@@ -76,10 +76,24 @@ class Post(Base):
     trade_option: Mapped[PostTradeOption | None] = relationship(
         uselist=False, cascade="all, delete-orphan"
     )
+    bump_row: Mapped[PostBump | None] = relationship(
+        uselist=False, cascade="all, delete-orphan"
+    )
 
     @property
     def tags(self) -> list[str]:
         return [row.tag for row in self.tag_rows]
+
+    # 끌올 시각·횟수(post_bumps, 글당 최대 1행). 스칼라 서브쿼리로 읽어 N+1과 posts ALTER를 모두 피한다.
+    bumped_at: Mapped[datetime | None] = column_property(
+        select(PostBump.bumped_at).where(PostBump.post_id == id).correlate_except(PostBump).scalar_subquery()
+    )
+    bump_count: Mapped[int] = column_property(
+        func.coalesce(
+            select(PostBump.bump_count).where(PostBump.post_id == id).correlate_except(PostBump).scalar_subquery(),
+            0,
+        )
+    )
 
     # 목록 카드에 쓸 첫 사진의 썸네일 파일 이름. 글을 읽는 SELECT 안에 하위 쿼리로 함께 가져와,
     # 목록 요청의 쿼리 수가 늘지 않게 한다. (글마다 사진을 따로 조회하는 N+1 방지)

@@ -1,6 +1,7 @@
+from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import Boolean, ForeignKey, String, UniqueConstraint, false, true
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint, false, func, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -37,3 +38,13 @@ class PostTradeOption(Base):
     direct_trade: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     parcel_trade: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     meet_place: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+
+class PostBump(Base):
+    """글 끌올(위로 올리기) 기록(글당 최대 1행). posts 테이블 구조는 바꾸지 않는다."""
+
+    __tablename__ = "post_bumps"
+
+    post_id: Mapped[int] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), primary_key=True)
+    bumped_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    bump_count: Mapped[int] = mapped_column(Integer, default=1)

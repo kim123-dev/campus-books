@@ -40,6 +40,7 @@
   "common.ok": "확인",
 
   "card.condition": "{@term.condition} {condition}",
+  "card.bumped": "끌올 {ago}",
 
   "nav.main_aria": "주요 메뉴",
   "nav.tab_aria": "하단 메뉴",
@@ -290,6 +291,9 @@
   "post.bad_url": "글 주소가 올바르지 않습니다.",
   "post.seller_gpa": "{@term.manner_grade} {gpa} ({grade})",
   "post.created": "작성",
+  "post.bumped": "끌올",
+  "post.bump": "끌올하기",
+  "post.bump_done": "글을 목록 맨 위로 끌어올렸어요.",
   "post.updated": "수정됨",
   "post.description": "설명",
   "post.no_description": "설명이 없습니다.",

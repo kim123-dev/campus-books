@@ -146,6 +146,23 @@ def change_post_buyer(
     return post_service.change_buyer(db, post_id, current_user, data.buyer_id)
 
 
+@router.post(
+    "/{post_id}/bump",
+    response_model=PostDetailResponse,
+    summary="판매글 끌올 (판매 중인 글, 3일에 1회)",
+    responses={
+        **OWNER_ONLY_RESPONSES,
+        400: {"description": "판매 중인 글이 아니거나 3일(72시간) 쿨다운 미만"},
+    },
+)
+def bump_post(
+    post_id: int,
+    current_user: ActiveUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> Post:
+    return post_service.bump_post(db, post_id, current_user)
+
+
 # 삭제 성공 시 돌려줄 내용이 없으므로 본문 없는 204를 쓴다.
 @router.delete(
     "/{post_id}",

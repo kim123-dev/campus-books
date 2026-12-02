@@ -40,6 +40,7 @@
   "common.ok": "OK",
 
   "card.condition": "{@term.condition}: {condition}",
+  "card.bumped": "Bumped {ago}",
 
   "nav.main_aria": "Main menu",
   "nav.tab_aria": "Bottom menu",
@@ -305,6 +306,9 @@
   "post.bad_url": "This post link is invalid.",
   "post.seller_gpa": "{@term.manner_grade} {gpa} ({grade})",
   "post.created": "Posted",
+  "post.bumped": "Bumped",
+  "post.bump": "Bump to top",
+  "post.bump_done": "Bumped to the top of the list.",
   "post.updated": "Edited",
   "post.description": "Description",
   "post.no_description": "No description.",

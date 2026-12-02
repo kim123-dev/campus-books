@@ -2,6 +2,7 @@
 // 권한과 상태 규칙의 최종 판단은 서버가 한다. 화면은 누를 수 없는 버튼을 미리 숨기는 정도만 한다.
 import {
   blockUser,
+  bumpPost,
   changePostBuyer,
   changePostStatus,
   deletePost,
@@ -184,6 +185,7 @@ function renderDetail(post) {
     ),
   );
   addInfo(t("post.created"), created);
+  if (post.bumped_at) addInfo(t("post.bumped"), formatDate(post.bumped_at));
   // 분 단위로 같으면 작성 직후라 수정 표시를 하지 않는다.
   if (updated !== created) addInfo(t("post.updated"), updated);
 
@@ -632,6 +634,13 @@ function renderOwnerActions(post) {
     return button;
   });
 
+  // 판매 중인 글만 끌올할 수 있다. (3일 쿨다운 미만이면 서버가 400 안내를 돌려준다)
+  const bumpButton =
+    post.status === "ON_SALE"
+      ? el("button", { type: "button", className: "button", text: t("post.bump"), attrs: { id: "bump-button" } })
+      : null;
+  if (bumpButton) bumpButton.addEventListener("click", () => onBump(post, bumpButton));
+
   const deleteButton = el("button", { type: "button", className: "button button--danger", text: t("common.delete") });
   deleteButton.addEventListener("click", () => onDelete(post));
 
@@ -651,10 +660,28 @@ function renderOwnerActions(post) {
     ...[
       soldNotice,
       buyerLine,
-      el("div", { className: "owner-actions__buttons" }, editLink, ...statusButtons, deleteButton),
+      el("div", { className: "owner-actions__buttons" }, ...[editLink, bumpButton, ...statusButtons, deleteButton].filter(Boolean)),
     ].filter(Boolean),
   );
   if (buyerLine !== null) loadBuyerLine(post, buyerLine);
+}
+
+async function onBump(post, button) {
+  actionError.hidden = true;
+  button.disabled = true;
+  try {
+    const updated = await bumpPost(post.id);
+    render(updated);
+    window.alert(t("post.bump_done"));
+  } catch (error) {
+    if (error.status === 401) {
+      redirectToLogin();
+      return;
+    }
+    setErrorText(actionError, error.message, error.original);
+    actionError.hidden = false;
+    button.disabled = false;
+  }
 }
 
 async function loadBuyerLine(post, line) {

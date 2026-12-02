@@ -180,6 +180,11 @@ export function changePostBuyer(postId, buyerId) {
   return request(`/posts/${encodeURIComponent(postId)}/buyer`, { method: "PUT", json: { buyer_id: buyerId } });
 }
 
+/** 판매글 끌올(판매 중인 글, 3일에 1회). 갱신된 글 전체를 돌려준다. */
+export function bumpPost(postId) {
+  return request(`/posts/${encodeURIComponent(postId)}/bump`, { method: "POST" });
+}
+
 /** 판매글 삭제. 성공하면 본문 없이 204가 오므로 null을 돌려준다. */
 export function deletePost(postId) {
   return request(`/posts/${encodeURIComponent(postId)}`, { method: "DELETE" });

@@ -321,11 +321,12 @@ export function renderPostCard(post, { action = null } = {}) {
     width: 400,
     height: 300,
   });
-  // 정확한 작성 시각은 마우스를 올리면 보이게 title에 둔다. 화면에는 "3시간 전"처럼 짧게.
+  // 정확한 시각은 마우스를 올리면 보이게 title에 둔다. 끌올된 글은 "끌올 3분 전"처럼 보여준다.
+  const displayTime = post.bumped_at ?? post.created_at;
   const time = el("time", {
     className: "post-card__meta",
-    text: formatAgo(post.created_at),
-    attrs: { datetime: post.created_at, title: formatDate(post.created_at) },
+    text: post.bumped_at ? t("card.bumped", { ago: formatAgo(post.bumped_at) }) : formatAgo(post.created_at),
+    attrs: { datetime: displayTime, title: formatDate(displayTime) },
   });
   return el(
     "li",

@@ -1,3 +1,4 @@
+import math
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import ColumnElement, case, delete, func, or_, select, update
@@ -6,6 +7,8 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.exceptions import (
     AlreadySoldError,
+    BumpCooldownError,
+    BumpOnlyOnSaleError,
     BuyerOnlyForSoldError,
     ImageNotFoundError,
     InvalidStatusTransitionError,
@@ -16,7 +19,7 @@ from app.core.exceptions import (
     SoldPostNotEditableError,
     TooManyRequestsError,
 )
-from app.models import Conversation, Post, PostStatus, PostTag, PostTradeOption, User, Wishlist
+from app.models import Conversation, Post, PostBump, PostStatus, PostTag, PostTradeOption, User, Wishlist
 from app.schemas.post import PostCreate, PostDetailResponse, PostSearchParams, PostUpdate
 from app.schemas.review import MannerSummary
 from app.schemas.trade import PostBuyerResponse
@@ -27,6 +30,7 @@ from app.services import (
     pending_image_service,
     school_service,
     trade_service,
+    user_service,
 )
 
 # LIKE 패턴에서 특수문자를 일반 글자로 다루기 위한 이스케이프 문자
@@ -47,6 +51,8 @@ POST_WINDOW_SECONDS = 600
 MAX_POSTS_PER_WINDOW = 10
 POST_DAY_SECONDS = 86400
 MAX_POSTS_PER_DAY = 30
+# 끌올(위로 올리기) 쿨다운: 작성 또는 직전 끌올 후 72시간(3일)
+BUMP_COOLDOWN = timedelta(hours=72)
 
 
 def _check_post_rate_limit(db: Session, seller: User) -> None:
@@ -413,13 +419,40 @@ def escape_like(text: str) -> str:
     )
 
 
+def bump_post(db: Session, post_id: int, user: User) -> Post:
+    """판매 중인 글을 목록 최상단으로 끌어올린다. 작성자 본인만, 72시간(3일)마다 1회 가능."""
+    post = _get_own_post(db, post_id, user)
+    if post.status != PostStatus.ON_SALE:
+        raise BumpOnlyOnSaleError()
+
+    now = user_service.as_utc(db.scalar(select(func.now())))
+    last_active = user_service.as_utc(post.bumped_at or post.created_at)
+    next_allowed = last_active + BUMP_COOLDOWN
+    if now < next_allowed:
+        remaining_hours = max(1, math.ceil((next_allowed - now).total_seconds() / 3600))
+        raise BumpCooldownError(
+            f"끌올은 3일에 한 번만 할 수 있습니다. 약 {remaining_hours}시간 뒤에 다시 시도해 주세요."
+        )
+
+    if post.bump_row is None:
+        db.add(PostBump(post_id=post.id, bumped_at=now, bump_count=1))
+    else:
+        post.bump_row.bumped_at = now
+        post.bump_row.bump_count += 1
+    db.commit()
+    db.expire(post)
+    db.refresh(post)
+    return post
+
+
 def _order_by(sort: str) -> tuple[ColumnElement, ...]:
-    """목록 정렬 기준. 낮은 가격순에서는 무료 나눔(0원)을 유료 글 뒤에 최신순으로 모아 보여준다."""
+    """목록 정렬 기준. 최신순은 끌올 시각(없으면 작성 시각) 내림차순이다."""
+    effective_time = func.coalesce(Post.bumped_at, Post.created_at).desc()
     if sort == "price_asc":
-        return (case((Post.price == 0, 1), else_=0).asc(), Post.price.asc(), Post.created_at.desc(), Post.id.desc())
+        return (case((Post.price == 0, 1), else_=0).asc(), Post.price.asc(), effective_time, Post.id.desc())
     if sort == "price_desc":
-        return (Post.price.desc(), Post.created_at.desc(), Post.id.desc())
-    return (Post.created_at.desc(), Post.id.desc())
+        return (Post.price.desc(), effective_time, Post.id.desc())
+    return (effective_time, Post.id.desc())
 
 
 # 목록 조회 규칙(정렬, 페이지 계산, 판매자 함께 불러오기)을 한곳에서 관리한다.

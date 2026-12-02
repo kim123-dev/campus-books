@@ -40,6 +40,7 @@
   "common.ok": "确定",
 
   "card.condition": "{@term.condition}：{condition}",
+  "card.bumped": "顶贴 {ago}",
 
   "nav.main_aria": "主菜单",
   "nav.tab_aria": "底部菜单",
@@ -290,6 +291,9 @@
   "post.bad_url": "帖子链接无效。",
   "post.seller_gpa": "{@term.manner_grade} {gpa}（{grade}）",
   "post.created": "发布时间",
+  "post.bumped": "顶贴时间",
+  "post.bump": "顶到最前",
+  "post.bump_done": "已将帖子顶到列表最前。",
   "post.updated": "修改时间",
   "post.description": "说明",
   "post.no_description": "暂无说明。",

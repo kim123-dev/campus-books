@@ -368,6 +368,14 @@ class InvalidEmailResetCodeError(BadRequestError):
     message = "인증 코드가 올바르지 않거나 만료되었습니다."
 
 
+class BumpOnlyOnSaleError(BadRequestError):
+    message = "판매 중인 글만 끌어올릴 수 있습니다."
+
+
+class BumpCooldownError(BadRequestError):
+    message = "끌올은 3일에 한 번만 할 수 있습니다."
+
+
 class EmailResetDisabledError(BadRequestError):
     message = "이메일 인증 기능이 설정되지 않았습니다."
 

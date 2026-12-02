@@ -322,6 +322,9 @@ class PostResponse(BaseModel):
     school: SchoolBrief | None = None
     # 글의 학과. 학과 없이 쓴 글(기존 글 포함)은 null.
     department: DepartmentBrief | None = None
+    # 마지막 끌올 시각(끌올한 적 없으면 null)과 누적 끌올 횟수.
+    bumped_at: datetime | None = None
+    bump_count: int = 0
     created_at: datetime
     updated_at: datetime
 
