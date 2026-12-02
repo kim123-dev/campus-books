@@ -5,7 +5,7 @@
 import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { BASE, ROOT, api, loginApi, readSeed } from "./lib.mjs";
+import { BASE, ROOT, api, loginApi, readSeed, uploadPhoto } from "./lib.mjs";
 
 const require = createRequire(join(ROOT, "package.json"));
 const { webkit, devices } = require("playwright");
@@ -65,13 +65,23 @@ try {
     const bottomCheck = await page.evaluate(() => {
       window.scrollTo(0, document.documentElement.scrollHeight);
       const tabBar = document.querySelector(".tab-bar");
+      const header = document.querySelector(".site-header");
       const items = document.querySelectorAll("#post-list > li");
       const last = items[items.length - 1];
       const bg = tabBar ? getComputedStyle(tabBar).backgroundColor : "";
+      const headerBg = header ? getComputedStyle(header).backgroundColor : "";
       const lastBottom = last ? Math.round(last.getBoundingClientRect().bottom) : 0;
       const tabTop = tabBar ? Math.round(tabBar.getBoundingClientRect().top) : 0;
       const metaText = document.querySelector(".post-card__top")?.textContent ?? "";
-      return { bg, opaque: bg === "rgb(255, 255, 255)", lastBottom, tabTop, clearOfTabBar: lastBottom <= tabTop, metaText };
+      return {
+        bg,
+        headerBg,
+        opaque: bg === "rgb(255, 255, 255)" && headerBg === "rgb(255, 255, 255)",
+        lastBottom,
+        tabTop,
+        clearOfTabBar: lastBottom <= tabTop,
+        metaText,
+      };
     });
     await page.screenshot({ path: join(OUT, "webkit-home-bottom-375.png") });
     record(
@@ -228,6 +238,70 @@ try {
         "webkit-my-school-toggle",
         `school=${mySchool.name}, postsOn=${afterOn.posts}, emptyBtn=${afterOn.emptyBtnVisible}, overflow=${overflow}, errors=${errors.length}`,
       );
+
+      // 4) 가격순 정렬: 낮은 가격순 선택 → URL 유지 + 유료 글 뒤 무료 나눔 배치 확인
+      await page.selectOption("#sort-select", "price_asc");
+      await page.waitForFunction(
+        () =>
+          new URLSearchParams(location.search).get("sort") === "price_asc" &&
+          document.querySelectorAll("#post-list > li").length >= 3,
+        null,
+        { timeout: 3000 },
+      );
+      const pricesAsc = await page.evaluate(() =>
+        [...document.querySelectorAll(".post-card__price")].map((el) => el.textContent.trim()),
+      );
+      const freeLast = pricesAsc[pricesAsc.length - 1] === "무료 나눔";
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => document.getElementById("sort-select")?.value === "price_asc", null, { timeout: 3000 });
+      record(freeLast && errors.length === 0, "webkit-price-sort", `pricesAsc=${JSON.stringify(pricesAsc)}`);
+
+      // 5) 글 상세: 공유 버튼 + 사진 확대 뷰어(열기·넘기기·스크롤 잠금·닫기) 확인
+      const seed = readSeed(OUT);
+      await uploadPhoto(OUT, seed.p1, token, "a.jpg", "image/jpeg");
+      await uploadPhoto(OUT, seed.p1, token, "b.png", "image/png");
+      // navigator.share 미지원 환경에서 링크 복사 토스트 확인
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+      });
+      await page.goto(`${BASE}/static/post.html?id=${seed.p1}`, { waitUntil: "domcontentloaded", timeout: 10000 });
+      await page.waitForFunction(
+        () => Boolean(document.getElementById("share-button")) && document.querySelectorAll(".gallery__main").length >= 2,
+        null,
+        { timeout: 3000 },
+      );
+      await page.click("#share-button");
+      await page.waitForFunction(
+        () => {
+          const toast = document.getElementById("share-toast");
+          return toast && !toast.hidden && toast.textContent.includes("링크를 복사했어요");
+        },
+        null,
+        { timeout: 3000 },
+      );
+      // 사진 클릭 → 라이트박스 열림 + 뒤 스크롤 잠금 + 다음 사진 넘기기 + 닫기
+      await page.click(".gallery__main");
+      await page.waitForFunction(
+        () =>
+          Boolean(document.getElementById("photo-lightbox")) &&
+          document.body.classList.contains("lightbox-open") &&
+          document.querySelector(".lightbox__counter")?.textContent === "1 / 2",
+        null,
+        { timeout: 3000 },
+      );
+      await page.click(".lightbox__nav--next");
+      await page.waitForFunction(
+        () => document.querySelector(".lightbox__counter")?.textContent === "2 / 2",
+        null,
+        { timeout: 3000 },
+      );
+      await page.click("#lightbox-close");
+      await page.waitForFunction(
+        () => !document.getElementById("photo-lightbox") && !document.body.classList.contains("lightbox-open"),
+        null,
+        { timeout: 3000 },
+      );
+      record(errors.length === 0, "webkit-share-and-lightbox", `errors=${errors.length}`);
       await context.close();
     }
   }

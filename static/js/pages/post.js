@@ -33,6 +33,7 @@ import {
   setErrorText,
   statusBadge,
 } from "../ui.js";
+import { openPhotoLightbox } from "../photo-lightbox.js";
 import { openBuyerDialog } from "../trade.js";
 import { createWishlistButton } from "../wishlist-button.js";
 
@@ -411,14 +412,24 @@ function renderGallery(post) {
   const images = Array.isArray(post.images) ? post.images : [];
   if (images.length === 0) return null;
 
-  const slides = images.map((image, index) =>
-    el("img", {
+  const slides = images.map((image, index) => {
+    const imgEl = el("img", {
       className: "gallery__main",
       src: safeImageUrl(image.url),
       alt: t("post.photo_alt", { title: post.book_title, index: index + 1, total: images.length }),
       decoding: "async",
-    }),
-  );
+      attrs: { tabindex: "0", role: "button" },
+    });
+    const open = () => openPhotoLightbox(images, { startIndex: index, title: post.book_title });
+    imgEl.addEventListener("click", open);
+    imgEl.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        open();
+      }
+    });
+    return imgEl;
+  });
   const track = el("div", { className: "gallery__track" }, ...slides);
   const frame = el("div", { className: "gallery__frame" }, track);
   const gallery = el("div", { className: "gallery" }, frame);
