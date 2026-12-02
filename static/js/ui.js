@@ -453,7 +453,13 @@ export function renderConversationSkeletons(container, count = 4) {
       el(
         "div",
         { className: "card skeleton-card skeleton-inbox-card" },
-        el("span", { className: "skeleton-box skeleton-line skeleton-line--md" }),
+        el(
+          "div",
+          { className: "skeleton-inbox-card__top" },
+          el("span", { className: "skeleton-box skeleton-inbox-card__partner" }),
+          el("span", { className: "skeleton-box skeleton-inbox-card__role" }),
+          el("span", { className: "skeleton-box skeleton-inbox-card__time" }),
+        ),
         el("span", { className: "skeleton-box skeleton-line skeleton-line--lg" }),
         el("span", { className: "skeleton-box skeleton-line skeleton-line--sm" }),
       ),
