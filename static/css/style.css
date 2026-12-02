@@ -4851,6 +4851,7 @@ a.button {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 10px;
   width: 100%;
   min-height: 46px;
   padding: 0 16px;
@@ -4859,6 +4860,11 @@ a.button {
   font-weight: var(--weight-bold);
   text-decoration: none;
   transition: filter 0.15s ease, border-color 0.15s ease;
+}
+
+.oauth-btn__icon {
+  flex: none;
+  display: block;
 }
 
 .oauth-btn--kakao {
