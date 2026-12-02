@@ -154,6 +154,17 @@
             </div>
           </div>
 
+          <fieldset class="field tag-fieldset">
+            <legend class="tag-fieldset__legend" data-i18n="field.book_tags">교재 특징 (선택)</legend>
+            <div id="book-tags" class="tag-chips">
+              <label class="tag-chip"><input type="checkbox" name="tags" value="NO_WRITING" /><span data-i18n="enum.tag.NO_WRITING">필기 없음</span></label>
+              <label class="tag-chip"><input type="checkbox" name="tags" value="PENCIL_NOTES" /><span data-i18n="enum.tag.PENCIL_NOTES">연필 필기</span></label>
+              <label class="tag-chip"><input type="checkbox" name="tags" value="HIGHLIGHTED" /><span data-i18n="enum.tag.HIGHLIGHTED">형광펜</span></label>
+              <label class="tag-chip"><input type="checkbox" name="tags" value="BOUND_SPLIT" /><span data-i18n="enum.tag.BOUND_SPLIT">분철·제본</span></label>
+              <label class="tag-chip"><input type="checkbox" name="tags" value="WITH_SOLUTIONS" /><span data-i18n="enum.tag.WITH_SOLUTIONS">답지 포함</span></label>
+            </div>
+          </fieldset>
+
           <div class="field">
             <label for="description" data-i18n="field.description_optional">설명 (선택)</label>
             <textarea id="description" name="description" rows="8" maxlength="2000"></textarea>

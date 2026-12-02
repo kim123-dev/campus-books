@@ -5,7 +5,7 @@ from typing import Annotated, Any
 from fastapi import Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.models import MAX_IMAGES_PER_POST, BookCondition, PostStatus
+from app.models import MAX_IMAGES_PER_POST, BookCondition, BookTag, PostStatus
 from app.schemas.review import MannerSummary
 
 MAX_PRICE = 10_000_000
@@ -79,6 +79,12 @@ class PostCreate(BaseModel):
     department_id: int | None = Field(
         default=None, ge=1, description="학과 (선택). 선택한 학교 소속 활성 학과만 가능"
     )
+    tags: list[BookTag] = Field(default_factory=list, max_length=10, description="교재 상태 체크 태그")
+
+    @field_validator("tags")
+    @classmethod
+    def deduplicate_tags(cls, value: list[BookTag]) -> list[BookTag]:
+        return list(dict.fromkeys(value))
 
     @field_validator("title", "book_title", mode="before")
     @classmethod
@@ -123,6 +129,12 @@ class PostUpdate(BaseModel):
     department_id: int | None = Field(
         default=None, ge=1, description="학과. null을 보내면 학과 해제, 보내지 않으면 그대로(학교가 바뀌면 자동 해제)"
     )
+    tags: list[BookTag] | None = Field(default=None, max_length=10, description="교재 상태 체크 태그(보내면 전체 교체)")
+
+    @field_validator("tags")
+    @classmethod
+    def deduplicate_update_tags(cls, value: list[BookTag] | None) -> list[BookTag] | None:
+        return list(dict.fromkeys(value)) if value is not None else None
 
     @field_validator("title", "book_title", mode="before")
     @classmethod
@@ -315,6 +327,8 @@ class PostDetailResponse(PostResponse):
     # 판매자의 매너 학점. 프로필에 들어가지 않아도 상세에서 바로 보이게 한다.
     # 상세 조회에서만 채우고, 작성·수정·상태 변경 응답에서는 null이다.
     seller_manner: MannerSummary | None = None
+    # 교재 상태 체크 태그 목록(post_tags)
+    tags: list[str] = Field(default_factory=list)
 
 
 class WishlistStatusResponse(BaseModel):

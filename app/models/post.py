@@ -7,6 +7,7 @@ from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.core.database import Base
 from app.models.post_image import PostImage
+from app.models.post_meta import PostTag
 from app.models.school import Department, PostDepartment, PostSchool, School
 from app.models.user import User
 
@@ -69,6 +70,13 @@ class Post(Base):
     images: Mapped[list[PostImage]] = relationship(
         order_by=PostImage.slot, cascade="all, delete-orphan"
     )
+    tag_rows: Mapped[list[PostTag]] = relationship(
+        order_by=PostTag.id, cascade="all, delete-orphan"
+    )
+
+    @property
+    def tags(self) -> list[str]:
+        return [row.tag for row in self.tag_rows]
 
     # 목록 카드에 쓸 첫 사진의 썸네일 파일 이름. 글을 읽는 SELECT 안에 하위 쿼리로 함께 가져와,
     # 목록 요청의 쿼리 수가 늘지 않게 한다. (글마다 사진을 따로 조회하는 N+1 방지)

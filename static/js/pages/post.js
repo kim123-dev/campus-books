@@ -146,6 +146,16 @@ function renderDetail(post) {
   if (post.school) addInfo(t("term.school"), post.school.name);
   if (post.department) addInfo(t("term.department"), post.department.name);
   addInfo(t("field.condition"), CONDITION_LABELS[post.condition] ?? post.condition);
+  if (Array.isArray(post.tags) && post.tags.length > 0) {
+    addInfo(
+      t("field.book_tags"),
+      el(
+        "span",
+        { className: "post-detail__tags" },
+        ...post.tags.map((tag) => el("span", { className: "post-detail__tag", text: t(`enum.tag.${tag}`) })),
+      ),
+    );
+  }
   // 판매자 이름을 누르면 프로필(매너 학점·받은 후기)로 간다.
   // 이름 옆에 매너 학점을 붙여, 프로필에 들어가지 않아도 어떤 판매자인지 보이게 한다.
   // 서버는 상세 조회에서만 학점을 준다. 상태 변경 응답으로 다시 그릴 때는 처음 받은 값을 그대로 쓴다.

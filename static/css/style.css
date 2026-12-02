@@ -4723,3 +4723,75 @@ a.button {
 .seller-other__more:hover {
   text-decoration: underline;
 }
+
+/* 교재 특징 체크 태그(글쓰기 · 상세) */
+.tag-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tag-fieldset__legend {
+  margin-bottom: var(--space-2);
+  color: var(--color-sub);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+
+.tag-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tag-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-sub);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tag-chip input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tag-chip:has(input:checked) {
+  border-color: #5b3fd6;
+  background: rgba(91, 63, 214, 0.1);
+  color: #5b3fd6;
+  font-weight: var(--weight-bold);
+}
+
+.tag-chip:has(input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
+.post-detail__tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.post-detail__tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(91, 63, 214, 0.08);
+  color: #5b3fd6;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}

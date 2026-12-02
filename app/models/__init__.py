@@ -15,6 +15,7 @@ from app.models.nickname_change import NicknameChange
 from app.models.pending_image import PendingImage
 from app.models.post import BookCondition, Post, PostStatus
 from app.models.post_image import MAX_IMAGES_PER_POST, PostImage
+from app.models.post_meta import BookTag, PostTag
 from app.models.recovery import PasswordResetAttempt
 from app.models.refresh_token import RefreshToken
 from app.models.security_question import PasswordResetMethod, PasswordResetNotice, SecurityQuestion
@@ -47,6 +48,8 @@ __all__ = [
     "BookAlert",
     "MAX_IMAGES_PER_POST",
     "BookCondition",
+    "BookTag",
+    "PostTag",
     "Conversation",
     "ConversationUserState",
     "Message",

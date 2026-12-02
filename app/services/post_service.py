@@ -13,7 +13,7 @@ from app.core.exceptions import (
     PostNotSoldError,
     SoldPostNotEditableError,
 )
-from app.models import Conversation, Post, PostStatus, User, Wishlist
+from app.models import Conversation, Post, PostStatus, PostTag, User, Wishlist
 from app.schemas.post import PostCreate, PostDetailResponse, PostSearchParams, PostUpdate
 from app.schemas.review import MannerSummary
 from app.schemas.trade import PostBuyerResponse
@@ -48,7 +48,7 @@ def create_post(db: Session, seller: User, data: PostCreate) -> Post:
     # 학교·학과는 글을 저장하기 전에 확인한다. (없는 학교·학과 404, 비활성·소속 불일치 400)
     school_service.check_post_school(db, data.school_id)
     school_service.check_post_department(db, data.school_id, data.department_id)
-    post = Post(seller_id=seller.id, **data.model_dump(exclude={"image_ids", "school_id", "department_id"}))
+    post = Post(seller_id=seller.id, **data.model_dump(exclude={"image_ids", "school_id", "department_id", "tags"}))
     db.add(post)
     moved: list[str] = []
     try:
@@ -57,6 +57,8 @@ def create_post(db: Session, seller: User, data: PostCreate) -> Post:
         moved = pending_image_service.attach(db, post.id, seller, data.image_ids, used_slots=set())
         school_service.set_post_school(db, post, data.school_id)
         school_service.set_post_department(db, post, data.department_id)
+        for tag in data.tags:
+            db.add(PostTag(post_id=post.id, tag=tag.value))
         alert_service.notify_matching(db, post)
         db.commit()
     except Exception:
@@ -113,6 +115,8 @@ def update_post(db: Session, post_id: int, user: User, data: PostUpdate) -> Post
     changes = data.model_dump(exclude_unset=True)
     remove_ids = changes.pop("remove_image_ids", [])
     add_ids = changes.pop("add_image_ids", [])
+    tags_sent = "tags" in changes
+    new_tags = changes.pop("tags", None)
     # 학교: 보내지 않으면 그대로, null이면 해제. 지금 학교를 그대로 보내면(비활성이 됐더라도) 바꾸지 않는다.
     school_changed = "school_id" in changes and changes["school_id"] != post.school_ref_id
     new_school_id = changes.pop("school_id", None)
@@ -146,6 +150,10 @@ def update_post(db: Session, post_id: int, user: User, data: PostUpdate) -> Post
             school_service.set_post_school(db, post, new_school_id)
         if dept_changed:
             school_service.set_post_department(db, post, new_dept_id)
+        if tags_sent:
+            db.execute(delete(PostTag).where(PostTag.post_id == post.id))
+            for tag in new_tags or []:
+                db.add(PostTag(post_id=post.id, tag=tag.value if hasattr(tag, "value") else str(tag)))
         # 교재명·과목명·가격이 바뀌어 조건에 새로 맞게 된 사람에게 알린다. (이미 받은 사람은 건너뛴다)
         if rematch:
             alert_service.notify_matching(db, post)

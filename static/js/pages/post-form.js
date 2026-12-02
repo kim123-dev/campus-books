@@ -245,6 +245,10 @@ function selectPostSchoolAndDepartment(school, department) {
 // 입력칸의 value는 HTML로 해석되지 않으므로 사용자 값을 그대로 넣어도 안전하다.
 function fillForm(post) {
   for (const field of TEXT_FIELDS) form.elements.namedItem(field).value = post[field] ?? "";
+  const selectedTags = new Set(Array.isArray(post.tags) ? post.tags : []);
+  for (const input of form.querySelectorAll('input[name="tags"]')) {
+    input.checked = selectedTags.has(input.value);
+  }
   selectPostSchoolAndDepartment(post.school, post.department);
   form.elements.condition.value = post.condition;
   form.elements.price.value = String(post.price);
@@ -470,6 +474,7 @@ function readPayload() {
   const dept = form.elements.department_id.value;
   payload.school_id = school === "" ? emptyValue : Number(school);
   payload.department_id = dept === "" ? emptyValue : Number(dept);
+  payload.tags = [...form.querySelectorAll('input[name="tags"]:checked')].map((input) => input.value);
 
   const pendingIds = newPhotos.map((photo) => photo.pendingId);
   if (isEdit) {
