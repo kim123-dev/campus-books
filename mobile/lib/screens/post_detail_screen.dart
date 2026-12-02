@@ -190,30 +190,40 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  const Icon(Icons.person_outline, size: 20),
-                  const SizedBox(width: 6),
-                  Flexible(child: Text(post.sellerNickname, style: theme.textTheme.titleSmall)),
-                  if (post.sellerCampusVerified) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      key: const Key('campus-verified-badge'),
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        '재학생 인증',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onPrimaryContainer,
-                          fontWeight: FontWeight.w600,
+              InkWell(
+                key: const Key('seller-profile-link'),
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => context.push('/users/${post.sellerId}'),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.person_outline, size: 20),
+                      const SizedBox(width: 6),
+                      Flexible(child: Text(post.sellerNickname, style: theme.textTheme.titleSmall)),
+                      if (post.sellerCampusVerified) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          key: const Key('campus-verified-badge'),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primaryContainer,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '재학생 인증',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onPrimaryContainer,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  ],
-                ],
+                      ],
+                      const Spacer(),
+                      Icon(Icons.chevron_right, size: 18, color: theme.colorScheme.outline),
+                    ],
+                  ),
+                ),
               ),
               const Divider(height: 24),
               StatusBadge(status: post.status),

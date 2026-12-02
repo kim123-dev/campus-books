@@ -12,6 +12,7 @@ import 'screens/post_create_screen.dart';
 import 'screens/post_detail_screen.dart';
 import 'screens/post_edit_screen.dart';
 import 'screens/signup_screen.dart';
+import 'screens/user_profile_screen.dart';
 
 GoRouter buildRouter(Session session) {
   return GoRouter(
@@ -23,7 +24,9 @@ GoRouter buildRouter(Session session) {
       final atAuth = location == '/login' || location == '/signup';
       // 로그인하지 않아도 볼 수 있는 화면: 홈 목록과 글 상세 (웹과 같음). 글쓰기·쪽지·내 정보는 로그인 필요.
       // 수정 화면(/posts/:id/edit)은 로그인이 필요하다.
-      final public = location == '/home' || (location.startsWith('/posts/') && !location.endsWith('/edit'));
+      final public = location == '/home' ||
+          location.startsWith('/users/') ||
+          (location.startsWith('/posts/') && !location.endsWith('/edit'));
       if (!session.signedIn) {
         if (atAuth) return null;
         // 로그인이 만료되면 어디에 있든 로그인 화면으로 보낸다(만료 안내를 보여주려고).
@@ -51,6 +54,10 @@ GoRouter buildRouter(Session session) {
       GoRoute(
         path: '/alerts',
         builder: (context, state) => const AlertsScreen(),
+      ),
+      GoRoute(
+        path: '/users/:id',
+        builder: (context, state) => UserProfileScreen(userId: int.parse(state.pathParameters['id']!)),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => HomeShell(shell: shell),
