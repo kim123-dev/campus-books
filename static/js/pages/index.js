@@ -64,7 +64,6 @@ const recentSearchesClearBtn = document.getElementById("recent-searches-clear");
 const recentPostsSection = document.getElementById("recent-posts");
 const recentPostsRail = document.getElementById("recent-posts-rail");
 const recentPostsClearBtn = document.getElementById("recent-posts-clear");
-const filterCount = el("span", { className: "count-badge filter-form__count", attrs: { "aria-hidden": "true" }, hidden: true });
 
 // 응답이 늦게 도착한 이전 요청이 최신 결과를 덮어쓰지 않도록 요청마다 번호를 붙인다.
 let latestRequestId = 0;
@@ -411,11 +410,9 @@ function setFilterOpen(open) {
   filterToggle.setAttribute("aria-expanded", String(open));
 }
 
-// 접힌 상태에서도 어떤 조건이 걸려 있는지 알 수 있게 버튼에 개수를 보여준다. ("필터 2")
+// 화면에는 숫자 배지를 노출하지 않고, 스크린 리더용 aria-label에만 적용된 필터 개수를 반영한다.
 function showFilterCount(filters) {
   const count = FOLDED_KEYS.filter((key) => filters[key]).length;
-  filterCount.textContent = String(count);
-  filterCount.hidden = count === 0;
   filterToggle.setAttribute("aria-label", count > 0 ? t("home.filter_aria", { count }) : t("term.filter"));
 }
 
@@ -433,9 +430,6 @@ window.addEventListener("popstate", load);
 load();
 
 // ---------- 목록과 따로 도는 초기화 ----------
-
-// 검색·필터 아이콘은 HTML에 인라인 SVG로 처음부터 그려 레이아웃 이동을 막는다. 여기서는 배지만 붙인다.
-safely("필터 배지", () => filterToggle.append(filterCount));
 
 // 아이폰 Safari에서 처음 열었을 때만 "홈 화면에 추가" 안내를 목록 위에 보여준다.
 safely("홈 화면 추가 안내", () => showInstallGuide(document.querySelector("main")));
