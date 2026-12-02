@@ -2,6 +2,7 @@ import 'package:campus_books/api/token_storage.dart';
 import 'package:campus_books/auth/auth_service.dart';
 import 'package:campus_books/screens/blocks_screen.dart';
 import 'package:campus_books/screens/chat_screen.dart';
+import 'package:campus_books/screens/conversations_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -122,5 +123,51 @@ void main() {
     await settle(tester);
     expect(api.sent('/users/9/block').length, 1);
     expect(find.text('차단한 사용자가 없습니다.'), findsOneWidget);
+  });
+
+  testWidgets('쪽지함 목록에서 삭제 버튼으로 대화방을 삭제(나가기)할 수 있다', (tester) async {
+    final api = FakeApi({
+      '/conversations': (_) => jsonBody(200, {
+            'items': [
+              {
+                'id': 15,
+                'post': {'id': 2, 'title': '컴퓨터구조', 'status': 'ON_SALE'},
+                'partner': {'id': 8, 'nickname': '구매자박', 'withdrawn': false},
+                'my_role': 'SELLER',
+                'last_message': {
+                  'content': '구매 가능할까요?',
+                  'is_mine': false,
+                  'created_at': '2026-12-02T12:00:00',
+                  'has_image': false,
+                },
+                'unread_count': 1,
+                'created_at': '2026-12-02T12:00:00',
+                'last_message_at': '2026-12-02T12:00:00',
+              },
+            ],
+            'total': 1,
+            'page': 1,
+            'size': 20,
+          }),
+      '/conversations/15/leave': (_) => jsonBody(204, {}),
+      '/conversations/unread-count': (_) => jsonBody(200, {'unread_count': 0}),
+    });
+
+    await tester.pumpWidget(appWith(
+      api,
+      const ConversationsScreen(),
+      session: Session(signedIn: true),
+      storage: MemoryTokenStorage(const TokenPair(accessToken: 'a', refreshToken: 'r')),
+    ));
+    await settle(tester);
+
+    expect(find.text('구매자박'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('leave-conv-15')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('confirm-leave-conv-btn')));
+    await settle(tester);
+
+    expect(api.sent('/conversations/15/leave').length, 1);
+    expect(find.text('구매자박'), findsNothing);
   });
 }

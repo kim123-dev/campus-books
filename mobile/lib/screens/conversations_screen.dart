@@ -107,6 +107,46 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
     await _load(reset: true);
   }
 
+  /// 쪽지함 목록에서 대화방을 바로 삭제(나가기)한다. 내 목록에서만 숨겨진다.
+  Future<bool> _confirmAndLeave(ConversationSummary conv) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('쪽지 삭제'),
+        content: Text('${conv.partner.nickname}님과의 대화방을 내 쪽지함에서 삭제할까요?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('취소')),
+          FilledButton(
+            key: const Key('confirm-leave-conv-btn'),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('삭제'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return false;
+    try {
+      await ref.read(chatApiProvider).leaveConversation(conv.id);
+      if (!mounted) return false;
+      setState(() {
+        _items = _items.where((e) => e.id != conv.id).toList();
+        if (_total > 0) _total -= 1;
+      });
+      ref.read(unreadCountProvider).refresh();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('대화방을 쪽지함에서 삭제했습니다.')));
+      return true;
+    } catch (e) {
+      if (!mounted) return false;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(ApiError.from(e).message)));
+      return false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -143,9 +183,22 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
             child: Center(child: CircularProgressIndicator()),
           );
         }
-        return _ConversationTile(
-          conversation: _items[index],
-          onTap: () => _openChat(_items[index]),
+        final conv = _items[index];
+        return Dismissible(
+          key: ValueKey('conv-${conv.id}'),
+          direction: DismissDirection.endToStart,
+          confirmDismiss: (_) => _confirmAndLeave(conv),
+          background: Container(
+            color: Theme.of(context).colorScheme.error,
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.onError),
+          ),
+          child: _ConversationTile(
+            conversation: conv,
+            onTap: () => _openChat(conv),
+            onDelete: () => _confirmAndLeave(conv),
+          ),
         );
       },
     );
@@ -153,10 +206,11 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
 }
 
 class _ConversationTile extends StatelessWidget {
-  const _ConversationTile({required this.conversation, required this.onTap});
+  const _ConversationTile({required this.conversation, required this.onTap, required this.onDelete});
 
   final ConversationSummary conversation;
   final VoidCallback onTap;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -243,6 +297,15 @@ class _ConversationTile extends StatelessWidget {
                         const SizedBox(width: 8),
                         Badge.count(count: conversation.unreadCount),
                       ],
+                      IconButton(
+                        key: Key('leave-conv-${conversation.id}'),
+                        tooltip: '쪽지 삭제',
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                        icon: Icon(Icons.delete_outline, size: 18, color: cs.outline),
+                        onPressed: onDelete,
+                      ),
                     ],
                   ),
                 ],
