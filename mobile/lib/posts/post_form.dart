@@ -7,6 +7,7 @@ import '../api/api_error.dart';
 import '../auth/auth_service.dart';
 import '../photos/photo_list.dart';
 import '../providers.dart';
+import '../screens/barcode_scanner_screen.dart';
 import 'post_format.dart';
 import 'post_rules.dart';
 
@@ -280,6 +281,15 @@ class PostFormState extends ConsumerState<PostForm> {
     });
   }
 
+  Future<void> _scanIsbnBarcode() async {
+    final scanned = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(builder: (_) => const BarcodeScannerScreen()),
+    );
+    if (scanned == null || scanned.trim().isEmpty || !mounted) return;
+    _isbn.text = scanned.trim();
+    await _lookupIsbn();
+  }
+
   Future<void> _lookupIsbn() async {
     final cleaned = _isbn.text.replaceAll(RegExp(r'[\s-]+'), '').trim();
     if (cleaned.isEmpty || _isbnLoading) {
@@ -359,6 +369,13 @@ class PostFormState extends ConsumerState<PostForm> {
                 key: const Key('isbn-lookup'),
                 onPressed: (_submitting || _isbnLoading) ? null : _lookupIsbn,
                 child: Text(_isbnLoading ? '조회 중' : '조회'),
+              ),
+              const SizedBox(width: 6),
+              IconButton.outlined(
+                key: const Key('isbn-scan'),
+                tooltip: '바코드 스캔',
+                onPressed: (_submitting || _isbnLoading) ? null : _scanIsbnBarcode,
+                icon: const Icon(Icons.qr_code_scanner),
               ),
             ],
           ),
