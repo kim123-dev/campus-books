@@ -36,6 +36,7 @@ import {
   statusBadge,
 } from "../ui.js";
 import { openPhotoLightbox } from "../photo-lightbox.js";
+import { addRecentPost } from "../recent.js";
 import { openBuyerDialog } from "../trade.js";
 import { createWishlistButton } from "../wishlist-button.js";
 
@@ -121,6 +122,7 @@ let sellerManner = null;
 
 function render(post) {
   document.title = `${post.title} | Campus Books`; // document.title은 글자로만 처리되어 안전하다.
+  addRecentPost(post);
   renderDetail(post);
   detail.hidden = false;
 

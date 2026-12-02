@@ -4912,3 +4912,134 @@ a.button {
   outline: none;
   box-shadow: var(--focus-ring);
 }
+
+/* ---------- 최근 검색어 & 최근 본 교재 ---------- */
+
+.recent-searches {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.recent-searches__head,
+.recent-posts__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.recent-searches__title,
+.recent-posts__title {
+  margin: 0;
+  font-size: var(--text-sub);
+  font-weight: var(--weight-bold);
+  color: var(--color-muted);
+}
+
+.recent-clear-btn {
+  min-height: 36px;
+  padding: 0 4px;
+  font-size: var(--text-sub);
+  color: var(--color-muted);
+}
+
+.recent-searches__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.recent-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-fill);
+  overflow: hidden;
+}
+
+.recent-chip__text {
+  min-height: 34px;
+  padding: 0 4px 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-sub);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 180px;
+}
+
+.recent-chip__remove {
+  min-width: 30px;
+  min-height: 34px;
+  padding: 0 8px 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.recent-posts {
+  margin: 14px 0 8px;
+}
+
+.recent-posts__rail {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+  padding-bottom: 4px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+
+.recent-post-card {
+  flex: 0 0 112px;
+  width: 112px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  text-decoration: none;
+  scroll-snap-align: start;
+}
+
+.recent-post-card__thumb {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--radius-control);
+  object-fit: cover;
+  background: var(--color-fill);
+}
+
+.recent-post-card__title {
+  font-size: var(--text-sub);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-post-card__price {
+  font-size: var(--text-sub);
+  font-weight: var(--weight-bold);
+  color: var(--color-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

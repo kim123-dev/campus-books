@@ -4,15 +4,25 @@ import { getDepartment, getMySchool, getSchool, listDepartments, listPosts, list
 import { renderHeader } from "../auth.js";
 import { t } from "../i18n.js";
 import { showInstallGuide } from "../pwa.js";
+import {
+  addRecentSearch,
+  clearRecentPosts,
+  clearRecentSearches,
+  getRecentPosts,
+  getRecentSearches,
+  removeRecentSearch,
+} from "../recent.js";
 import { createAutocomplete } from "../school-picker.js";
 import {
   clearFormErrors,
   el,
   EMPTY_POSTS_IMAGE,
   EMPTY_SEARCH_IMAGE,
+  formatPrice,
   renderEmptyState,
   renderPagination,
   renderPostCard,
+  safeImageUrl,
   showFormErrors,
 } from "../ui.js";
 import { createWishlistButton } from "../wishlist-button.js";
@@ -47,6 +57,12 @@ const list = document.getElementById("post-list");
 const pagination = document.getElementById("pagination");
 const filterToggle = document.getElementById("filter-toggle");
 const activeChips = document.getElementById("active-filter-chips");
+const recentSearchesBox = document.getElementById("recent-searches");
+const recentSearchesList = document.getElementById("recent-searches-list");
+const recentSearchesClearBtn = document.getElementById("recent-searches-clear");
+const recentPostsSection = document.getElementById("recent-posts");
+const recentPostsRail = document.getElementById("recent-posts-rail");
+const recentPostsClearBtn = document.getElementById("recent-posts-clear");
 const filterCount = el("span", { className: "count-badge filter-form__count", attrs: { "aria-hidden": "true" }, hidden: true });
 
 // 응답이 늦게 도착한 이전 요청이 최신 결과를 덮어쓰지 않도록 요청마다 번호를 붙인다.
@@ -79,15 +95,113 @@ const mePromise = Promise.resolve(
 // 목록 불러오기보다 먼저 붙여서, 다른 단계가 실패해도 검색 버튼이 새로고침 없이 동작하게 한다.
 form.addEventListener("submit", (event) => {
   event.preventDefault();
-  // 검색하면 필터를 접어 결과가 바로 보이게 한다. (오류가 나면 load가 다시 펼친다)
+  // 검색하면 필터와 최근 검색어 패널을 접어 결과가 바로 보이게 한다. (오류가 나면 load가 다시 펼친다)
   setFilterOpen(false);
+  if (recentSearchesBox) recentSearchesBox.hidden = true;
   const next = readForm();
+  if (next.q) {
+    safely("최근 검색어 저장", () => addRecentSearch(next.q));
+  }
   // 필터에서 다른 학교를 고르거나 학교를 비웠으면 "우리 학교만 보기" 토글은 자동으로 끈다.
   if (mySchool && String(next.school_id ?? "") !== String(mySchool.id)) {
     saveMySchoolOnly(false);
   }
   navigate(next, 1); // 조건이 바뀌면 첫 페이지부터 본다.
 });
+
+// ---------- 최근 검색어·최근 본 교재 ----------
+
+function renderRecentSearches({ open = false } = {}) {
+  if (!recentSearchesBox || !recentSearchesList) return;
+  const items = getRecentSearches();
+  if (items.length === 0) {
+    recentSearchesBox.hidden = true;
+    recentSearchesList.replaceChildren();
+    return;
+  }
+  recentSearchesList.replaceChildren(
+    ...items.map((query) => {
+      const chip = el("span", { className: "recent-chip" });
+      const pick = el("button", { type: "button", className: "recent-chip__text", text: query });
+      pick.addEventListener("click", () => {
+        form.elements.q.value = query;
+        addRecentSearch(query);
+        recentSearchesBox.hidden = true;
+        setFilterOpen(false);
+        const next = readForm();
+        navigate(next, 1);
+      });
+      const del = el("button", {
+        type: "button",
+        className: "recent-chip__remove",
+        text: "×",
+        attrs: { "aria-label": t("home.recent_search_remove", { query }) },
+      });
+      del.addEventListener("click", () => {
+        removeRecentSearch(query);
+        renderRecentSearches({ open: true });
+      });
+      chip.append(pick, del);
+      return chip;
+    }),
+  );
+  if (open) recentSearchesBox.hidden = false;
+}
+
+form.elements.q?.addEventListener("focus", () => {
+  safely("최근 검색어 표시", () => renderRecentSearches({ open: true }));
+});
+
+document.addEventListener("click", (event) => {
+  if (!recentSearchesBox || recentSearchesBox.hidden) return;
+  const searchArea = form.querySelector(".filter-form__search");
+  if (searchArea && !searchArea.contains(event.target)) {
+    recentSearchesBox.hidden = true;
+  }
+});
+
+recentSearchesClearBtn?.addEventListener("click", () => {
+  clearRecentSearches();
+  renderRecentSearches({ open: false });
+});
+
+function renderRecentPosts() {
+  if (!recentPostsSection || !recentPostsRail) return;
+  const items = getRecentPosts();
+  if (items.length === 0) {
+    recentPostsSection.hidden = true;
+    recentPostsRail.replaceChildren();
+    return;
+  }
+  recentPostsRail.replaceChildren(
+    ...items.map((item) => {
+      const card = el(
+        "a",
+        {
+          className: "recent-post-card",
+          href: `/static/post.html?id=${encodeURIComponent(item.id)}`,
+        },
+        el("img", {
+          className: "recent-post-card__thumb",
+          src: safeImageUrl(item.thumb),
+          alt: "",
+          loading: "lazy",
+        }),
+        el("span", { className: "recent-post-card__title", text: item.title }),
+        el("span", { className: "recent-post-card__price", text: formatPrice(item.price) }),
+      );
+      return card;
+    }),
+  );
+  recentPostsSection.hidden = false;
+}
+
+recentPostsClearBtn?.addEventListener("click", () => {
+  clearRecentPosts();
+  renderRecentPosts();
+});
+
+safely("최근 본 교재", renderRecentPosts);
 
 document.getElementById("filter-reset").addEventListener("click", () => {
   saveMySchoolOnly(false);
