@@ -84,7 +84,16 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
   Widget build(BuildContext context) {
     final imageBase = ref.watch(dioProvider).options.baseUrl;
     return Scaffold(
-      appBar: AppBar(title: const Text('알림')),
+      appBar: AppBar(
+        title: const Text('알림'),
+        actions: [
+          TextButton(
+            key: const Key('open-book-alerts'),
+            onPressed: () => context.push('/book-alerts'),
+            child: const Text('조건 관리'),
+          ),
+        ],
+      ),
       body: RefreshIndicator(
         onRefresh: _load,
         child: _loading

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -79,6 +81,8 @@ class PostFormState extends ConsumerState<PostForm> {
   bool _waitingPhotos = false;
   // 저장을 마쳐 화면을 닫는 중(수정): 뒤로 가기 확인을 띄우지 않는다.
   bool _saved = false;
+  Timer? _draftTimer;
+  Map<String, dynamic>? _pendingDraft;
 
   List<TextEditingController> get _texts => [_title, _bookTitle, _courseName, _price, _description];
 
@@ -115,10 +119,12 @@ class PostFormState extends ConsumerState<PostForm> {
     _photos.addListener(_rebuild);
     _loadSchools();
     _restoreLostPhotos();
+    if (widget.resetAfterSubmit) _loadDraft();
   }
 
   @override
   void dispose() {
+    _draftTimer?.cancel();
     for (final c in _texts) {
       c.dispose();
     }
@@ -129,6 +135,52 @@ class PostFormState extends ConsumerState<PostForm> {
 
   void _rebuild() {
     if (mounted) setState(() {});
+    if (widget.resetAfterSubmit) _scheduleDraftSave();
+  }
+
+  Future<void> _loadDraft() async {
+    final draft = await ref.read(localPrefsProvider).loadDraft();
+    if (!mounted || draft == null) return;
+    final hasContent = ['title', 'book_title', 'course_name', 'price', 'description']
+        .any((k) => ((draft[k] as String?) ?? '').trim().isNotEmpty);
+    if (hasContent) setState(() => _pendingDraft = draft);
+  }
+
+  void _scheduleDraftSave() {
+    _draftTimer?.cancel();
+    if (_submitting || !dirty) return;
+    _draftTimer = Timer(const Duration(milliseconds: 400), () {
+      if (!mounted || _submitting || !dirty) return;
+      ref.read(localPrefsProvider).saveDraft({
+        'title': _title.text,
+        'book_title': _bookTitle.text,
+        'course_name': _courseName.text,
+        'price': _price.text,
+        'description': _description.text,
+        if (_condition != null) 'condition': _condition,
+        if (_schoolId != null) 'school_id': _schoolId,
+      });
+    });
+  }
+
+  void _restoreDraft() {
+    final draft = _pendingDraft;
+    if (draft == null) return;
+    _title.text = (draft['title'] as String?) ?? '';
+    _bookTitle.text = (draft['book_title'] as String?) ?? '';
+    _courseName.text = (draft['course_name'] as String?) ?? '';
+    _price.text = (draft['price'] as String?) ?? '';
+    _description.text = (draft['description'] as String?) ?? '';
+    setState(() {
+      _condition = draft['condition'] as String?;
+      _schoolId = draft['school_id'] as int? ?? _schoolId;
+      _pendingDraft = null;
+    });
+  }
+
+  void _discardDraft() {
+    setState(() => _pendingDraft = null);
+    ref.read(localPrefsProvider).clearDraft();
   }
 
   Future<void> _loadSchools() async {
@@ -270,12 +322,15 @@ class PostFormState extends ConsumerState<PostForm> {
   }
 
   void _clear() {
+    _draftTimer?.cancel();
+    if (widget.resetAfterSubmit) ref.read(localPrefsProvider).clearDraft();
     for (final c in _texts) {
       c.clear();
     }
     _photos.clearAfterSave();
     setState(() {
       _condition = null;
+      _pendingDraft = null;
       _errors = const {};
       _generalError = null;
     });
@@ -347,6 +402,41 @@ class PostFormState extends ConsumerState<PostForm> {
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
+          if (_pendingDraft != null) ...[
+            Container(
+              key: const Key('draft-restore-banner'),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '이전에 작성하던 임시저장 글이 있어요.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.onPrimaryContainer,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    key: const Key('draft-restore-btn'),
+                    onPressed: _restoreDraft,
+                    child: const Text('불러오기'),
+                  ),
+                  TextButton(
+                    key: const Key('draft-discard-btn'),
+                    onPressed: _discardDraft,
+                    child: const Text('삭제'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           _PhotoStrip(photos: _photos, onAdd: _submitting ? null : _choosePhotoSource, imageBase: ref.watch(dioProvider).options.baseUrl, onMessage: _toast),
           const SizedBox(height: 16),
           Row(

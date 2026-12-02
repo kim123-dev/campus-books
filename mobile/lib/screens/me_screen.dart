@@ -216,6 +216,12 @@ class _MeScreenState extends ConsumerState<MeScreen> {
             icon: const Icon(Icons.block_outlined, size: 16),
             label: const Text('차단 목록'),
           ),
+          OutlinedButton.icon(
+            key: const Key('book-alerts-btn'),
+            onPressed: () => context.push('/book-alerts'),
+            icon: const Icon(Icons.notifications_active_outlined, size: 16),
+            label: const Text('찾는 교재 알림'),
+          ),
           TextButton(
             key: const Key('withdraw-btn'),
             onPressed: _openWithdrawDialog,

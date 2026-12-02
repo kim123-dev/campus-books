@@ -14,6 +14,7 @@ class PostQuery {
     this.minPrice,
     this.maxPrice,
     this.sort,
+    this.schoolId,
   });
 
   final String q;
@@ -25,12 +26,14 @@ class PostQuery {
   final int? minPrice;
   final int? maxPrice;
   final String? sort;
+  final int? schoolId;
 
   bool get hasAdvancedFilters =>
       (status != null && status!.isNotEmpty) ||
       (courseName != null && courseName!.trim().isNotEmpty) ||
       minPrice != null ||
       maxPrice != null ||
+      schoolId != null ||
       (sort != null && sort!.isNotEmpty && sort != 'latest');
 
   PostQuery copyWith({
@@ -46,6 +49,8 @@ class PostQuery {
     bool clearMaxPrice = false,
     String? sort,
     bool clearSort = false,
+    int? schoolId,
+    bool clearSchoolId = false,
   }) =>
       PostQuery(
         q: q ?? this.q,
@@ -55,6 +60,7 @@ class PostQuery {
         minPrice: clearMinPrice ? null : (minPrice ?? this.minPrice),
         maxPrice: clearMaxPrice ? null : (maxPrice ?? this.maxPrice),
         sort: clearSort ? null : (sort ?? this.sort),
+        schoolId: clearSchoolId ? null : (schoolId ?? this.schoolId),
       );
 }
 
@@ -72,6 +78,7 @@ class PostApi {
       if (query.courseName != null && query.courseName!.trim().isNotEmpty) 'course_name': query.courseName!.trim(),
       if (query.minPrice != null) 'min_price': query.minPrice,
       if (query.maxPrice != null) 'max_price': query.maxPrice,
+      if (query.schoolId != null) 'school_id': query.schoolId,
       if (query.sort != null && query.sort!.isNotEmpty) 'sort': query.sort,
       'page': page,
       'size': postPageSize,

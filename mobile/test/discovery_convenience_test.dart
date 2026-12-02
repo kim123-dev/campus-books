@@ -1,0 +1,134 @@
+import 'package:campus_books/api/token_storage.dart';
+import 'package:campus_books/auth/auth_service.dart';
+import 'package:campus_books/local_prefs.dart';
+import 'package:campus_books/posts/post_form.dart';
+import 'package:campus_books/screens/book_alerts_screen.dart';
+import 'package:campus_books/screens/home_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_api.dart';
+
+void main() {
+  testWidgets('홈 퀵 칩(우리 학교만·무료 나눔만)과 최근 검색어가 동작한다', (tester) async {
+    final prefs = LocalPrefs(MemoryKeyValueStore());
+    final api = FakeApi({
+      '/users/me/school': (_) => jsonBody(200, {'school': {'id': 3, 'name': '한빛대'}}),
+      '/posts': (_) => jsonBody(200, {
+            'items': [
+              {
+                'id': 1,
+                'title': '자료구조 교재',
+                'book_title': '자료구조',
+                'course_name': '자료구조',
+                'condition': 'GOOD',
+                'price': 0,
+                'status': 'ON_SALE',
+                'seller': {'id': 1, 'nickname': '판매자'},
+                'thumbnail_url': null,
+                'created_at': '2026-12-01T10:00:00',
+              },
+            ],
+            'total': 1,
+            'page': 1,
+            'size': 20,
+          }),
+    });
+
+    await tester.pumpWidget(appWith(
+      api,
+      const HomeScreen(),
+      session: Session(signedIn: true),
+      storage: MemoryTokenStorage(const TokenPair(accessToken: 'a', refreshToken: 'r')),
+      prefs: prefs,
+    ));
+    await settle(tester);
+
+    // 우리 학교만 보기 칩
+    await tester.tap(find.byKey(const Key('chip-my-school')));
+    await settle(tester);
+    expect(api.sent('/posts').last.queryParameters['school_id'], 3);
+
+    // 무료 나눔만 칩
+    await tester.tap(find.byKey(const Key('chip-free-only')));
+    await settle(tester);
+    expect(api.sent('/posts').last.queryParameters['max_price'], 0);
+
+    // 검색 실행 → 최근 검색어 칩 표시
+    await tester.enterText(find.byKey(const Key('search')), '미분적분학');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await settle(tester);
+    expect(find.byKey(const Key('recent-searches')), findsOneWidget);
+    expect(find.text('미분적분학'), findsWidgets);
+  });
+
+  testWidgets('찾는 교재 알림 조건을 등록하고 삭제할 수 있다', (tester) async {
+    final alerts = <Map<String, dynamic>>[];
+    final api = FakeApi({
+      '/users/me/alerts': (req) {
+        if (req.method == 'POST') {
+          final body = req.data as Map;
+          final created = {
+            'id': 11,
+            'keyword': body['keyword'],
+            'max_price': body['max_price'],
+            'created_at': '2026-12-02T10:00:00',
+          };
+          alerts.add(created);
+          return jsonBody(201, created);
+        }
+        return jsonBody(200, {'items': alerts, 'max_count': 10});
+      },
+      '/users/me/alerts/11': (_) {
+        alerts.clear();
+        return jsonBody(204, {});
+      },
+    });
+
+    await tester.pumpWidget(appWith(
+      api,
+      const BookAlertsScreen(),
+      session: Session(signedIn: true),
+      storage: MemoryTokenStorage(const TokenPair(accessToken: 'a', refreshToken: 'r')),
+    ));
+    await settle(tester);
+
+    await tester.enterText(find.byKey(const Key('alert-keyword-input')), '운영체제');
+    await tester.enterText(find.byKey(const Key('alert-max-price-input')), '20000');
+    await tester.tap(find.byKey(const Key('alert-add-btn')));
+    await settle(tester);
+    expect(find.byKey(const Key('book-alert-11')), findsOneWidget);
+    expect(find.text('20,000원 이하'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('delete-alert-11')));
+    await settle(tester);
+    expect(find.byKey(const Key('book-alert-11')), findsNothing);
+  });
+
+  testWidgets('글쓰기 폼에서 저장된 임시저장 초안을 불러올 수 있다', (tester) async {
+    final store = MemoryKeyValueStore();
+    final prefs = LocalPrefs(store);
+    await prefs.saveDraft({'title': '임시저장 제목', 'book_title': '임시저장 교재'});
+
+    final api = FakeApi({
+      '/schools': (_) => jsonBody(200, {'items': []}),
+      '/users/me/school': (_) => jsonBody(200, {'school': null}),
+    });
+
+    await tester.pumpWidget(appWith(
+      api,
+      Scaffold(body: PostForm(submitLabel: '등록', onSubmit: (_) async {})),
+      session: Session(signedIn: true),
+      storage: MemoryTokenStorage(const TokenPair(accessToken: 'a', refreshToken: 'r')),
+      prefs: prefs,
+    ));
+    await settle(tester);
+
+    expect(find.byKey(const Key('draft-restore-banner')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('draft-restore-btn')));
+    await settle(tester);
+
+    expect(find.text('임시저장 제목'), findsOneWidget);
+    expect(find.byKey(const Key('draft-restore-banner')), findsNothing);
+  });
+}

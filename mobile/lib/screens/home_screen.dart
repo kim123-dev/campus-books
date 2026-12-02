@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../local_prefs.dart';
 import '../posts/post_api.dart';
 import '../posts/post_card.dart';
 import '../posts/post_events.dart';
 import '../posts/post_feed.dart';
+import '../posts/post_format.dart';
 import '../providers.dart';
 import '../widgets/skeletons.dart';
 import '../widgets/state_views.dart';
@@ -20,17 +22,49 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   late final PostFeed _feed;
+  late final LocalPrefs _prefs;
   final _search = TextEditingController();
   final _scroll = ScrollController();
+  int? _mySchoolId;
 
   @override
   void initState() {
     super.initState();
     final api = ref.read(postApiProvider);
     _feed = PostFeed(api.list)..refresh();
+    _prefs = ref.read(localPrefsProvider)..ensureLoaded();
     _scroll.addListener(_maybeLoadMore);
     // 다른 화면에서 글을 쓰거나 바꾸거나 지우면 목록에 바로 반영한다.
     _events = ref.read(postEventsProvider)..addListener(_onPostEvent);
+    _loadMySchool();
+  }
+
+  Future<void> _loadMySchool() async {
+    if (!ref.read(sessionProvider).signedIn) return;
+    try {
+      final id = await ref.read(postApiProvider).mySchool();
+      if (mounted && id != null) setState(() => _mySchoolId = id);
+    } catch (_) {
+      // 학교 조회 실패는 퀵 칩만 숨기고 무시
+    }
+  }
+
+  void _runSearch(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isNotEmpty) _prefs.addSearch(trimmed);
+    _feed.searchNow(text);
+  }
+
+  void _toggleMySchool() {
+    final id = _mySchoolId;
+    if (id == null) return;
+    final active = _feed.query.schoolId == id;
+    _feed.setQuery(_feed.query.copyWith(schoolId: active ? null : id, clearSchoolId: active));
+  }
+
+  void _toggleFreeOnly() {
+    final active = _feed.query.maxPrice == 0 && _feed.query.minPrice == null;
+    _feed.setQuery(_feed.query.copyWith(maxPrice: active ? null : 0, clearMaxPrice: active));
   }
 
   late final PostEvents _events;
@@ -149,12 +183,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
                         ),
                         onChanged: _feed.setSearchText,
-                        onSubmitted: _feed.searchNow,
+                        onSubmitted: _runSearch,
                       ),
                     ),
                     const SizedBox(width: 6),
                     FilledButton(
-                      onPressed: () => _feed.searchNow(_search.text),
+                      onPressed: () => _runSearch(_search.text),
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(46, 46),
                         padding: EdgeInsets.zero,
@@ -230,12 +264,145 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       controller: _scroll,
       physics: const AlwaysScrollableScrollPhysics(),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.only(top: 10, bottom: 16),
-      itemCount: feed.items.length + 1,
+      padding: const EdgeInsets.only(top: 6, bottom: 16),
+      itemCount: feed.items.length + 2,
       itemBuilder: (context, index) {
-        if (index == feed.items.length) return _footer();
-        final post = feed.items[index];
-        return PostCard(post: post, imageBase: imageBase, onTap: () => context.push('/posts/${post.id}'));
+        if (index == 0) return _listHeader();
+        if (index == feed.items.length + 1) return _footer();
+        final post = feed.items[index - 1];
+        return PostCard(
+          post: post,
+          imageBase: imageBase,
+          onTap: () {
+            _prefs.recordViewedPost(RecentPost(
+              id: post.id,
+              title: post.title,
+              price: post.price,
+              thumbnailUrl: post.thumbnailUrl,
+            ));
+            context.push('/posts/${post.id}');
+          },
+        );
+      },
+    );
+  }
+
+  /// 퀵 필터 칩(우리 학교만·무료 나눔만), 최근 검색어, 최근 본 교재 레일
+  Widget _listHeader() {
+    final cs = Theme.of(context).colorScheme;
+    final mySchoolActive = _mySchoolId != null && _feed.query.schoolId == _mySchoolId;
+    final freeOnlyActive = _feed.query.maxPrice == 0 && _feed.query.minPrice == null;
+
+    return ListenableBuilder(
+      listenable: _prefs,
+      builder: (context, _) {
+        final searches = _prefs.recentSearches;
+        final recents = _prefs.recentPosts;
+        final searching = _feed.query.q.trim().isNotEmpty;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+              child: Row(
+                children: [
+                  if (_mySchoolId != null) ...[
+                    FilterChip(
+                      key: const Key('chip-my-school'),
+                      label: const Text('우리 학교만 보기'),
+                      selected: mySchoolActive,
+                      onSelected: (_) => _toggleMySchool(),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  FilterChip(
+                    key: const Key('chip-free-only'),
+                    label: const Text('무료 나눔만'),
+                    selected: freeOnlyActive,
+                    onSelected: (_) => _toggleFreeOnly(),
+                  ),
+                ],
+              ),
+            ),
+            if (searches.isNotEmpty)
+              SizedBox(
+                key: const Key('recent-searches'),
+                height: 40,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: searches.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 6),
+                  itemBuilder: (context, i) {
+                    final kw = searches[i];
+                    return InputChip(
+                      label: Text(kw, style: const TextStyle(fontSize: 12)),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () {
+                        _search.text = kw;
+                        _runSearch(kw);
+                      },
+                      onDeleted: () => _prefs.removeSearch(kw),
+                    );
+                  },
+                ),
+              ),
+            if (recents.isNotEmpty && !searching) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                child: Text(
+                  '최근 본 교재',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: cs.outline),
+                ),
+              ),
+              SizedBox(
+                key: const Key('recent-posts'),
+                height: 62,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: recents.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (context, i) {
+                    final item = recents[i];
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => context.push('/posts/${item.id}'),
+                      child: Container(
+                        width: 156,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: cs.surface,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: cs.outlineVariant),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              item.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              formatPrice(item.price),
+                              style: TextStyle(fontSize: 12, color: cs.primary, fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 6),
+            ],
+          ],
+        );
       },
     );
   }

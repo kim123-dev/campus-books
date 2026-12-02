@@ -9,6 +9,7 @@ import 'api/token_storage.dart';
 import 'auth/auth_service.dart';
 import 'chat/chat_api.dart';
 import 'config.dart';
+import 'local_prefs.dart';
 import 'photos/photo_service.dart';
 import 'posts/post_api.dart';
 import 'posts/post_events.dart';
@@ -33,6 +34,12 @@ final authServiceProvider = Provider<AuthService>((ref) => AuthService(
     ));
 
 final postApiProvider = Provider<PostApi>((ref) => PostApi(ref.watch(dioProvider)));
+
+final localPrefsProvider = Provider<LocalPrefs>((ref) {
+  final prefs = LocalPrefs(SecureKeyValueStore());
+  ref.onDispose(prefs.dispose);
+  return prefs;
+});
 
 final chatApiProvider = Provider<ChatApi>((ref) => ChatApi(ref.watch(dioProvider)));
 
