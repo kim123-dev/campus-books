@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../posts/post_api.dart';
 import '../posts/post_card.dart';
 import '../posts/post_events.dart';
 import '../posts/post_feed.dart';
@@ -53,12 +54,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (position.pixels >= position.maxScrollExtent - position.viewportDimension) _feed.loadMore();
   }
 
+  Future<void> _openFilterSheet() async {
+    final result = await showModalBottomSheet<PostQuery>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _FilterSheet(initial: _feed.query),
+    );
+    if (result != null && mounted) {
+      _feed.setQuery(result);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final imageBase = ref.watch(dioProvider).options.baseUrl;
     return Scaffold(
       appBar: AppBar(
         title: const Text('캠퍼스북스'),
+        actions: [
+          ListenableBuilder(
+            listenable: _feed,
+            builder: (context, _) => IconButton(
+              key: const Key('open-filter'),
+              tooltip: '필터',
+              color: _feed.query.hasAdvancedFilters ? Theme.of(context).colorScheme.primary : null,
+              onPressed: _openFilterSheet,
+              icon: const Icon(Icons.tune),
+            ),
+          ),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(112),
           child: Padding(
@@ -171,5 +196,172 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       return const SizedBox(height: 48);
     }
     return const SizedBox(height: 24);
+  }
+}
+
+/// 홈 필터 바텀 시트. 시트 닫힘 애니메이션이 끝난 뒤 컨트롤러를 안전하게 정리하려고 별도 위젯으로 분리한다.
+class _FilterSheet extends StatefulWidget {
+  const _FilterSheet({required this.initial});
+
+  final PostQuery initial;
+
+  @override
+  State<_FilterSheet> createState() => _FilterSheetState();
+}
+
+class _FilterSheetState extends State<_FilterSheet> {
+  late String _status;
+  late String _sort;
+  late final TextEditingController _courseCtrl;
+  late final TextEditingController _minCtrl;
+  late final TextEditingController _maxCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _status = widget.initial.status ?? '';
+    _sort = widget.initial.sort ?? 'latest';
+    _courseCtrl = TextEditingController(text: widget.initial.courseName ?? '');
+    _minCtrl = TextEditingController(text: widget.initial.minPrice?.toString() ?? '');
+    _maxCtrl = TextEditingController(text: widget.initial.maxPrice?.toString() ?? '');
+  }
+
+  @override
+  void dispose() {
+    _courseCtrl.dispose();
+    _minCtrl.dispose();
+    _maxCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + bottomInset),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Text('필터', style: Theme.of(context).textTheme.titleLarge),
+                const Spacer(),
+                IconButton(
+                  tooltip: '닫기',
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              key: const Key('filter-sort'),
+              initialValue: _sort,
+              decoration: const InputDecoration(labelText: '정렬', isDense: true),
+              items: const [
+                DropdownMenuItem(value: 'latest', child: Text('최신순')),
+                DropdownMenuItem(value: 'price_asc', child: Text('낮은 가격순')),
+                DropdownMenuItem(value: 'price_desc', child: Text('높은 가격순')),
+              ],
+              onChanged: (v) => setState(() => _sort = v ?? 'latest'),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    key: const Key('filter-status'),
+                    initialValue: _status,
+                    decoration: const InputDecoration(labelText: '판매 상태', isDense: true),
+                    items: const [
+                      DropdownMenuItem(value: '', child: Text('전체')),
+                      DropdownMenuItem(value: 'ON_SALE', child: Text('판매 중')),
+                      DropdownMenuItem(value: 'RESERVED', child: Text('예약 중')),
+                      DropdownMenuItem(value: 'SOLD', child: Text('판매 완료')),
+                    ],
+                    onChanged: (v) => setState(() => _status = v ?? ''),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    key: const Key('filter-course'),
+                    controller: _courseCtrl,
+                    decoration: const InputDecoration(
+                      labelText: '과목명',
+                      hintText: '예: 자료구조',
+                      isDense: true,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('filter-min-price'),
+                    controller: _minCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: '최소 가격 (원)', isDense: true),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    key: const Key('filter-max-price'),
+                    controller: _maxCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: '최대 가격 (원)', isDense: true),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    key: const Key('filter-reset'),
+                    onPressed: () => Navigator.of(context).pop(PostQuery(q: widget.initial.q)),
+                    child: const Text('초기화'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: FilledButton(
+                    key: const Key('filter-apply'),
+                    onPressed: () {
+                      final minP = int.tryParse(_minCtrl.text.trim());
+                      final maxP = int.tryParse(_maxCtrl.text.trim());
+                      final course = _courseCtrl.text.trim();
+                      Navigator.of(context).pop(
+                        widget.initial.copyWith(
+                          status: _status.isEmpty ? null : _status,
+                          clearStatus: _status.isEmpty,
+                          courseName: course.isEmpty ? null : course,
+                          clearCourseName: course.isEmpty,
+                          minPrice: minP,
+                          clearMinPrice: minP == null,
+                          maxPrice: maxP,
+                          clearMaxPrice: maxP == null,
+                          sort: _sort == 'latest' ? null : _sort,
+                          clearSort: _sort == 'latest',
+                        ),
+                      );
+                    },
+                    child: const Text('적용'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

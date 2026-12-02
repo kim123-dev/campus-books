@@ -70,6 +70,12 @@ class PostFeed extends ChangeNotifier {
     _replaceQuery(_query.copyWith(includeSold: value));
   }
 
+  /// 바텀 시트에서 필터 조건을 한 번에 바꿀 때 쓴다.
+  void setQuery(PostQuery query) {
+    _debounceTimer?.cancel();
+    _replaceQuery(query);
+  }
+
   void _replaceQuery(PostQuery query) {
     _query = query;
     // 이전 조건의 결과는 지우고 로딩 화면을 보여준다(다른 조건의 글이 잠깐이라도 섞여 보이지 않게).

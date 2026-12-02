@@ -95,10 +95,24 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     }
   }
 
-  void _comingSoon(String what) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('$what 기능은 준비 중입니다.')));
+  /// 찜 추가·해제 토글.
+  Future<void> _toggleWishlist(PostDetail post) async {
+    final next = !post.isWishlisted;
+    try {
+      final api = ref.read(postApiProvider);
+      if (next) {
+        await api.addWishlist(post.id);
+      } else {
+        await api.removeWishlist(post.id);
+      }
+      if (!mounted) return;
+      setState(() => _post = post.withWishlisted(next));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(ApiError.from(e).message)));
+    }
   }
 
   /// 판매자에게 쪽지 보내기. 기존 대화방이 있으면 서버가 그 방을 돌려준다.
@@ -313,9 +327,13 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       row = Row(
         children: [
           OutlinedButton.icon(
-            onPressed: () => _comingSoon('찜'),
-            icon: const Icon(Icons.favorite_border),
-            label: const Text('찜'),
+            key: const Key('toggle-wishlist'),
+            onPressed: _busy ? null : () => _run(() => _toggleWishlist(post)),
+            icon: Icon(
+              post.isWishlisted ? Icons.favorite : Icons.favorite_border,
+              color: post.isWishlisted ? Theme.of(context).colorScheme.error : null,
+            ),
+            label: Text(post.isWishlisted ? '찜됨' : '찜'),
           ),
           const SizedBox(width: 8),
           Expanded(

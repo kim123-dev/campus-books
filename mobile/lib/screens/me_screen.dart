@@ -25,6 +25,9 @@ class _MeScreenState extends ConsumerState<MeScreen> {
   ApiError? _meError;
   List<PostSummary>? _posts;
   ApiError? _postsError;
+  List<PostSummary>? _wishlist;
+  ApiError? _wishlistError;
+  int _tab = 0; // 0: 내 글, 1: 찜한 글
   late final PostEvents _events;
 
   @override
@@ -54,7 +57,24 @@ class _MeScreenState extends ConsumerState<MeScreen> {
     }
   }
 
-  Future<void> _refresh() => Future.wait([_loadMe(), _loadPosts()]);
+  Future<void> _refresh() => Future.wait([
+        _loadMe(),
+        _loadPosts(),
+        if (_tab == 1 || _wishlist != null) _loadWishlist(),
+      ]);
+
+  Future<void> _loadWishlist() async {
+    try {
+      final items = await ref.read(postApiProvider).myWishlist();
+      if (!mounted) return;
+      setState(() {
+        _wishlist = items;
+        _wishlistError = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _wishlistError = ApiError.from(e));
+    }
+  }
 
   Future<void> _loadMe() async {
     try {
@@ -99,7 +119,22 @@ class _MeScreenState extends ConsumerState<MeScreen> {
           children: [
             _profile(),
             const Divider(height: 1),
-            ..._myPosts(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: SegmentedButton<int>(
+                segments: const [
+                  ButtonSegment(value: 0, label: Text('내 글'), icon: Icon(Icons.article_outlined)),
+                  ButtonSegment(value: 1, label: Text('찜한 글'), icon: Icon(Icons.favorite_border)),
+                ],
+                selected: {_tab},
+                onSelectionChanged: (next) {
+                  final selected = next.first;
+                  setState(() => _tab = selected);
+                  if (selected == 1 && _wishlist == null) _loadWishlist();
+                },
+              ),
+            ),
+            if (_tab == 0) ..._myPosts() else ..._myWishlist(),
           ],
         ),
       ),
@@ -190,6 +225,60 @@ class _MeScreenState extends ConsumerState<MeScreen> {
             ),
         ],
       ],
+    ];
+  }
+
+  List<Widget> _myWishlist() {
+    final theme = Theme.of(context);
+    final items = _wishlist;
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Text(items == null ? '찜한 글' : '찜한 글 ${items.length}개', style: theme.textTheme.titleMedium),
+    );
+    if (items == null) {
+      return [
+        header,
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: _wishlistError == null
+              ? const Center(child: CircularProgressIndicator())
+              : Column(
+                  children: [
+                    Text(_wishlistError!.message, textAlign: TextAlign.center),
+                    TextButton(onPressed: _loadWishlist, child: const Text('다시 시도')),
+                  ],
+                ),
+        ),
+      ];
+    }
+    if (items.isEmpty) {
+      return [
+        header,
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              Text('아직 찜한 교재가 없습니다.', style: TextStyle(color: theme.colorScheme.outline)),
+              const SizedBox(height: 12),
+              FilledButton(onPressed: () => context.go('/home'), child: const Text('교재 둘러보기')),
+            ],
+          ),
+        ),
+      ];
+    }
+    final imageBase = ref.watch(dioProvider).options.baseUrl;
+    return [
+      header,
+      for (final post in items)
+        PostCard(
+          key: Key('wishlist-post-${post.id}'),
+          post: post,
+          imageBase: imageBase,
+          onTap: () async {
+            await context.push('/posts/${post.id}');
+            if (mounted) _loadWishlist();
+          },
+        ),
     ];
   }
 

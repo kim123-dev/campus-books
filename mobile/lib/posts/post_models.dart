@@ -14,6 +14,7 @@ class PostSummary {
     this.schoolId,
     required this.schoolName,
     required this.createdAt,
+    this.isWishlisted = false,
   });
 
   final int id;
@@ -31,6 +32,7 @@ class PostSummary {
   final int? schoolId;
   final String? schoolName;
   final DateTime createdAt;
+  final bool isWishlisted;
 
   factory PostSummary.fromJson(Map<String, dynamic> json) {
     final seller = json['seller'] as Map<String, dynamic>;
@@ -49,6 +51,7 @@ class PostSummary {
       schoolId: school?['id'] as int?,
       schoolName: school?['name'] as String?,
       createdAt: parseServerTime(json['created_at'] as String),
+      isWishlisted: (json['is_wishlisted'] as bool?) ?? false,
     );
   }
 }
@@ -77,12 +80,32 @@ class PostDetail extends PostSummary {
     super.schoolId,
     required super.schoolName,
     required super.createdAt,
+    super.isWishlisted,
     required this.description,
     required this.images,
   });
 
   final String? description;
   final List<PostImage> images;
+
+  PostDetail withWishlisted(bool wishlisted) => PostDetail(
+        id: id,
+        title: title,
+        bookTitle: bookTitle,
+        courseName: courseName,
+        condition: condition,
+        price: price,
+        status: status,
+        sellerId: sellerId,
+        sellerNickname: sellerNickname,
+        thumbnailUrl: thumbnailUrl,
+        schoolId: schoolId,
+        schoolName: schoolName,
+        createdAt: createdAt,
+        isWishlisted: wishlisted,
+        description: description,
+        images: images,
+      );
 
   factory PostDetail.fromJson(Map<String, dynamic> json) {
     final s = PostSummary.fromJson(json);
@@ -100,6 +123,7 @@ class PostDetail extends PostSummary {
       schoolId: s.schoolId,
       schoolName: s.schoolName,
       createdAt: s.createdAt,
+      isWishlisted: s.isWishlisted,
       description: json['description'] as String?,
       images: [
         for (final image in (json['images'] as List? ?? const []).cast<Map<String, dynamic>>())

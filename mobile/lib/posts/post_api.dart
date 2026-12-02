@@ -6,15 +6,56 @@ import 'post_models.dart';
 const postPageSize = 20;
 
 class PostQuery {
-  const PostQuery({this.q = '', this.includeSold = false});
+  const PostQuery({
+    this.q = '',
+    this.includeSold = false,
+    this.status,
+    this.courseName,
+    this.minPrice,
+    this.maxPrice,
+    this.sort,
+  });
 
   final String q;
 
   /// 판매 완료 글도 볼지. 기본은 숨김(웹 홈과 같음).
   final bool includeSold;
+  final String? status;
+  final String? courseName;
+  final int? minPrice;
+  final int? maxPrice;
+  final String? sort;
 
-  PostQuery copyWith({String? q, bool? includeSold}) =>
-      PostQuery(q: q ?? this.q, includeSold: includeSold ?? this.includeSold);
+  bool get hasAdvancedFilters =>
+      (status != null && status!.isNotEmpty) ||
+      (courseName != null && courseName!.trim().isNotEmpty) ||
+      minPrice != null ||
+      maxPrice != null ||
+      (sort != null && sort!.isNotEmpty && sort != 'latest');
+
+  PostQuery copyWith({
+    String? q,
+    bool? includeSold,
+    String? status,
+    bool clearStatus = false,
+    String? courseName,
+    bool clearCourseName = false,
+    int? minPrice,
+    bool clearMinPrice = false,
+    int? maxPrice,
+    bool clearMaxPrice = false,
+    String? sort,
+    bool clearSort = false,
+  }) =>
+      PostQuery(
+        q: q ?? this.q,
+        includeSold: includeSold ?? this.includeSold,
+        status: clearStatus ? null : (status ?? this.status),
+        courseName: clearCourseName ? null : (courseName ?? this.courseName),
+        minPrice: clearMinPrice ? null : (minPrice ?? this.minPrice),
+        maxPrice: clearMaxPrice ? null : (maxPrice ?? this.maxPrice),
+        sort: clearSort ? null : (sort ?? this.sort),
+      );
 }
 
 class PostApi {
@@ -27,6 +68,11 @@ class PostApi {
     final response = await dio.get<dynamic>('/posts', queryParameters: {
       if (query.q.trim().isNotEmpty) 'q': query.q.trim(),
       'include_sold': query.includeSold,
+      if (query.status != null && query.status!.isNotEmpty) 'status': query.status,
+      if (query.courseName != null && query.courseName!.trim().isNotEmpty) 'course_name': query.courseName!.trim(),
+      if (query.minPrice != null) 'min_price': query.minPrice,
+      if (query.maxPrice != null) 'max_price': query.maxPrice,
+      if (query.sort != null && query.sort!.isNotEmpty) 'sort': query.sort,
       'page': page,
       'size': postPageSize,
     });
@@ -92,4 +138,23 @@ class PostApi {
 
   /// DELETE /posts/{id}
   Future<void> delete(int id) => dio.delete<dynamic>('/posts/$id');
+
+  /// POST /posts/{id}/wishlist. 찜 추가.
+  Future<void> addWishlist(int id) => dio.post<dynamic>('/posts/$id/wishlist');
+
+  /// DELETE /posts/{id}/wishlist. 찜 해제.
+  Future<void> removeWishlist(int id) => dio.delete<dynamic>('/posts/$id/wishlist');
+
+  /// GET /users/me/wishlist. 내가 찜한 글 목록.
+  Future<List<PostSummary>> myWishlist() async {
+    final items = <PostSummary>[];
+    final seen = <int>{};
+    for (var page = 1; page <= 20; page++) {
+      final response = await dio.get<dynamic>('/users/me/wishlist', queryParameters: {'page': page, 'size': 100});
+      final result = PostPage.fromJson(response.data as Map<String, dynamic>);
+      items.addAll(result.items.where((post) => seen.add(post.id)));
+      if (result.items.isEmpty || items.length >= result.total) break;
+    }
+    return items;
+  }
 }
