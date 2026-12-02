@@ -267,18 +267,30 @@ function bindMobileKeyboard() {
   const fitHeight = () => {
     if (viewport && mobileQuery.matches) {
       root.style.setProperty("--chat-viewport-height", `${Math.round(viewport.height)}px`);
-      // iOS는 입력창을 보이게 하려고 페이지를 밀어 올린다. 높이를 맞췄으니 원래 위치로 되돌린다.
+      // iOS Safari는 키보드가 열릴 때 visualViewport.offsetTop을 밀어 올린다. top을 함께 맞춰 화면 밖으로 날아가지 않게 한다.
+      root.style.setProperty("--chat-viewport-top", `${Math.max(0, Math.round(viewport.offsetTop))}px`);
       if (window.scrollY !== 0) window.scrollTo(0, 0);
     } else {
       root.style.removeProperty("--chat-viewport-height");
+      root.style.removeProperty("--chat-viewport-top");
     }
   };
   viewport?.addEventListener("resize", fitHeight);
+  viewport?.addEventListener("scroll", fitHeight);
   mobileQuery.addEventListener("change", fitHeight);
   fitHeight();
 
-  textarea.addEventListener("focus", () => document.body.classList.toggle("is-typing", mobileQuery.matches));
-  textarea.addEventListener("blur", () => document.body.classList.remove("is-typing"));
+  textarea.addEventListener("focus", () => {
+    document.body.classList.toggle("is-typing", mobileQuery.matches);
+    // iOS 키보드 애니메이션 직후 위치가 틀어지는 경우를 잡아 주기 위해 한 번 더 맞춘다.
+    fitHeight();
+    window.setTimeout(fitHeight, 120);
+    window.setTimeout(fitHeight, 320);
+  });
+  textarea.addEventListener("blur", () => {
+    document.body.classList.remove("is-typing");
+    window.setTimeout(fitHeight, 120);
+  });
 
   const keepTextareaFocus = (event) => {
     if (document.activeElement === textarea) event.preventDefault();
