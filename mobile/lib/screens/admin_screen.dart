@@ -688,6 +688,8 @@ class _SchoolsAndLogsTab extends ConsumerStatefulWidget {
 }
 
 class _SchoolsAndLogsTabState extends ConsumerState<_SchoolsAndLogsTab> {
+  int _section = 0; // 0: 학교, 1: 재가입 차단, 2: 관리 기록
+  final _schoolSearch = TextEditingController();
   final _schoolName = TextEditingController();
   final _unbanEmail = TextEditingController();
   final _unbanReason = TextEditingController();
@@ -705,6 +707,7 @@ class _SchoolsAndLogsTabState extends ConsumerState<_SchoolsAndLogsTab> {
 
   @override
   void dispose() {
+    _schoolSearch.dispose();
     _schoolName.dispose();
     _unbanEmail.dispose();
     _unbanReason.dispose();
@@ -765,70 +768,148 @@ class _SchoolsAndLogsTabState extends ConsumerState<_SchoolsAndLogsTab> {
     if (_loading) return const LoadingView();
     if (_error != null) return ErrorView(message: _error!, onRetry: _load);
     final api = ref.read(adminApiProvider);
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text('학교 관리', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _schoolName,
-                  decoration: const InputDecoration(hintText: '새 학교 이름', isDense: true),
-                  onSubmitted: (_) => _addSchool(),
-                ),
-              ),
-              const SizedBox(width: 8),
-              FilledButton(onPressed: _addSchool, child: const Text('추가')),
-            ],
-          ),
-          const SizedBox(height: 8),
-          for (final s in _schools)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('${s['name']}'),
-              value: s['is_active'] == true,
-              onChanged: (next) async {
-                await api.updateSchool(s['id'] as int, isActive: next);
-                _load();
-              },
+    final query = _schoolSearch.text.trim().toLowerCase();
+    final filteredSchools = query.isEmpty
+        ? _schools
+        : _schools.where((s) => '${s['name']}'.toLowerCase().contains(query)).toList();
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+          child: SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<int>(
+              segments: [
+                ButtonSegment(value: 0, label: Text('학교 (${_schools.length})')),
+                ButtonSegment(value: 1, label: Text('차단 (${_bans.length})')),
+                ButtonSegment(value: 2, label: Text('기록 (${_actions.length})')),
+              ],
+              selected: {_section},
+              onSelectionChanged: (next) => setState(() => _section = next.first),
             ),
-          const Divider(height: 24),
-          Text('재가입 차단 관리 (${_bans.length}건)', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _unbanEmail,
-            decoration: const InputDecoration(hintText: '해제할 이메일', isDense: true),
           ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _unbanReason,
-                  decoration: const InputDecoration(hintText: '해제 사유 (필수)', isDense: true),
-                  onSubmitted: (_) => _submitUnban(),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: switch (_section) {
+              0 => Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                      child: Column(
+                        children: [
+                          TextField(
+                            controller: _schoolSearch,
+                            decoration: InputDecoration(
+                              hintText: '학교 이름 검색 (${filteredSchools.length}개)',
+                              prefixIcon: const Icon(Icons.search, size: 18),
+                              isDense: true,
+                              suffixIcon: _schoolSearch.text.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      icon: const Icon(Icons.clear, size: 18),
+                                      onPressed: () => setState(() => _schoolSearch.clear()),
+                                    ),
+                            ),
+                            onChanged: (_) => setState(() {}),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _schoolName,
+                                  decoration: const InputDecoration(hintText: '새 학교 이름 추가', isDense: true),
+                                  onSubmitted: (_) => _addSchool(),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              FilledButton(onPressed: _addSchool, child: const Text('추가')),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: ListView.separated(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        itemCount: filteredSchools.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final s = filteredSchools[index];
+                          return SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            dense: true,
+                            title: Text('${s['name']}'),
+                            value: s['is_active'] == true,
+                            onChanged: (next) async {
+                              await api.updateSchool(s['id'] as int, isActive: next);
+                              _load();
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton(onPressed: _submitUnban, child: const Text('차단 해제')),
-            ],
+              1 => ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Text('재가입 차단 해제', style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _unbanEmail,
+                      decoration: const InputDecoration(hintText: '해제할 이메일', isDense: true),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _unbanReason,
+                            decoration: const InputDecoration(hintText: '해제 사유 (필수)', isDense: true),
+                            onSubmitted: (_) => _submitUnban(),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton(onPressed: _submitUnban, child: const Text('차단 해제')),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    if (_bans.isEmpty)
+                      const Center(child: Text('재가입 차단 이력이 없습니다.'))
+                    else
+                      for (final b in _bans)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: Text('${b['reason'] ?? '(사유 없음)'}'),
+                          subtitle: Text('${b['created_at']}'),
+                        ),
+                  ],
+                ),
+              _ => _actions.isEmpty
+                  ? const Center(child: Text('최근 관리 기록이 없습니다.'))
+                  : ListView.separated(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: _actions.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final a = _actions[index];
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: Text('${a['action']} (${a['target_type']} #${a['target_id']})'),
+                          subtitle: Text('${a['reason'] ?? '(사유 없음)'}'),
+                        );
+                      },
+                    ),
+            },
           ),
-          const Divider(height: 24),
-          Text('최근 관리 기록', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          for (final a in _actions.take(20))
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: Text('${a['action']} (${a['target_type']} #${a['target_id']})'),
-              subtitle: Text('${a['reason'] ?? '(사유 없음)'}'),
-            ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
