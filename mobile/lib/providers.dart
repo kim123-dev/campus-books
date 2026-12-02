@@ -8,6 +8,7 @@ import 'api/api_client.dart';
 import 'api/token_storage.dart';
 import 'auth/auth_service.dart';
 import 'chat/chat_api.dart';
+import 'chat/realtime_client.dart';
 import 'config.dart';
 import 'local_prefs.dart';
 import 'photos/photo_service.dart';
@@ -42,6 +43,15 @@ final localPrefsProvider = Provider<LocalPrefs>((ref) {
 });
 
 final chatApiProvider = Provider<ChatApi>((ref) => ChatApi(ref.watch(dioProvider)));
+
+final realtimeClientProvider = Provider<RealtimeClient>((ref) {
+  final client = RealtimeClient(
+    dio: ref.watch(dioProvider),
+    session: ref.watch(sessionProvider),
+  );
+  ref.onDispose(client.dispose);
+  return client;
+});
 
 /// 하단 쪽지 탭에 보여줄 안 읽은 쪽지 수. 로그아웃되면 0으로 비운다.
 class UnreadCountController extends ValueNotifier<int> {

@@ -43,15 +43,26 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   bool _polling = false;
   String? _error;
   Timer? _pollTimer;
+  StreamSubscription<Map<String, dynamic>>? _sseSub;
 
   @override
   void initState() {
     super.initState();
     _loadInitial();
+    final realtime = ref.read(realtimeClientProvider)..start();
+    _sseSub = realtime.events.listen((event) {
+      if (!mounted) return;
+      final cid = event['conversation_id'];
+      if (cid == null || cid == widget.conversationId) {
+        _pollNew();
+        _loadOffer();
+      }
+    });
   }
 
   @override
   void dispose() {
+    _sseSub?.cancel();
     _pollTimer?.cancel();
     _scroll.dispose();
     _input.dispose();

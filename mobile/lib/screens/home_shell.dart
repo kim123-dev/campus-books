@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,12 +17,25 @@ class HomeShell extends ConsumerStatefulWidget {
 }
 
 class _HomeShellState extends ConsumerState<HomeShell> {
+  StreamSubscription<Map<String, dynamic>>? _sseSub;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(unreadCountProvider).refresh();
+      if (!mounted) return;
+      ref.read(unreadCountProvider).refresh();
+      final realtime = ref.read(realtimeClientProvider)..start();
+      _sseSub = realtime.events.listen((_) {
+        if (mounted) ref.read(unreadCountProvider).refresh();
+      });
     });
+  }
+
+  @override
+  void dispose() {
+    _sseSub?.cancel();
+    super.dispose();
   }
 
   @override
