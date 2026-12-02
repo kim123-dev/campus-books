@@ -7,6 +7,7 @@ import '../posts/post_card.dart';
 import '../posts/post_events.dart';
 import '../posts/post_feed.dart';
 import '../providers.dart';
+import '../widgets/skeletons.dart';
 import '../widgets/state_views.dart';
 
 /// 홈: 검색, 판매 완료 보기, 글 목록(무한 스크롤, 당겨서 새로고침). 로그인하지 않아도 볼 수 있다(웹과 같음).
@@ -210,7 +211,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget _body(String imageBase) {
     final feed = _feed;
     // 첫 페이지를 받는 중(검색을 바꾼 직후 포함)
-    if (!feed.loaded && feed.loading) return const LoadingView();
+    if (!feed.loaded && feed.loading) return const PostListSkeleton();
     if (!feed.loaded && feed.error != null) {
       return ErrorView(message: feed.error!.message, onRetry: feed.refresh);
     }

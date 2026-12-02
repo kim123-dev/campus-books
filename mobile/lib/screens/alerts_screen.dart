@@ -7,6 +7,7 @@ import '../posts/post_card.dart';
 import '../posts/post_format.dart';
 import '../posts/post_models.dart';
 import '../providers.dart';
+import '../widgets/skeletons.dart';
 import '../widgets/state_views.dart';
 
 /// 알림 화면: 찾는 교재 알림과 안 쓴 거래 후기 알림을 시간순으로 섞어 보여준다.
@@ -87,7 +88,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
       body: RefreshIndicator(
         onRefresh: _load,
         child: _loading
-            ? const LoadingView()
+            ? const PostListSkeleton(count: 4)
             : _error != null
                 ? ErrorView(message: _error!, onRetry: _load)
                 : _rows.isEmpty

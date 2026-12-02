@@ -7,6 +7,7 @@ import '../chat/chat_api.dart';
 import '../chat/chat_models.dart';
 import '../posts/post_format.dart';
 import '../providers.dart';
+import '../widgets/skeletons.dart';
 import '../widgets/state_views.dart';
 
 /// 쪽지함(내 대화방 목록). 최신 메시지순으로 보여주고 당겨서 새로고침할 수 있다.
@@ -118,7 +119,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
   }
 
   Widget _buildBody() {
-    if (_loading) return const LoadingView();
+    if (_loading) return const PostListSkeleton(count: 4);
     if (_error != null) {
       return ErrorView(message: _error!, onRetry: () => _load(reset: true));
     }

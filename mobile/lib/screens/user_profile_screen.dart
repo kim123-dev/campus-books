@@ -7,6 +7,7 @@ import '../posts/post_card.dart';
 import '../posts/post_format.dart';
 import '../posts/post_models.dart';
 import '../providers.dart';
+import '../widgets/skeletons.dart';
 import '../widgets/state_views.dart';
 
 /// 판매자 프로필: 닉네임·재학생 인증 배지·매너 학점(4.5 만점)·판매 중인 글·받은 거래 후기.
@@ -72,7 +73,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
       body: RefreshIndicator(
         onRefresh: _load,
         child: _loading
-            ? const LoadingView()
+            ? const DetailSkeleton()
             : _error != null
                 ? ErrorView(message: _error!, onRetry: _load)
                 : _content(profile!),

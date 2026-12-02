@@ -10,6 +10,7 @@ import '../posts/post_events.dart';
 import '../posts/post_format.dart';
 import '../posts/post_models.dart';
 import '../providers.dart';
+import '../widgets/skeletons.dart';
 import '../widgets/state_views.dart';
 import 'photo_viewer_screen.dart';
 
@@ -155,7 +156,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       body: post != null
           ? RefreshIndicator(onRefresh: _load, child: _content(post))
           : _loading
-              ? const LoadingView()
+              ? const DetailSkeleton()
               : _error?.status == 404
                   ? MessageView(
                       icon: Icons.search_off,
