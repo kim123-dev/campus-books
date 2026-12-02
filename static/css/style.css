@@ -5397,6 +5397,7 @@ a.button {
   display: flex;
   flex-direction: column;
   gap: 18px;
+  padding-top: 22px;
   pointer-events: none;
 }
 
@@ -5405,19 +5406,43 @@ a.button {
 }
 
 .skeleton-form__title {
-  width: 140px;
+  width: 124px;
   height: 26px;
+  margin-bottom: 4px;
 }
 
 .skeleton-form__field {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
 .skeleton-form__label {
-  width: 90px;
+  width: 72px;
   height: 14px;
+}
+
+.skeleton-form__label--sm {
+  width: 44px;
+}
+
+.skeleton-form__label--wide {
+  width: 164px;
+}
+
+.skeleton-form__isbn {
+  display: flex;
+  gap: 8px;
+}
+
+.skeleton-form__isbn .skeleton-form__input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.skeleton-form__isbn-btn {
+  flex: 0 0 72px;
+  height: 44px;
 }
 
 .skeleton-form__input {
@@ -5425,18 +5450,34 @@ a.button {
   height: 44px;
 }
 
+.skeleton-form__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.skeleton-form__chip {
+  width: 78px;
+  height: 34px;
+  border-radius: var(--radius-pill);
+}
+
 .skeleton-form__textarea {
   width: 100%;
-  height: 120px;
+  height: 136px;
 }
 
 .skeleton-form__actions {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   margin-top: 4px;
 }
 
 .skeleton-form__btn {
   width: 96px;
   height: 44px;
+}
+
+.skeleton-form__btn--sub {
+  width: 72px;
 }
