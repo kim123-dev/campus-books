@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.core.exceptions import BannedEmailError
 from app.core.security import ALGORITHM, create_access_token, hash_password
-from app.models import OAuthAccount, User
+from app.models import OAuthAccount, User, UserRole
 from app.services import email_ban_service
 
 STATE_EXPIRE_MINUTES = 10
@@ -207,6 +207,9 @@ def resolve_or_create_user(db: Session, profile: OAuthProfile) -> tuple[User, st
             raise BannedEmailError()
         existing = db.scalar(select(User).where(func.lower(User.email) == profile.email.lower()))
         if existing is not None:
+            # 관리자 계정은 보안상 Google OAuth만 자동 연결을 허용한다(카카오로 관리자 계정 연결 금지).
+            if existing.role == UserRole.ADMIN and profile.provider != "google":
+                raise BannedEmailError()
             db.add(
                 OAuthAccount(
                     user_id=existing.id,
@@ -241,6 +244,11 @@ def resolve_or_create_user(db: Session, profile: OAuthProfile) -> tuple[User, st
     db.commit()
     db.refresh(user)
     return user, create_access_token(user.id, user.password_hash)
+
+
+def has_oauth_account(db: Session, user_id: int) -> bool:
+    """사용자에게 연결된 OAuth 계정이 하나 이상 있는지 확인한다."""
+    return db.scalar(select(OAuthAccount.id).where(OAuthAccount.user_id == user_id).limit(1)) is not None
 
 
 def delete_for_user(db: Session, user_id: int) -> None:

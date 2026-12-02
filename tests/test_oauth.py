@@ -142,3 +142,37 @@ def test_oauth_callback_rejects_tampered_state_and_banned_email(
     res = client.get(f"/auth/oauth/google/callback?code=x&state={state}", follow_redirects=False)
     assert res.status_code == 302
     assert "oauth_error=banned" in res.headers["location"]
+
+
+def test_admin_linked_to_google_blocks_password_login(
+    client: TestClient, oauth_enabled, db_session, monkeypatch
+) -> None:
+    from app.models import User, UserRole
+    from app.core.security import hash_password
+
+    admin = User(email="admin@gmail.com", password_hash=hash_password("AdminPass123!"), nickname="관리자님", role=UserRole.ADMIN)
+    db_session.add(admin)
+    db_session.commit()
+
+    # Google OAuth 연결 전에는 비밀번호 로그인 가능
+    assert client.post("/auth/login", data={"username": "admin@gmail.com", "password": "AdminPass123!"}).status_code == 200
+
+    # Google OAuth로 로그인하면 기존 관리자 계정에 연결된다.
+    async def fake_google(provider: str, code: str, redirect_uri: str, settings=None):
+        return oauth_service.OAuthProfile(
+            provider="google",
+            provider_user_id="g-admin-1",
+            email="admin@gmail.com",
+            email_verified=True,
+            nickname="관리자님",
+        )
+
+    monkeypatch.setattr(oauth_service, "exchange_code_for_profile", fake_google)
+    state = oauth_service.create_state("google", "/static/admin-dashboard.html")
+    res = client.get(f"/auth/oauth/google/callback?code=ok&state={state}", follow_redirects=False)
+    assert res.status_code == 302
+    token = parse_qs(urlparse(res.headers["location"]).fragment)["oauth_token"][0]
+    assert client.get("/users/me", headers={"Authorization": f"Bearer {token}"}).json()["role"] == "ADMIN"
+
+    # Google OAuth가 연결된 이후에는 비밀번호 로그인이 차단(401)된다.
+    assert client.post("/auth/login", data={"username": "admin@gmail.com", "password": "AdminPass123!"}).status_code == 401
