@@ -119,6 +119,8 @@ class _MeScreenState extends ConsumerState<MeScreen> {
           children: [
             _profile(),
             const Divider(height: 1),
+            _themeSelector(),
+            const Divider(height: 1),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: SegmentedButton<int>(
@@ -158,6 +160,36 @@ class _MeScreenState extends ConsumerState<MeScreen> {
           : _meError != null
               ? Text(_meError!.message)
               : const Center(child: CircularProgressIndicator()),
+    );
+  }
+
+  Widget _themeSelector() {
+    final controller = ref.watch(themeModeProvider);
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: controller,
+      builder: (context, mode, _) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('화면 테마', style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<ThemeMode>(
+                key: const Key('theme-selector'),
+                segments: const [
+                  ButtonSegment(value: ThemeMode.system, label: Text('시스템')),
+                  ButtonSegment(value: ThemeMode.light, label: Text('라이트')),
+                  ButtonSegment(value: ThemeMode.dark, label: Text('다크')),
+                ],
+                selected: {mode},
+                onSelectionChanged: (next) => controller.setMode(next.first),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'api/api_client.dart';
@@ -88,4 +89,54 @@ final postEventsProvider = Provider<PostEvents>((ref) {
   final events = PostEvents();
   ref.onDispose(events.dispose);
   return events;
+});
+
+/// 앱 화면 테마(시스템·라이트·다크). 선택값을 기기에 저장해 다음 실행에도 유지한다.
+class ThemeModeController extends ValueNotifier<ThemeMode> {
+  ThemeModeController({ThemeMode initial = ThemeMode.system, this.onPersist}) : super(initial);
+
+  static const storageKey = 'campus_books.theme_mode';
+  final Future<void> Function(String value)? onPersist;
+
+  static ThemeMode parse(String? raw) => switch (raw) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      };
+
+  static String serialize(ThemeMode mode) => switch (mode) {
+        ThemeMode.light => 'light',
+        ThemeMode.dark => 'dark',
+        ThemeMode.system => 'system',
+      };
+
+  Future<void> setMode(ThemeMode mode) async {
+    if (value == mode) return;
+    value = mode;
+    try {
+      await onPersist?.call(serialize(mode));
+    } catch (_) {
+      // 저장이 실패해도 현재 세션의 테마 전환은 유지한다.
+    }
+  }
+
+  /// 홈 상단 아이콘용 라이트 ↔ 다크 빠른 전환.
+  Future<void> toggle(Brightness currentBrightness) {
+    return setMode(currentBrightness == Brightness.dark ? ThemeMode.light : ThemeMode.dark);
+  }
+}
+
+Future<ThemeMode> loadSavedThemeMode([FlutterSecureStorage? storage]) async {
+  try {
+    final s = storage ?? const FlutterSecureStorage();
+    return ThemeModeController.parse(await s.read(key: ThemeModeController.storageKey));
+  } catch (_) {
+    return ThemeMode.system;
+  }
+}
+
+final themeModeProvider = Provider<ThemeModeController>((ref) {
+  final controller = ThemeModeController();
+  ref.onDispose(controller.dispose);
+  return controller;
 });

@@ -73,6 +73,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       appBar: AppBar(
         title: const Text('캠퍼스북스'),
         actions: [
+          Builder(
+            builder: (context) {
+              final isDark = Theme.of(context).brightness == Brightness.dark;
+              return IconButton(
+                key: const Key('toggle-theme'),
+                tooltip: isDark ? '라이트 모드로 전환' : '다크 모드로 전환',
+                onPressed: () => ref.read(themeModeProvider).toggle(Theme.of(context).brightness),
+                icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+              );
+            },
+          ),
           ListenableBuilder(
             listenable: _feed,
             builder: (context, _) => IconButton(
