@@ -96,6 +96,10 @@ void main() {
   });
 
   testWidgets('내 정보에서 학교·본인 확인 질문·비밀번호를 변경할 수 있다', (tester) async {
+    tester.view.devicePixelRatio = 2;
+    tester.view.physicalSize = const Size(900, 2600);
+    addTearDown(tester.view.reset);
+
     final session = Session(signedIn: true);
     final api = FakeApi({
       '/users/me': (_) => jsonBody(200, {

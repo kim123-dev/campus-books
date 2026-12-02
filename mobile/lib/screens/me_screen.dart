@@ -25,6 +25,7 @@ const _statusOrder = ['ON_SALE', 'RESERVED', 'SOLD'];
 
 class _MeScreenState extends ConsumerState<MeScreen> {
   Map<String, dynamic>? _me;
+  Map<String, dynamic>? _publicProfile;
   ApiError? _meError;
   List<PostSummary>? _posts;
   ApiError? _postsError;
@@ -83,12 +84,27 @@ class _MeScreenState extends ConsumerState<MeScreen> {
     try {
       final response = await ref.read(dioProvider).get<dynamic>('/users/me');
       if (!mounted) return;
+      final me = response.data as Map<String, dynamic>;
       setState(() {
-        _me = response.data as Map<String, dynamic>;
+        _me = me;
         _meError = null;
       });
+      final id = me['id'];
+      if (id is int) _loadPublicProfile(id);
     } catch (e) {
       if (mounted) setState(() => _meError = ApiError.from(e));
+    }
+  }
+
+  /// 매너 학점과 좋아요/아쉬워요 통계를 프로필 카드에 표시한다.
+  Future<void> _loadPublicProfile(int userId) async {
+    try {
+      final res = await ref.read(dioProvider).get<dynamic>('/users/$userId/profile');
+      if (mounted && res.data is Map) {
+        setState(() => _publicProfile = (res.data as Map).cast<String, dynamic>());
+      }
+    } catch (_) {
+      // 보조 정보라 실패해도 내 정보 화면은 그대로 표시
     }
   }
 
@@ -121,31 +137,35 @@ class _MeScreenState extends ConsumerState<MeScreen> {
           onRefresh: _refresh,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: const EdgeInsets.only(bottom: 28),
             children: [
               _profile(),
-              if (_me != null) _accountActions(_me!, lang),
-              const Divider(height: 1),
-              _themeSelector(lang),
-              const Divider(height: 1),
-              _langSelector(localeCtrl, lang),
-              const Divider(height: 1),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                child: SegmentedButton<int>(
-                  segments: [
-                    ButtonSegment(value: 0, label: Text(tr(lang, 'me.my_posts')), icon: const Icon(Icons.article_outlined)),
-                    ButtonSegment(value: 1, label: Text(tr(lang, 'me.wishlist')), icon: const Icon(Icons.favorite_border)),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: Row(
+                  children: [
+                    _TabPillButton(
+                      label: tr(lang, 'me.my_posts'),
+                      selected: _tab == 0,
+                      onTap: () => setState(() => _tab = 0),
+                    ),
+                    const SizedBox(width: 8),
+                    _TabPillButton(
+                      label: tr(lang, 'me.wishlist'),
+                      selected: _tab == 1,
+                      onTap: () {
+                        setState(() => _tab = 1);
+                        if (_wishlist == null) _loadWishlist();
+                      },
+                    ),
                   ],
-                  selected: {_tab},
-                  onSelectionChanged: (next) {
-                    final selected = next.first;
-                    setState(() => _tab = selected);
-                    if (selected == 1 && _wishlist == null) _loadWishlist();
-                  },
                 ),
               ),
               if (_tab == 0) ..._myPosts() else ..._myWishlist(),
+              const SizedBox(height: 16),
+              if (_me != null) _accountSectionCards(_me!, lang),
+              _themeSelector(lang),
+              _langSelector(localeCtrl, lang),
             ],
           ),
         ),
@@ -155,114 +175,225 @@ class _MeScreenState extends ConsumerState<MeScreen> {
 
   Widget _profile() {
     final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     final me = _me;
+    final profile = _publicProfile;
+    String? joined;
+    final rawCreated = me?['created_at'];
+    if (rawCreated is String && rawCreated.length >= 10) {
+      joined = '${rawCreated.substring(0, 10).replaceAll('-', '.')} 가입';
+    }
+    String? mannerLine;
+    if (profile != null) {
+      final score = (profile['manner_score'] as num?)?.toDouble();
+      final grade = profile['manner_grade'] as String?;
+      final good = (profile['good_reviews'] as int?) ?? 0;
+      final bad = (profile['bad_reviews'] as int?) ?? 0;
+      if (score != null) {
+        mannerLine = '매너 학점: ${score.toStringAsFixed(1)} / 4.5${grade != null ? ' ($grade)' : ''} · 좋아요 $good · 아쉬워요 $bad';
+      }
+    }
+
     return Padding(
-      padding: const EdgeInsets.all(16),
-      child: me != null
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Material(
+        color: cs.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: cs.outlineVariant),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: me != null
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Flexible(child: Text('${me['nickname']}', style: theme.textTheme.headlineSmall)),
-                    if (me['campus_verified'] == true) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(8),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            '${me['nickname']}',
+                            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                          ),
                         ),
+                        if (me['campus_verified'] == true) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: cs.primaryContainer,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              me['campus_domain'] != null ? '재학생 인증 (${me['campus_domain']})' : '재학생 인증',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: cs.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      joined != null ? '${me['email']} · $joined' : '${me['email']}',
+                      style: theme.textTheme.bodySmall?.copyWith(color: cs.outline),
+                    ),
+                    if (mannerLine != null) ...[
+                      const SizedBox(height: 6),
+                      Text(mannerLine, style: theme.textTheme.bodyMedium),
+                    ],
+                    if (me['id'] is int) ...[
+                      const SizedBox(height: 10),
+                      GestureDetector(
+                        key: const Key('my-public-profile-link'),
+                        onTap: () => context.push('/users/${me['id']}'),
                         child: Text(
-                          me['campus_domain'] != null ? '재학생 인증 (${me['campus_domain']})' : '재학생 인증',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onPrimaryContainer,
+                          '내 공개 프로필 보기',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: cs.primary,
                             fontWeight: FontWeight.w600,
+                            decoration: TextDecoration.underline,
+                            decorationColor: cs.primary,
                           ),
                         ),
                       ),
                     ],
                   ],
-                ),
-                const SizedBox(height: 4),
-                Text('${me['email']}'),
-              ],
-            )
-          : _meError != null
-              ? Text(_meError!.message)
-              : const Center(child: CircularProgressIndicator()),
+                )
+              : _meError != null
+                  ? Text(_meError!.message)
+                  : const Center(child: CircularProgressIndicator()),
+        ),
+      ),
     );
   }
 
-  /// 계정 관리(재학생 인증·닉네임 변경·회원 탈퇴) 칩 행
-  Widget _accountActions(Map<String, dynamic> me, AppLang lang) {
+  /// 웹 내 정보 하단과 동일한 12px 둥근 보더 메뉴 카드 + 계정 설정 카드
+  Widget _accountSectionCards(Map<String, dynamic> me, AppLang lang) {
     final verified = me['campus_verified'] == true;
     final verifyEnabled = me['campus_verification_enabled'] != false;
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          if (!verified && verifyEnabled)
-            OutlinedButton.icon(
-              key: const Key('campus-verify-btn'),
-              onPressed: _openCampusVerify,
-              icon: const Icon(Icons.verified_user_outlined, size: 16),
-              label: Text(tr(lang, 'me.campus_verify')),
+    final cs = Theme.of(context).colorScheme;
+
+    Widget navCard({required Key key, required String title, required VoidCallback onTap, bool highlight = false}) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: Material(
+          color: highlight ? cs.primaryContainer : cs.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: highlight ? cs.primary : cs.outlineVariant),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: key,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: highlight ? cs.onPrimaryContainer : cs.onSurface,
+                      ),
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, size: 20, color: highlight ? cs.onPrimaryContainer : cs.outline),
+                ],
+              ),
             ),
-          OutlinedButton.icon(
-            key: const Key('edit-nickname-btn'),
-            onPressed: () => _openNicknameDialog(me['nickname'] as String? ?? ''),
-            icon: const Icon(Icons.edit_outlined, size: 16),
-            label: Text(tr(lang, 'me.edit_nickname')),
           ),
-          OutlinedButton.icon(
-            key: const Key('edit-school-btn'),
-            onPressed: _openSchoolDialog,
-            icon: const Icon(Icons.school_outlined, size: 16),
-            label: Text(tr(lang, 'me.edit_school')),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        navCard(
+          key: const Key('book-alerts-btn'),
+          title: tr(lang, 'me.book_alerts'),
+          onTap: () => context.push('/book-alerts'),
+        ),
+        navCard(
+          key: const Key('blocks-list-btn'),
+          title: tr(lang, 'me.blocks'),
+          onTap: () => context.push('/blocks'),
+        ),
+        if (!verified && verifyEnabled)
+          navCard(
+            key: const Key('campus-verify-btn'),
+            title: tr(lang, 'me.campus_verify'),
+            onTap: _openCampusVerify,
           ),
-          OutlinedButton.icon(
-            key: const Key('edit-password-btn'),
-            onPressed: _openPasswordDialog,
-            icon: const Icon(Icons.lock_outline, size: 16),
-            label: Text(tr(lang, 'me.edit_password')),
+        if (me['role'] == 'ADMIN')
+          navCard(
+            key: const Key('open-admin-btn'),
+            title: tr(lang, 'me.admin'),
+            onTap: () => context.push('/admin'),
+            highlight: true,
           ),
-          OutlinedButton.icon(
-            key: const Key('edit-question-btn'),
-            onPressed: _openSecurityQuestionDialog,
-            icon: const Icon(Icons.help_outline, size: 16),
-            label: Text(tr(lang, 'me.edit_question')),
-          ),
-          OutlinedButton.icon(
-            key: const Key('blocks-list-btn'),
-            onPressed: () => context.push('/blocks'),
-            icon: const Icon(Icons.block_outlined, size: 16),
-            label: Text(tr(lang, 'me.blocks')),
-          ),
-          OutlinedButton.icon(
-            key: const Key('book-alerts-btn'),
-            onPressed: () => context.push('/book-alerts'),
-            icon: const Icon(Icons.notifications_active_outlined, size: 16),
-            label: Text(tr(lang, 'me.book_alerts')),
-          ),
-          if (me['role'] == 'ADMIN')
-            FilledButton.tonalIcon(
-              key: const Key('open-admin-btn'),
-              onPressed: () => context.push('/admin'),
-              icon: const Icon(Icons.admin_panel_settings_outlined, size: 16),
-              label: Text(tr(lang, 'me.admin')),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Material(
+            color: cs.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: cs.outlineVariant),
             ),
-          TextButton(
-            key: const Key('withdraw-btn'),
-            onPressed: _openWithdrawDialog,
-            style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
-            child: Text(tr(lang, 'me.withdraw')),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('계정 설정', style: Theme.of(context).textTheme.titleSmall),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        key: const Key('edit-nickname-btn'),
+                        onPressed: () => _openNicknameDialog(me['nickname'] as String? ?? ''),
+                        icon: const Icon(Icons.edit_outlined, size: 16),
+                        label: Text(tr(lang, 'me.edit_nickname')),
+                      ),
+                      OutlinedButton.icon(
+                        key: const Key('edit-school-btn'),
+                        onPressed: _openSchoolDialog,
+                        icon: const Icon(Icons.school_outlined, size: 16),
+                        label: Text(tr(lang, 'me.edit_school')),
+                      ),
+                      OutlinedButton.icon(
+                        key: const Key('edit-password-btn'),
+                        onPressed: _openPasswordDialog,
+                        icon: const Icon(Icons.lock_outline, size: 16),
+                        label: Text(tr(lang, 'me.edit_password')),
+                      ),
+                      OutlinedButton.icon(
+                        key: const Key('edit-question-btn'),
+                        onPressed: _openSecurityQuestionDialog,
+                        icon: const Icon(Icons.help_outline, size: 16),
+                        label: Text(tr(lang, 'me.edit_question')),
+                      ),
+                      TextButton(
+                        key: const Key('withdraw-btn'),
+                        onPressed: _openWithdrawDialog,
+                        style: TextButton.styleFrom(foregroundColor: cs.error),
+                        child: Text(tr(lang, 'me.withdraw')),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -548,6 +679,41 @@ class _MeScreenState extends ConsumerState<MeScreen> {
           child: Text('삭제', style: TextStyle(color: Theme.of(context).colorScheme.error)),
         ),
       ],
+    );
+  }
+}
+
+/// 웹 내 정보의 "내 글 / 찜 목록" 탭 알약 버튼
+class _TabPillButton extends StatelessWidget {
+  const _TabPillButton({required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: selected ? cs.primary : cs.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(color: selected ? cs.primary : cs.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: selected ? cs.onPrimary : cs.onSurface,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -54,6 +54,9 @@ void main() {
     await settle(tester);
 
     expect(buildDarkTheme().brightness, Brightness.dark);
+    await tester.scrollUntilVisible(find.text('다크'), 200);
+    await tester.ensureVisible(find.text('다크'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('다크'));
     await tester.pumpAndSettle();
     expect(themeCtrl.value, ThemeMode.dark);

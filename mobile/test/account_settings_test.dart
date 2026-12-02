@@ -48,6 +48,10 @@ void main() {
   });
 
   testWidgets('내 정보에서 대학 이메일 인증과 닉네임 변경, 회원 탈퇴를 수행할 수 있다', (tester) async {
+    tester.view.devicePixelRatio = 2;
+    tester.view.physicalSize = const Size(900, 2600);
+    addTearDown(tester.view.reset);
+
     var verified = false;
     var nickname = '옛닉네임';
     final session = Session(signedIn: true);
