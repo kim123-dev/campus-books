@@ -156,6 +156,13 @@ function renderDetail(post) {
       ),
     );
   }
+  if (post.trade_option) {
+    const methods = [];
+    if (post.trade_option.direct_trade) methods.push(t("form.trade_direct"));
+    if (post.trade_option.parcel_trade) methods.push(t("form.trade_parcel"));
+    if (methods.length > 0) addInfo(t("field.trade_method"), methods.join(" · "));
+    if (post.trade_option.meet_place) addInfo(t("field.meet_place"), post.trade_option.meet_place);
+  }
   // 판매자 이름을 누르면 프로필(매너 학점·받은 후기)로 간다.
   // 이름 옆에 매너 학점을 붙여, 프로필에 들어가지 않아도 어떤 판매자인지 보이게 한다.
   // 서버는 상세 조회에서만 학점을 준다. 상태 변경 응답으로 다시 그릴 때는 처음 받은 값을 그대로 쓴다.

@@ -31,3 +31,40 @@ def test_post_tags_create_read_update_and_dedup(
     # 허용되지 않은 태그는 422
     bad = client.patch(f"/posts/{created['id']}", json={"tags": ["UNKNOWN_TAG"]}, headers=auth_headers)
     assert bad.status_code == 422
+
+
+def test_post_trade_option_create_read_update_and_clear(
+    client: TestClient, auth_headers: dict, create_post
+) -> None:
+    created = create_post(
+        auth_headers,
+        title="거래방식 테스트 교재",
+        trade_option={"direct_trade": True, "parcel_trade": True, "meet_place": "  중앙도서관 1층  "},
+    )
+    assert created["trade_option"] == {
+        "direct_trade": True,
+        "parcel_trade": True,
+        "meet_place": "중앙도서관 1층",
+    }
+
+    detail = client.get(f"/posts/{created['id']}").json()
+    assert detail["trade_option"] == {
+        "direct_trade": True,
+        "parcel_trade": True,
+        "meet_place": "중앙도서관 1층",
+    }
+
+    updated = client.patch(
+        f"/posts/{created['id']}",
+        json={"trade_option": {"direct_trade": False, "parcel_trade": True, "meet_place": "   "}},
+        headers=auth_headers,
+    )
+    assert updated.status_code == 200
+    assert updated.json()["trade_option"] == {
+        "direct_trade": False,
+        "parcel_trade": True,
+        "meet_place": None,
+    }
+
+    cleared = client.patch(f"/posts/{created['id']}", json={"trade_option": None}, headers=auth_headers)
+    assert cleared.status_code == 200 and cleared.json()["trade_option"] is None

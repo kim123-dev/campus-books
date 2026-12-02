@@ -165,6 +165,26 @@
             </div>
           </fieldset>
 
+          <fieldset class="field tag-fieldset">
+            <legend class="tag-fieldset__legend" data-i18n="field.trade_method">거래 방식 (선택)</legend>
+            <div class="tag-chips">
+              <label class="tag-chip"><input type="checkbox" id="trade-direct" name="direct_trade" checked /><span data-i18n="form.trade_direct">직거래</span></label>
+              <label class="tag-chip"><input type="checkbox" id="trade-parcel" name="parcel_trade" /><span data-i18n="form.trade_parcel">택배</span></label>
+            </div>
+          </fieldset>
+
+          <div class="field">
+            <label for="meet_place" data-i18n="field.meet_place">희망 거래 장소 (선택)</label>
+            <input
+              id="meet_place"
+              name="meet_place"
+              type="text"
+              maxlength="100"
+              placeholder="예: 중앙도서관 1층, 공학관 앞"
+              data-i18n-attr="placeholder:form.meet_place_placeholder"
+            />
+          </div>
+
           <div class="field">
             <label for="description" data-i18n="field.description_optional">설명 (선택)</label>
             <textarea id="description" name="description" rows="8" maxlength="2000"></textarea>

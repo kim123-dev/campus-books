@@ -57,6 +57,21 @@ def _check_open_chat_url(value: str | None) -> str | None:
     return value
 
 
+class TradeOptionSchema(BaseModel):
+    """거래 방식(직거래·택배) 및 희망 장소."""
+
+    model_config = ConfigDict(extra="forbid", from_attributes=True)
+
+    direct_trade: bool = True
+    parcel_trade: bool = False
+    meet_place: str | None = Field(default=None, max_length=100, description="직거래 희망 장소 (선택)")
+
+    @field_validator("meet_place", mode="before")
+    @classmethod
+    def clean_meet_place(cls, value: Any) -> Any:
+        return _blank_to_none(value)
+
+
 class PostCreate(BaseModel):
     """판매글 작성 요청. status는 서버가 정하므로 받지 않는다."""
 
@@ -80,6 +95,7 @@ class PostCreate(BaseModel):
         default=None, ge=1, description="학과 (선택). 선택한 학교 소속 활성 학과만 가능"
     )
     tags: list[BookTag] = Field(default_factory=list, max_length=10, description="교재 상태 체크 태그")
+    trade_option: TradeOptionSchema | None = Field(default=None, description="거래 방식·희망 장소 (선택)")
 
     @field_validator("tags")
     @classmethod
@@ -130,6 +146,7 @@ class PostUpdate(BaseModel):
         default=None, ge=1, description="학과. null을 보내면 학과 해제, 보내지 않으면 그대로(학교가 바뀌면 자동 해제)"
     )
     tags: list[BookTag] | None = Field(default=None, max_length=10, description="교재 상태 체크 태그(보내면 전체 교체)")
+    trade_option: TradeOptionSchema | None = Field(default=None, description="거래 방식·희망 장소(null이면 초기화)")
 
     @field_validator("tags")
     @classmethod
@@ -329,6 +346,8 @@ class PostDetailResponse(PostResponse):
     seller_manner: MannerSummary | None = None
     # 교재 상태 체크 태그 목록(post_tags)
     tags: list[str] = Field(default_factory=list)
+    # 거래 방식·희망 장소(post_trade_options)
+    trade_option: TradeOptionSchema | None = None
 
 
 class WishlistStatusResponse(BaseModel):

@@ -249,6 +249,18 @@ function fillForm(post) {
   for (const input of form.querySelectorAll('input[name="tags"]')) {
     input.checked = selectedTags.has(input.value);
   }
+  const directInput = document.getElementById("trade-direct");
+  const parcelInput = document.getElementById("trade-parcel");
+  const meetPlaceInput = document.getElementById("meet_place");
+  if (post.trade_option) {
+    if (directInput) directInput.checked = Boolean(post.trade_option.direct_trade);
+    if (parcelInput) parcelInput.checked = Boolean(post.trade_option.parcel_trade);
+    if (meetPlaceInput) meetPlaceInput.value = post.trade_option.meet_place ?? "";
+  } else {
+    if (directInput) directInput.checked = true;
+    if (parcelInput) parcelInput.checked = false;
+    if (meetPlaceInput) meetPlaceInput.value = "";
+  }
   selectPostSchoolAndDepartment(post.school, post.department);
   form.elements.condition.value = post.condition;
   form.elements.price.value = String(post.price);
@@ -475,6 +487,18 @@ function readPayload() {
   payload.school_id = school === "" ? emptyValue : Number(school);
   payload.department_id = dept === "" ? emptyValue : Number(dept);
   payload.tags = [...form.querySelectorAll('input[name="tags"]:checked')].map((input) => input.value);
+  const directChecked = Boolean(document.getElementById("trade-direct")?.checked);
+  const parcelChecked = Boolean(document.getElementById("trade-parcel")?.checked);
+  const meetPlace = String(document.getElementById("meet_place")?.value ?? "").trim();
+  if (directChecked || parcelChecked || meetPlace) {
+    payload.trade_option = {
+      direct_trade: directChecked,
+      parcel_trade: parcelChecked,
+      meet_place: meetPlace || null,
+    };
+  } else if (isEdit) {
+    payload.trade_option = null;
+  }
 
   const pendingIds = newPhotos.map((photo) => photo.pendingId);
   if (isEdit) {

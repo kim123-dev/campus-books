@@ -7,7 +7,7 @@ from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.core.database import Base
 from app.models.post_image import PostImage
-from app.models.post_meta import PostTag
+from app.models.post_meta import PostTag, PostTradeOption
 from app.models.school import Department, PostDepartment, PostSchool, School
 from app.models.user import User
 
@@ -72,6 +72,9 @@ class Post(Base):
     )
     tag_rows: Mapped[list[PostTag]] = relationship(
         order_by=PostTag.id, cascade="all, delete-orphan"
+    )
+    trade_option: Mapped[PostTradeOption | None] = relationship(
+        uselist=False, cascade="all, delete-orphan"
     )
 
     @property
