@@ -1,0 +1,191 @@
+import 'package:campus_books/api/token_storage.dart';
+import 'package:campus_books/auth/auth_service.dart';
+import 'package:campus_books/screens/chat_screen.dart';
+import 'package:campus_books/screens/conversations_screen.dart';
+import 'package:campus_books/screens/post_detail_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_api.dart';
+
+Map<String, dynamic> _conversation({
+  int id = 1,
+  int unreadCount = 2,
+  bool canSend = true,
+}) =>
+    {
+      'id': id,
+      'post': {'id': 5, 'title': '운영체제 공룡책', 'status': 'ON_SALE'},
+      'partner': {'id': 2, 'nickname': '김철홍', 'withdrawn': false},
+      'my_role': 'BUYER',
+      'last_message': {
+        'content': '내일 공학관 앞에서 뵐게요',
+        'is_mine': false,
+        'created_at': '2026-12-02T10:15:00Z',
+        'has_image': false,
+      },
+      'unread_count': unreadCount,
+      'created_at': '2026-12-02T10:00:00Z',
+      'last_message_at': '2026-12-02T10:15:00Z',
+      'can_send': canSend,
+      'blocked_by_me': false,
+    };
+
+Map<String, dynamic> _message({
+  required int id,
+  required bool isMine,
+  required String content,
+}) =>
+    {
+      'id': id,
+      'sender_id': isMine ? 1 : 2,
+      'is_mine': isMine,
+      'content': content,
+      'created_at': '2026-12-02T10:10:00Z',
+      'read_at': null,
+      'has_image': false,
+    };
+
+void main() {
+  testWidgets('쪽지함에 대화방 목록과 안 읽은 수가 표시된다', (tester) async {
+    final api = FakeApi({
+      '/conversations': (_) => jsonBody(200, {
+            'items': [_conversation(id: 1, unreadCount: 3)],
+            'total': 1,
+            'page': 1,
+            'size': 20,
+          }),
+      '/conversations/unread-count': (_) => jsonBody(200, {'unread_count': 3}),
+    });
+
+    await tester.pumpWidget(appWith(
+      api,
+      const ConversationsScreen(),
+      session: Session(signedIn: true),
+      storage: MemoryTokenStorage(const TokenPair(accessToken: 'a', refreshToken: 'r')),
+    ));
+    await settle(tester);
+
+    expect(find.text('김철홍'), findsOneWidget);
+    expect(find.text('[판매 중] 운영체제 공룡책'), findsOneWidget);
+    expect(find.text('내일 공학관 앞에서 뵐게요'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+  });
+
+  testWidgets('쪽지함이 비어 있으면 빈 화면 안내를 보여준다', (tester) async {
+    final api = FakeApi({
+      '/conversations': (_) => jsonBody(200, {'items': [], 'total': 0, 'page': 1, 'size': 20}),
+      '/conversations/unread-count': (_) => jsonBody(200, {'unread_count': 0}),
+    });
+
+    await tester.pumpWidget(appWith(
+      api,
+      const ConversationsScreen(),
+      session: Session(signedIn: true),
+      storage: MemoryTokenStorage(const TokenPair(accessToken: 'a', refreshToken: 'r')),
+    ));
+    await settle(tester);
+
+    expect(find.text('아직 주고받은 쪽지가 없습니다'), findsOneWidget);
+  });
+
+  testWidgets('채팅방에서 메시지 목록을 보고 새 메시지를 보낼 수 있다', (tester) async {
+    final api = FakeApi({
+      '/conversations/1': (_) => jsonBody(200, _conversation(id: 1)),
+      '/conversations/1/messages': (options) {
+        if (options.method == 'POST') {
+          final text = (options.data as Map)['content'] as String;
+          return jsonBody(201, _message(id: 11, isMine: true, content: text));
+        }
+        if (options.queryParameters['before_id'] == 10) {
+          return jsonBody(200, {
+            'items': [_message(id: 9, isMine: false, content: '이전 메시지입니다')],
+            'has_more': false,
+          });
+        }
+        return jsonBody(200, {
+          'items': [_message(id: 10, isMine: false, content: '안녕하세요!')],
+          'has_more': true,
+        });
+      },
+      '/conversations/unread-count': (_) => jsonBody(200, {'unread_count': 0}),
+    });
+
+    await tester.pumpWidget(appWith(
+      api,
+      const ChatScreen(conversationId: 1),
+      session: Session(signedIn: true),
+      storage: MemoryTokenStorage(const TokenPair(accessToken: 'a', refreshToken: 'r')),
+    ));
+    await settle(tester);
+
+    expect(find.text('김철홍'), findsOneWidget);
+    expect(find.text('안녕하세요!'), findsOneWidget);
+    expect(find.text('이전 메시지 보기'), findsOneWidget);
+
+    // 이전 메시지 더 불러오기
+    await tester.tap(find.text('이전 메시지 보기'));
+    await settle(tester);
+    expect(find.text('이전 메시지입니다'), findsOneWidget);
+
+    // 새 메시지 전송
+    await tester.enterText(find.byKey(const Key('chat-input')), '네, 내일 봐요!');
+    await tester.tap(find.byKey(const Key('chat-send')));
+    await settle(tester);
+    expect(find.text('네, 내일 봐요!'), findsOneWidget);
+  });
+
+  testWidgets('차단된 대화방에서는 입력창 대신 안내 문구를 보여준다', (tester) async {
+    final api = FakeApi({
+      '/conversations/1': (_) => jsonBody(200, _conversation(id: 1, canSend: false)),
+      '/conversations/1/messages': (_) => jsonBody(200, {'items': [], 'has_more': false}),
+      '/conversations/unread-count': (_) => jsonBody(200, {'unread_count': 0}),
+    });
+
+    await tester.pumpWidget(appWith(
+      api,
+      const ChatScreen(conversationId: 1),
+      session: Session(signedIn: true),
+      storage: MemoryTokenStorage(const TokenPair(accessToken: 'a', refreshToken: 'r')),
+    ));
+    await settle(tester);
+
+    expect(find.text('이 사용자에게는 쪽지를 보낼 수 없습니다.'), findsOneWidget);
+    expect(find.byKey(const Key('chat-input')), findsNothing);
+  });
+
+  testWidgets('글 상세에서 쪽지 보내기를 누르면 대화 시작 API를 호출한다', (tester) async {
+    final api = FakeApi({
+      '/posts/5': (_) => jsonBody(200, {
+            'id': 5,
+            'title': '자료구조 팝니다',
+            'book_title': 'C로 배우는 자료구조',
+            'course_name': '자료구조',
+            'condition': 'GOOD',
+            'price': 15000,
+            'description': '깨끗해요',
+            'status': 'ON_SALE',
+            'seller': {'id': 7, 'nickname': '판매자'},
+            'school': {'id': 1, 'name': '한빛대학교'},
+            'thumbnail_url': null,
+            'created_at': '2026-11-17T10:00:00',
+            'open_chat_url': null,
+            'images': [],
+          }),
+      '/users/me': (_) => jsonBody(200, {'id': 1, 'nickname': '구매자', 'email': 'buyer@campus.ac.kr'}),
+      '/posts/5/conversations': (_) => jsonBody(201, _conversation(id: 42)),
+    });
+
+    await tester.pumpWidget(appWith(
+      api,
+      const PostDetailScreen(postId: 5),
+      session: Session(signedIn: true),
+      storage: MemoryTokenStorage(const TokenPair(accessToken: 'a', refreshToken: 'r')),
+    ));
+    await settle(tester);
+
+    await tester.tap(find.byKey(const Key('start-chat')));
+    await settle(tester);
+    expect(api.sent('/posts/5/conversations').length, 1);
+  });
+}

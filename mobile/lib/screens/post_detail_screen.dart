@@ -101,6 +101,20 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       ..showSnackBar(SnackBar(content: Text('$what 기능은 준비 중입니다.')));
   }
 
+  /// 판매자에게 쪽지 보내기. 기존 대화방이 있으면 서버가 그 방을 돌려준다.
+  Future<void> _startChat(PostDetail post) async {
+    try {
+      final conv = await ref.read(chatApiProvider).startConversation(post.id);
+      if (!mounted) return;
+      await context.push('/chat/${conv.id}');
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(ApiError.from(e).message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final post = _post;
@@ -306,7 +320,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: FilledButton.icon(
-              onPressed: () => _comingSoon('쪽지'),
+              key: const Key('start-chat'),
+              onPressed: _busy ? null : () => _run(() => _startChat(post)),
               icon: const Icon(Icons.mail_outline),
               label: const Text('쪽지 보내기'),
             ),

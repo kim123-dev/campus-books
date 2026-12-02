@@ -1,0 +1,395 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../api/api_error.dart';
+import '../chat/chat_api.dart';
+import '../chat/chat_models.dart';
+import '../posts/post_format.dart';
+import '../providers.dart';
+import '../widgets/state_views.dart';
+
+/// 1:1 채팅방. 열려 있는 동안 4초 간격으로 새 메시지를 확인하고, 위로 스크롤해 이전 대화를 더 볼 수 있다.
+class ChatScreen extends ConsumerStatefulWidget {
+  const ChatScreen({super.key, required this.conversationId});
+
+  final int conversationId;
+
+  @override
+  ConsumerState<ChatScreen> createState() => _ChatScreenState();
+}
+
+class _ChatScreenState extends ConsumerState<ChatScreen> {
+  static const _pollInterval = Duration(seconds: 4);
+
+  final _scroll = ScrollController();
+  final _input = TextEditingController();
+
+  ConversationDetail? _detail;
+  List<ChatMessage> _messages = [];
+  bool _loading = true;
+  bool _hasOlder = false;
+  bool _loadingOlder = false;
+  bool _sending = false;
+  bool _polling = false;
+  String? _error;
+  Timer? _pollTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadInitial();
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    _scroll.dispose();
+    _input.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadInitial() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final api = ref.read(chatApiProvider);
+      final results = await Future.wait<Object?>([
+        api.detail(widget.conversationId),
+        api.listMessages(widget.conversationId, limit: messagePageLimit),
+      ]);
+      if (!mounted) return;
+      final detail = results[0] as ConversationDetail;
+      final page = results[1] as MessagePage;
+      setState(() {
+        _detail = detail;
+        _messages = page.items;
+        _hasOlder = page.hasMore;
+      });
+      // 메시지 조회 시 서버가 상대 메시지를 읽음 처리하므로 배지를 즉시 줄인다.
+      ref.read(unreadCountProvider).refresh();
+      _scrollToBottom(animate: false);
+      _startPolling();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = ApiError.from(e).message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _startPolling() {
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(_pollInterval, (_) => _pollNew());
+  }
+
+  Future<void> _pollNew() async {
+    if (!mounted || _polling || _detail == null) return;
+    _polling = true;
+    try {
+      final afterId = _messages.isNotEmpty ? _messages.last.id : null;
+      final page = await ref.read(chatApiProvider).listMessages(
+            widget.conversationId,
+            afterId: afterId,
+            limit: messagePageLimit,
+          );
+      if (!mounted || page.items.isEmpty) return;
+      final nearBottom = _isNearBottom();
+      final seen = _messages.map((m) => m.id).toSet();
+      final fresh = page.items.where((m) => seen.add(m.id)).toList();
+      if (fresh.isEmpty) return;
+      setState(() => _messages = [..._messages, ...fresh]);
+      ref.read(unreadCountProvider).refresh();
+      if (nearBottom) _scrollToBottom(animate: true);
+    } catch (_) {
+      // 일시적인 네트워크 끊김은 다음 주기에 다시 시도한다.
+    } finally {
+      _polling = false;
+    }
+  }
+
+  Future<void> _loadOlder() async {
+    if (_loadingOlder || !_hasOlder || _messages.isEmpty) return;
+    setState(() => _loadingOlder = true);
+    try {
+      final page = await ref.read(chatApiProvider).listMessages(
+            widget.conversationId,
+            beforeId: _messages.first.id,
+            limit: messagePageLimit,
+          );
+      if (!mounted) return;
+      final seen = _messages.map((m) => m.id).toSet();
+      final older = page.items.where((m) => seen.add(m.id)).toList();
+      setState(() {
+        _messages = [...older, ..._messages];
+        _hasOlder = page.hasMore;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(ApiError.from(e).message)));
+    } finally {
+      if (mounted) setState(() => _loadingOlder = false);
+    }
+  }
+
+  Future<void> _send() async {
+    final text = _input.text.trim();
+    if (text.isEmpty || _sending || !(_detail?.canSend ?? false)) return;
+    setState(() => _sending = true);
+    try {
+      final created = await ref.read(chatApiProvider).sendMessage(widget.conversationId, text);
+      if (!mounted) return;
+      _input.clear();
+      setState(() {
+        if (!_messages.any((m) => m.id == created.id)) {
+          _messages = [..._messages, created];
+        }
+      });
+      _scrollToBottom(animate: true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(ApiError.from(e).message)));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  bool _isNearBottom() {
+    if (!_scroll.hasClients) return true;
+    return _scroll.position.maxScrollExtent - _scroll.position.pixels <= 120;
+  }
+
+  void _scrollToBottom({required bool animate}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scroll.hasClients) return;
+      final target = _scroll.position.maxScrollExtent;
+      if (animate) {
+        _scroll.animateTo(target, duration: const Duration(milliseconds: 180), curve: Curves.easeOut);
+      } else {
+        _scroll.jumpTo(target);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final detail = _detail;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(detail?.partner.nickname ?? '쪽지'),
+      ),
+      body: _loading
+          ? const LoadingView()
+          : _error != null
+              ? ErrorView(message: _error!, onRetry: _loadInitial)
+              : Column(
+                  children: [
+                    if (detail != null) _PostBanner(detail: detail),
+                    Expanded(child: _messageList()),
+                    if (detail != null) _inputBar(detail),
+                  ],
+                ),
+    );
+  }
+
+  Widget _messageList() {
+    if (_messages.isEmpty) {
+      return const MessageView(
+        icon: Icons.chat_bubble_outline,
+        title: '아직 메시지가 없습니다',
+        body: '첫 메시지를 보내 거래를 시작해 보세요.',
+      );
+    }
+    return ListView.builder(
+      controller: _scroll,
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+      itemCount: _messages.length + (_hasOlder ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (_hasOlder && index == 0) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Center(
+              child: TextButton(
+                onPressed: _loadingOlder ? null : _loadOlder,
+                child: Text(_loadingOlder ? '불러오는 중…' : '이전 메시지 보기'),
+              ),
+            ),
+          );
+        }
+        final msg = _messages[_hasOlder ? index - 1 : index];
+        return _MessageBubble(message: msg);
+      },
+    );
+  }
+
+  Widget _inputBar(ConversationDetail detail) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    if (!detail.canSend) {
+      return SafeArea(
+        top: false,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHighest,
+            border: Border(top: BorderSide(color: cs.outlineVariant)),
+          ),
+          child: Text(
+            '이 사용자에게는 쪽지를 보낼 수 없습니다.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+          ),
+        ),
+      );
+    }
+
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+        decoration: BoxDecoration(
+          color: cs.surface,
+          border: Border(top: BorderSide(color: cs.outlineVariant)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: TextField(
+                key: const Key('chat-input'),
+                controller: _input,
+                maxLength: 1000,
+                minLines: 1,
+                maxLines: 4,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => _send(),
+                decoration: const InputDecoration(
+                  hintText: '메시지를 입력하세요',
+                  counterText: '',
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            IconButton.filled(
+              key: const Key('chat-send'),
+              tooltip: '보내기',
+              onPressed: _sending ? null : _send,
+              icon: _sending
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.send_rounded),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PostBanner extends StatelessWidget {
+  const _PostBanner({required this.detail});
+
+  final ConversationDetail detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final post = detail.post;
+    return Material(
+      color: cs.surfaceContainerLow,
+      child: InkWell(
+        onTap: post == null ? null : () => context.push('/posts/${post.id}'),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: cs.outlineVariant))),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  post != null ? '[${statusLabels[post.status] ?? post.status}] ${post.title}' : '삭제된 게시글',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: post != null ? cs.onSurface : cs.outline,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (post != null) Icon(Icons.chevron_right, size: 20, color: cs.outline),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MessageBubble extends StatelessWidget {
+  const _MessageBubble({required this.message});
+
+  final ChatMessage message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final mine = message.isMine;
+    final text = message.hasImage
+        ? (message.content.isNotEmpty ? '[사진]\n${message.content}' : '[사진]')
+        : message.content;
+
+    final h = message.createdAt.hour.toString().padLeft(2, '0');
+    final m = message.createdAt.minute.toString().padLeft(2, '0');
+    final timeWidget = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Text('$h:$m', style: theme.textTheme.labelSmall?.copyWith(color: cs.outline)),
+    );
+
+    final bubble = Flexible(
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 280),
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+        decoration: BoxDecoration(
+          color: mine ? cs.primary : cs.surfaceContainerHighest,
+          borderRadius: BorderRadius.only(
+            topLeft: const Radius.circular(16),
+            topRight: const Radius.circular(16),
+            bottomLeft: Radius.circular(mine ? 16 : 4),
+            bottomRight: Radius.circular(mine ? 4 : 16),
+          ),
+        ),
+        child: Text(
+          text,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: mine ? cs.onPrimary : cs.onSurface,
+          ),
+        ),
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: mine ? [timeWidget, bubble] : [bubble, timeWidget],
+      ),
+    );
+  }
+}

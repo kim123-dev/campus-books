@@ -1,11 +1,12 @@
 import 'package:go_router/go_router.dart';
 
 import 'auth/auth_service.dart';
+import 'screens/chat_screen.dart';
+import 'screens/conversations_screen.dart';
 import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
 import 'screens/me_screen.dart';
 import 'screens/home_screen.dart';
-import 'screens/placeholder_screen.dart';
 import 'screens/post_create_screen.dart';
 import 'screens/post_detail_screen.dart';
 import 'screens/post_edit_screen.dart';
@@ -42,6 +43,10 @@ GoRouter buildRouter(Session session) {
         path: '/posts/:id/edit',
         builder: (context, state) => PostEditScreen(postId: int.parse(state.pathParameters['id']!)),
       ),
+      GoRoute(
+        path: '/chat/:id',
+        builder: (context, state) => ChatScreen(conversationId: int.parse(state.pathParameters['id']!)),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => HomeShell(shell: shell),
         branches: [
@@ -52,7 +57,7 @@ GoRouter buildRouter(Session session) {
             GoRoute(path: '/sell', builder: (context, state) => const PostCreateScreen()),
           ]),
           StatefulShellBranch(routes: [
-            GoRoute(path: '/messages', builder: (context, state) => const PlaceholderScreen(title: '쪽지', stage: '쪽지는 2차 범위')),
+            GoRoute(path: '/messages', builder: (context, state) => const ConversationsScreen()),
           ]),
           StatefulShellBranch(routes: [
             GoRoute(path: '/me', builder: (context, state) => const MeScreen()),
