@@ -97,6 +97,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ],
         ),
         actions: [
+          if (ref.watch(sessionProvider).signedIn)
+            IconButton(
+              key: const Key('open-alerts'),
+              tooltip: '알림',
+              onPressed: () => context.push('/alerts'),
+              icon: const Icon(Icons.notifications_none_outlined),
+            ),
           Builder(
             builder: (context) {
               final isDark = Theme.of(context).brightness == Brightness.dark;

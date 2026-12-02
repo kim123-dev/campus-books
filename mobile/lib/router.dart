@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 
 import 'auth/auth_service.dart';
+import 'screens/alerts_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/conversations_screen.dart';
 import 'screens/home_shell.dart';
@@ -46,6 +47,10 @@ GoRouter buildRouter(Session session) {
       GoRoute(
         path: '/chat/:id',
         builder: (context, state) => ChatScreen(conversationId: int.parse(state.pathParameters['id']!)),
+      ),
+      GoRoute(
+        path: '/alerts',
+        builder: (context, state) => const AlertsScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => HomeShell(shell: shell),
