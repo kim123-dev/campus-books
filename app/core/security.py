@@ -103,7 +103,20 @@ RESET_TOKEN_MINUTES = 10
 RESET_TOKEN_AUDIENCE = "password-reset"
 
 
-def create_password_reset_token(user_id: int, password_hash: str, expires_delta: timedelta | None = None) -> str:
+@dataclass(frozen=True)
+class ResetTokenData:
+    user_id: int
+    password_fingerprint: str
+    # "question"(본인 확인 질문) 또는 "email"(이메일 인증 코드)
+    method: str = "question"
+
+
+def create_password_reset_token(
+    user_id: int,
+    password_hash: str,
+    expires_delta: timedelta | None = None,
+    method: str = "question",
+) -> str:
     """확인증 발급. 저장하지 않고 서명으로만 확인하므로 새 테이블이 필요 없다.
 
     - 지금 비밀번호 지문을 넣는다. 비밀번호가 바뀌면(이 확인증으로 바꾼 직후 포함) 지문이 달라져 다시 쓸 수 없다.
@@ -113,14 +126,15 @@ def create_password_reset_token(user_id: int, password_hash: str, expires_delta:
     payload = {
         "uid": user_id,
         "rpw": password_fingerprint(password_hash),
+        "mtd": method,
         "aud": RESET_TOKEN_AUDIENCE,
         "exp": datetime.now(UTC) + (expires_delta or timedelta(minutes=RESET_TOKEN_MINUTES)),
     }
     return jwt.encode(payload, get_settings().SECRET_KEY, algorithm=ALGORITHM)
 
 
-def decode_password_reset_token(token: str) -> AccessTokenData:
-    """확인증을 검증해 user id와 발급 당시 비밀번호 지문을 돌려준다. 만료·변조·로그인 토큰은 InvalidResetTokenError."""
+def decode_password_reset_token(token: str) -> ResetTokenData:
+    """확인증을 검증해 user id, 발급 당시 비밀번호 지문, 인증 수단을 돌려준다. 만료·변조·로그인 토큰은 InvalidResetTokenError."""
     try:
         payload = jwt.decode(
             token,
@@ -129,6 +143,13 @@ def decode_password_reset_token(token: str) -> AccessTokenData:
             audience=RESET_TOKEN_AUDIENCE,
             options={"require": ["exp", "uid", "rpw", "aud"]},
         )
-        return AccessTokenData(user_id=int(payload["uid"]), password_fingerprint=str(payload["rpw"]))
+        method = str(payload.get("mtd", "question"))
+        if method not in ("question", "email"):
+            raise InvalidResetTokenError()
+        return ResetTokenData(
+            user_id=int(payload["uid"]),
+            password_fingerprint=str(payload["rpw"]),
+            method=method,
+        )
     except (jwt.InvalidTokenError, ValueError, TypeError) as exc:
         raise InvalidResetTokenError() from exc

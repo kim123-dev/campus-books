@@ -364,6 +364,22 @@ class AppointmentAlreadyStartedError(BadRequestError):
     message = "약속 시각이 지나 바꿀 수 없습니다."
 
 
+class InvalidEmailResetCodeError(BadRequestError):
+    message = "인증 코드가 올바르지 않거나 만료되었습니다."
+
+
+class EmailResetDisabledError(BadRequestError):
+    message = "이메일 인증 기능이 설정되지 않았습니다."
+
+
+class ServiceUnavailableError(DomainError):
+    """외부 연동(이메일 발송 등) 일시 장애. main.py에서 503으로 변환한다."""
+
+
+class EmailDeliveryError(ServiceUnavailableError):
+    message = "인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요."
+
+
 class PayloadTooLargeError(DomainError):
     """요청 본문(업로드 파일)이 너무 큼. main.py에서 413으로 변환한다."""
 

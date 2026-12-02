@@ -15,6 +15,8 @@
   질문 받기는 이메일 칸을 비워(email_hash="") IP 횟수에만 들어가게 한다.
 """
 
+import hashlib
+import hmac
 import math
 import secrets
 from datetime import datetime, timedelta
@@ -22,7 +24,10 @@ from datetime import datetime, timedelta
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.exceptions import (
+    EmailResetDisabledError,
+    InvalidEmailResetCodeError,
     InvalidResetTokenError,
     InvalidSecurityAnswerError,
     PasswordResetLockedError,
@@ -40,6 +45,7 @@ from app.models import (
     AdminActionType,
     AdminTargetType,
     PasswordResetAttempt,
+    PasswordResetEmailCode,
     PasswordResetMethod,
     PasswordResetNotice,
     User,
@@ -47,7 +53,14 @@ from app.models import (
 )
 from app.schemas.security_question import PRESET_QUESTIONS, PasswordResetNoticeResponse, PasswordResetVerifyResponse
 from app.schemas.user import PasswordResetRequest, PasswordResetVerifyRequest
-from app.services import admin_log_service, email_ban_service, security_question_service, token_service, user_service
+from app.services import (
+    admin_log_service,
+    email_ban_service,
+    email_service,
+    security_question_service,
+    token_service,
+    user_service,
+)
 
 LOCK_WINDOW = timedelta(hours=24)
 MAX_FAILURES_PER_EMAIL = 5
@@ -60,6 +73,11 @@ LOOKUP_EMAIL_HASH = ""
 _PRESET_LIST = list(PRESET_QUESTIONS.values())
 SERVER_PASSWORD_ALPHABET = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 SERVER_PASSWORD_LENGTH = 16
+EMAIL_CODE_MINUTES = 10
+EMAIL_CODE_TTL = timedelta(minutes=EMAIL_CODE_MINUTES)
+EMAIL_CODE_COOLDOWN = timedelta(seconds=60)
+MAX_EMAIL_SENDS_PER_DAY = 5
+MAX_EMAIL_CODE_ATTEMPTS = 5
 
 
 def get_question(db: Session, email: str, ip: str) -> str:
@@ -123,11 +141,126 @@ def reset_with_token(db: Session, data: PasswordResetRequest) -> None:
     if (
         not _can_use_question(user)
         or token.password_fingerprint != password_fingerprint(user.password_hash)
-        or security_question_service.get_row(db, user.id) is None
+        or (token.method == "question" and security_question_service.get_row(db, user.id) is None)
     ):
         raise InvalidResetTokenError()
-    _apply_reset(db, user, data.new_password, PasswordResetMethod.QUESTION)
+    detail = {"channel": "email"} if token.method == "email" else None
+    _apply_reset(db, user, data.new_password, PasswordResetMethod.QUESTION, detail=detail)
     db.commit()
+
+
+def is_email_reset_enabled() -> bool:
+    """Brevo 이메일 발송 설정이 되어 있으면 이메일 인증 코드 재설정을 활성화한다."""
+    return email_service.is_email_configured()
+
+
+def send_email_code(db: Session, email: str, ip: str) -> None:
+    """이메일 6자리 인증 코드 발송. 없는 이메일·탈퇴·관리자에도 동일하게 응답해 가입 여부를 숨긴다."""
+    if not is_email_reset_enabled():
+        raise EmailResetDisabledError()
+
+    _check_ip_limit(db, ip)
+    db.add(PasswordResetAttempt(email_hash=LOOKUP_EMAIL_HASH, ip=ip, success=False))
+
+    email_hash = email_ban_service.hash_email(email)
+    now = _db_now(db)
+    now_utc = user_service.as_utc(now)
+
+    # 같은 이메일의 연속 재발송(60초)과 24시간 한도(5회)를 확인한다.
+    latest_created = db.scalar(
+        select(func.max(PasswordResetEmailCode.created_at)).where(PasswordResetEmailCode.email_hash == email_hash)
+    )
+    if latest_created is not None:
+        elapsed = now_utc - user_service.as_utc(latest_created)
+        if elapsed < EMAIL_CODE_COOLDOWN:
+            wait = max(1, math.ceil((EMAIL_CODE_COOLDOWN - elapsed).total_seconds()))
+            db.commit()
+            raise PasswordResetRateLimitError(
+                retry_after=wait,
+                message=f"인증 코드는 {wait}초 뒤에 다시 요청할 수 있어요.",
+            )
+
+    day_since = now - LOCK_WINDOW
+    day_count, day_oldest = db.execute(
+        select(func.count(), func.min(PasswordResetEmailCode.created_at)).where(
+            PasswordResetEmailCode.email_hash == email_hash,
+            PasswordResetEmailCode.created_at > day_since,
+        )
+    ).one()
+    if day_count >= MAX_EMAIL_SENDS_PER_DAY:
+        wait = max(1, math.ceil((user_service.as_utc(day_oldest) + LOCK_WINDOW - now_utc).total_seconds()))
+        db.commit()
+        raise PasswordResetRateLimitError(
+            retry_after=wait,
+            message=f"오늘 인증 코드 발송 한도({MAX_EMAIL_SENDS_PER_DAY}회)를 모두 사용했어요. {_wait_text(wait)} 뒤에 다시 시도해 주세요.",
+        )
+
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    # 기존 미사용 코드는 즉시 무효화해 가장 최근 코드만 유효하게 한다.
+    db.execute(
+        update(PasswordResetEmailCode)
+        .where(PasswordResetEmailCode.email_hash == email_hash, PasswordResetEmailCode.used_at.is_(None))
+        .values(used_at=now)
+    )
+    db.add(
+        PasswordResetEmailCode(
+            email_hash=email_hash,
+            code_hash=_hash_email_code(email_hash, code),
+            expires_at=now_utc + EMAIL_CODE_TTL,
+            attempts=0,
+        )
+    )
+    db.execute(delete(PasswordResetEmailCode).where(PasswordResetEmailCode.created_at < now - ATTEMPT_RETENTION))
+
+    user = _find_user(db, email)
+    if _can_use_question(user):
+        # 실제 발송 실패 시 DB를 커밋하지 않아 쿨다운·발송 한도를 낭비하지 않는다.
+        email_service.send_password_reset_code(user.email, code, expires_minutes=EMAIL_CODE_MINUTES)
+
+    db.commit()
+
+
+def verify_email_code(db: Session, email: str, code: str, ip: str) -> PasswordResetVerifyResponse:
+    """이메일 6자리 인증 코드 확인. 맞으면 10분짜리 일회용 확인증(method=email)을 발급한다."""
+    if not is_email_reset_enabled():
+        raise EmailResetDisabledError()
+
+    _check_ip_limit(db, ip)
+    db.add(PasswordResetAttempt(email_hash=LOOKUP_EMAIL_HASH, ip=ip, success=False))
+
+    email_hash = email_ban_service.hash_email(email)
+    now = _db_now(db)
+    now_utc = user_service.as_utc(now)
+
+    row = db.scalar(
+        select(PasswordResetEmailCode)
+        .where(PasswordResetEmailCode.email_hash == email_hash, PasswordResetEmailCode.used_at.is_(None))
+        .order_by(PasswordResetEmailCode.id.desc())
+        .limit(1)
+    )
+    if row is None or user_service.as_utc(row.expires_at) < now_utc or row.attempts >= MAX_EMAIL_CODE_ATTEMPTS:
+        db.commit()
+        raise InvalidEmailResetCodeError()
+
+    expected_hash = _hash_email_code(email_hash, code)
+    matched = hmac.compare_digest(row.code_hash, expected_hash)
+    user = _find_user(db, email)
+    if not matched or not _can_use_question(user):
+        row.attempts += 1
+        if row.attempts >= MAX_EMAIL_CODE_ATTEMPTS:
+            row.used_at = now
+        db.commit()
+        remaining = MAX_EMAIL_CODE_ATTEMPTS - row.attempts
+        if remaining > 0:
+            raise InvalidEmailResetCodeError(f"인증 코드가 올바르지 않아요. 남은 시도 {remaining}번")
+        raise InvalidEmailResetCodeError("인증 코드를 5번 틀려 만료되었어요. 새 코드를 다시 받아 주세요.")
+
+    row.used_at = now
+    db.commit()
+    return PasswordResetVerifyResponse(
+        reset_token=create_password_reset_token(user.id, user.password_hash, method="email"),
+        expires_in=RESET_TOKEN_MINUTES * 60,
+    )
 
 
 def reset_by_server(db: Session, email: str) -> str:
@@ -187,7 +320,19 @@ def _decoy_question(email: str) -> str:
     return _PRESET_LIST[index]
 
 
-def _apply_reset(db: Session, user: User, new_password: str, method: PasswordResetMethod) -> None:
+def _hash_email_code(email_hash: str, code: str) -> str:
+    """이메일 인증 코드의 HMAC-SHA256 해시. DB가 유출돼도 코드 원문을 알 수 없게 한다."""
+    key = get_settings().email_hash_key
+    return hmac.new(key, f"email-reset-code:{email_hash}:{code}".encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _apply_reset(
+    db: Session,
+    user: User,
+    new_password: str,
+    method: PasswordResetMethod,
+    detail: dict[str, str] | None = None,
+) -> None:
     """비밀번호를 바꾸고 안내·관리 기록을 남긴다(커밋은 호출한 쪽)."""
     user.password_hash = hash_password(new_password)
     # 본인 확인 질문 재설정과 서버 명령(python -m app.cli reset-password) 모두 여기를 지난다. 앱 로그인도 모두 끊는다.
@@ -199,7 +344,7 @@ def _apply_reset(db: Session, user: User, new_password: str, method: PasswordRes
         else AdminActionType.RESET_PASSWORD_BY_SERVER
     )
     # 관리자가 한 조치가 아니므로 관리자 칸은 비운다. 화면은 조치 종류로 "본인 확인 질문"·"서버 명령"이라고 보여준다.
-    admin_log_service.record(db, None, action, AdminTargetType.USER, user.id, target_user_id=user.id)
+    admin_log_service.record(db, None, action, AdminTargetType.USER, user.id, target_user_id=user.id, detail=detail)
 
 
 def _db_now(db: Session) -> datetime:

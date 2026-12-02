@@ -21,6 +21,7 @@ from app.core.exceptions import (
     ImageTooLargeError,
     NotFoundError,
     PayloadTooLargeError,
+    ServiceUnavailableError,
     TooManyRequestsError,
     UnprocessableError,
 )
@@ -276,6 +277,11 @@ async def authentication_error_handler(_: Request, exc: AuthenticationError) -> 
         content={"detail": exc.message},
         headers={"WWW-Authenticate": "Bearer"},
     )
+
+
+@app.exception_handler(ServiceUnavailableError)
+async def service_unavailable_error_handler(_: Request, exc: ServiceUnavailableError) -> JSONResponse:
+    return JSONResponse(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, content={"detail": exc.message})
 
 
 # 배포/모니터링 시 서버가 살아있는지 DB 없이 빠르게 확인하기 위한 엔드포인트

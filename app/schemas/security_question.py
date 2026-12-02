@@ -140,3 +140,52 @@ class SecurityQuestionListResponse(BaseModel):
     """가입할 때 고를 수 있는 질문. 가입 요청의 question_key에 key를 보낸다(직접 만든 질문도 가능)."""
 
     items: list[SecurityQuestionItem]
+
+
+class PasswordResetMethodsResponse(BaseModel):
+    """현재 서버에서 사용할 수 있는 추가 비밀번호 재설정 수단."""
+
+    email_code: bool
+
+
+class PasswordResetEmailSendRequest(BaseModel):
+    """이메일 6자리 인증 코드 발송 요청."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.lower()
+
+
+class PasswordResetEmailSendResponse(BaseModel):
+    """이메일 인증 코드 발송 응답. 가입 여부와 상관없이 같은 안내 문구를 돌려준다."""
+
+    message: str
+    expires_in: int = Field(description="인증 코드 유효 시간(초)")
+    cooldown_seconds: int = Field(description="다시 요청할 수 있을 때까지의 대기 시간(초)")
+
+
+class PasswordResetEmailVerifyRequest(BaseModel):
+    """이메일 6자리 인증 코드 확인 요청."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+    code: str = Field(min_length=1, max_length=20)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.lower()
+
+    @field_validator("code")
+    @classmethod
+    def normalize_code(cls, value: str) -> str:
+        digits = value.strip().replace(" ", "")
+        if len(digits) != 6 or not digits.isdigit():
+            raise ValueError("인증 코드는 숫자 6자리로 입력해 주세요.")
+        return digits

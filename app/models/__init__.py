@@ -17,7 +17,7 @@ from app.models.pending_image import PendingImage
 from app.models.post import BookCondition, Post, PostStatus
 from app.models.post_image import MAX_IMAGES_PER_POST, PostImage
 from app.models.post_meta import BookTag, PostTag, PostTradeOption
-from app.models.recovery import PasswordResetAttempt
+from app.models.recovery import PasswordResetAttempt, PasswordResetEmailCode
 from app.models.refresh_token import RefreshToken
 from app.models.security_question import PasswordResetMethod, PasswordResetNotice, SecurityQuestion
 from app.models.report import (
@@ -67,6 +67,7 @@ __all__ = [
     "UserSchool",
     "PendingImage",
     "PasswordResetAttempt",
+    "PasswordResetEmailCode",
     "RefreshToken",
     "PasswordResetMethod",
     "PasswordResetNotice",

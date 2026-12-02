@@ -8,6 +8,10 @@ from app.core.database import get_db
 from app.models import User
 from app.schemas.security_question import (
     PRESET_QUESTIONS,
+    PasswordResetEmailSendRequest,
+    PasswordResetEmailSendResponse,
+    PasswordResetEmailVerifyRequest,
+    PasswordResetMethodsResponse,
     PasswordResetQuestionRequest,
     PasswordResetQuestionResponse,
     PasswordResetVerifyResponse,
@@ -166,3 +170,49 @@ def verify_reset_answer(
 )
 def reset_password(data: PasswordResetRequest, db: Annotated[Session, Depends(get_db)]) -> None:
     password_reset_service.reset_with_token(db, data)
+
+
+# 이메일 인증 코드 재설정이 서버에 설정(BREVO_API_KEY + MAIL_FROM)되었는지 확인한다.
+@router.get(
+    "/password-reset/methods",
+    response_model=PasswordResetMethodsResponse,
+    summary="비밀번호 재설정 추가 수단 활성화 여부 (이메일 인증 코드)",
+)
+def get_password_reset_methods() -> PasswordResetMethodsResponse:
+    return PasswordResetMethodsResponse(email_code=password_reset_service.is_email_reset_enabled())
+
+
+@router.post(
+    "/password-reset/email/send",
+    response_model=PasswordResetEmailSendResponse,
+    summary="비밀번호 재설정: 이메일 6자리 인증 코드 발송",
+    responses={
+        400: {"description": "이메일 인증 기능 미설정"},
+        429: {"description": "재발송 60초 쿨다운, 이메일당 24시간 5회 초과, 또는 IP당 1시간 300회 초과"},
+        503: {"description": "외부 메일 발송 서비스(Brevo) 오류"},
+    },
+)
+def send_reset_email_code(
+    data: PasswordResetEmailSendRequest, request: Request, db: Annotated[Session, Depends(get_db)]
+) -> PasswordResetEmailSendResponse:
+    password_reset_service.send_email_code(db, data.email, _client_ip(request))
+    return PasswordResetEmailSendResponse(
+        message="가입된 이메일이라면 6자리 인증 코드를 보냈어요. 메일함(스팸함 포함)을 확인해 주세요.",
+        expires_in=password_reset_service.EMAIL_CODE_MINUTES * 60,
+        cooldown_seconds=int(password_reset_service.EMAIL_CODE_COOLDOWN.total_seconds()),
+    )
+
+
+@router.post(
+    "/password-reset/email/verify",
+    response_model=PasswordResetVerifyResponse,
+    summary="비밀번호 재설정: 이메일 6자리 인증 코드 확인 (맞으면 10분짜리 일회용 확인증)",
+    responses={
+        400: {"description": "이메일 인증 미설정, 코드 불일치·만료·5회 실패"},
+        429: {"description": "IP당 1시간 300회 초과"},
+    },
+)
+def verify_reset_email_code(
+    data: PasswordResetEmailVerifyRequest, request: Request, db: Annotated[Session, Depends(get_db)]
+) -> PasswordResetVerifyResponse:
+    return password_reset_service.verify_email_code(db, data.email, data.code, _client_ip(request))

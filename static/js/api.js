@@ -462,6 +462,21 @@ export function resetPassword(data) {
   return request("/auth/password-reset", { method: "POST", json: data });
 }
 
+/** 비밀번호 재설정 추가 수단 활성화 여부(이메일 인증 코드). 응답: { email_code: boolean } */
+export function getResetMethods() {
+  return request("/auth/password-reset/methods");
+}
+
+/** 이메일 6자리 인증 코드 발송 요청. 응답: { message, expires_in, cooldown_seconds } */
+export function sendResetEmailCode(email) {
+  return request("/auth/password-reset/email/send", { method: "POST", json: { email } });
+}
+
+/** 이메일 6자리 인증 코드 확인 { email, code }. 맞으면 { reset_token, expires_in } */
+export function verifyResetEmailCode(data) {
+  return request("/auth/password-reset/email/verify", { method: "POST", json: data });
+}
+
 // ---------- 찾는 교재 알림 ----------
 
 export function listAlerts() {

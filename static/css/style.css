@@ -1419,8 +1419,29 @@ a.button {
   overflow-wrap: anywhere;
 }
 
-/* 재설정 3단계(새 비밀번호)는 답 확인 폼 바로 밑에 붙어 나오므로 폼 안 칸 사이와 같은 간격을 둔다 */
-#verify-form + #reset-form {
+.reset-alt {
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: var(--text-sub);
+  color: var(--color-muted);
+}
+
+.reset-alt .link-button,
+.reset-alt-actions .link-button {
+  min-height: 44px;
+  padding: 0 6px;
+}
+
+.reset-alt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* 재설정 3단계(새 비밀번호)는 답·코드 확인 폼 바로 밑에 붙어 나오므로 폼 안 칸 사이와 같은 간격을 둔다 */
+#verify-form ~ #reset-form {
   margin-top: 18px;
 }
 

@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     GOOGLE_CLIENT_SECRET: str | None = None
     KAKAO_CLIENT_ID: str | None = None
     KAKAO_CLIENT_SECRET: str | None = None
+    # 비밀번호 재설정 이메일 발송(Brevo HTTP API): 두 값이 모두 설정되어야 이메일 인증 코드 기능이 활성화된다.
+    BREVO_API_KEY: str | None = None
+    MAIL_FROM: str | None = None
+    MAIL_FROM_NAME: str = "Campus Books"
 
     @property
     def email_hash_key(self) -> bytes:

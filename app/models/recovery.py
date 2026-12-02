@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Index, String, func
+from sqlalchemy import Boolean, DateTime, Index, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -29,4 +29,26 @@ class PasswordResetAttempt(Base):
     # IPv6 최대 길이 45자. 프록시 뒤라면 uvicorn --proxy-headers가 넣어 준 실제 접속 주소다.
     ip: Mapped[str] = mapped_column(String(45))
     success: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class PasswordResetEmailCode(Base):
+    """이메일 비밀번호 재설정 6자리 인증 코드. 질문 답을 잊은 일반 사용자가 이메일로 본인 확인을 할 때 쓴다.
+
+    - 코드 원문은 저장하지 않고 HMAC-SHA256 해시만 보관한다.
+    - 이메일 원문도 저장하지 않고 email_ban_service.hash_email과 같은 HMAC 해시만 남긴다.
+    - 새 테이블이므로 기존 테이블 ALTER 없이 create_all로 자동 생성된다.
+    """
+
+    __tablename__ = "password_reset_email_codes"
+    __table_args__ = (
+        Index("ix_password_reset_email_codes_email_created", "email_hash", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email_hash: Mapped[str] = mapped_column(String(64))
+    code_hash: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
