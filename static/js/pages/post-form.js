@@ -12,6 +12,8 @@ import { getToken } from "../token.js";
 import { clearFormErrors, el, readPostIdFromUrl, safeImageUrl, setErrorText, showFormErrors } from "../ui.js";
 
 const HOME_PAGE = "/static/index.html";
+// 새 글 작성 중 입력 내용을 자동 보관하는 localStorage 키 (수정 모드에서는 쓰지 않는다)
+const DRAFT_STORAGE_KEY = "campus-books.post-draft.v1";
 // 오픈채팅 링크(open_chat_url)는 화면에서 받지 않는다. 수정 요청에 넣지 않으므로 서버의 기존 값은 그대로 남는다.
 const TEXT_FIELDS = ["title", "book_title", "course_name", "description"];
 
@@ -78,8 +80,133 @@ form.elements.title?.addEventListener("input", () => {
   form.elements.book_title.value = cleaned || form.elements.title.value.trim();
 });
 setupIsbnLookup();
+setupDraftAutosave();
 renderPhotos();
 init();
+
+// ---------- 자동 임시저장(초안 복구) ----------
+
+/** 저장된 새 글 초안을 읽는다. 내용이 비어 있거나 깨졌으면 null. */
+function readDraftFromStorage() {
+  try {
+    const raw = window.localStorage.getItem(DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || typeof data !== "object") return null;
+    const hasContent =
+      Boolean(data.title?.trim()) ||
+      Boolean(data.book_title?.trim()) ||
+      Boolean(data.course_name?.trim()) ||
+      Boolean(data.condition) ||
+      Boolean(String(data.price ?? "").trim()) ||
+      Boolean(data.meet_place?.trim()) ||
+      Boolean(data.description?.trim()) ||
+      (Array.isArray(data.tags) && data.tags.length > 0);
+    return hasContent ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 현재 입력된 폼 값을 초안으로 저장한다. 모두 비어 있으면 기존 초안을 지운다. */
+function writeDraftToStorage() {
+  const draft = {
+    title: form.elements.title?.value ?? "",
+    book_title: form.elements.book_title?.value ?? "",
+    course_name: form.elements.course_name?.value ?? "",
+    condition: form.elements.condition?.value ?? "",
+    price: form.elements.price?.value ?? "",
+    tags: [...form.querySelectorAll('input[name="tags"]:checked')].map((input) => input.value),
+    direct_trade: Boolean(document.getElementById("trade-direct")?.checked),
+    parcel_trade: Boolean(document.getElementById("trade-parcel")?.checked),
+    meet_place: document.getElementById("meet_place")?.value ?? "",
+    description: form.elements.description?.value ?? "",
+  };
+  const hasContent =
+    Boolean(draft.title.trim()) ||
+    Boolean(draft.book_title.trim()) ||
+    Boolean(draft.course_name.trim()) ||
+    Boolean(draft.condition) ||
+    Boolean(draft.price.trim()) ||
+    Boolean(draft.meet_place.trim()) ||
+    Boolean(draft.description.trim()) ||
+    draft.tags.length > 0;
+  try {
+    if (!hasContent) window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+    else window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+  } catch {
+    // 프라이빗 모드 등으로 저장이 막혀 있어도 글쓰기 자체는 정상 동작하게 둔다.
+  }
+}
+
+function clearDraftFromStorage() {
+  try {
+    window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+  } catch {
+    // 무시
+  }
+}
+
+function applyDraftToForm(draft) {
+  if (form.elements.title) form.elements.title.value = draft.title ?? "";
+  if (form.elements.book_title) {
+    form.elements.book_title.value = draft.book_title ?? "";
+    if (draft.book_title) bookTitleTouched = true;
+  }
+  if (form.elements.course_name) form.elements.course_name.value = draft.course_name ?? "";
+  if (form.elements.condition) form.elements.condition.value = draft.condition ?? "";
+  if (form.elements.price) form.elements.price.value = draft.price ?? "";
+  const selectedTags = new Set(Array.isArray(draft.tags) ? draft.tags : []);
+  for (const input of form.querySelectorAll('input[name="tags"]')) {
+    input.checked = selectedTags.has(input.value);
+  }
+  const directInput = document.getElementById("trade-direct");
+  const parcelInput = document.getElementById("trade-parcel");
+  const meetPlaceInput = document.getElementById("meet_place");
+  if (directInput && typeof draft.direct_trade === "boolean") directInput.checked = draft.direct_trade;
+  if (parcelInput && typeof draft.parcel_trade === "boolean") parcelInput.checked = draft.parcel_trade;
+  if (meetPlaceInput) meetPlaceInput.value = draft.meet_place ?? "";
+  if (form.elements.description) form.elements.description.value = draft.description ?? "";
+}
+
+function setupDraftAutosave() {
+  if (isEdit) return;
+  const banner = document.getElementById("draft-banner");
+  const bannerText = document.getElementById("draft-banner-text");
+  const restoreBtn = document.getElementById("draft-restore-btn");
+  const discardBtn = document.getElementById("draft-discard-btn");
+  const existingDraft = readDraftFromStorage();
+  if (banner && existingDraft) {
+    banner.hidden = false;
+    restoreBtn?.addEventListener("click", () => {
+      applyDraftToForm(existingDraft);
+      if (bannerText) bannerText.textContent = t("form.draft_restored");
+      if (restoreBtn) restoreBtn.hidden = true;
+      if (discardBtn) discardBtn.hidden = true;
+      window.setTimeout(() => {
+        banner.hidden = true;
+      }, 2200);
+    });
+    discardBtn?.addEventListener("click", () => {
+      clearDraftFromStorage();
+      banner.hidden = true;
+    });
+  }
+
+  let saveTimer = null;
+  const scheduleSave = () => {
+    if (banner && !banner.hidden && restoreBtn && !restoreBtn.hidden) {
+      banner.hidden = true;
+    }
+    if (saveTimer !== null) window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(() => {
+      saveTimer = null;
+      writeDraftToStorage();
+    }, 400);
+  };
+  form.addEventListener("input", scheduleSave);
+  form.addEventListener("change", scheduleSave);
+}
 
 // ---------- ISBN 조회 & 바코드 스캔 ----------
 
@@ -689,7 +816,8 @@ async function onSubmit(event) {
     return;
   }
 
-  // 글과 사진이 한 번에 저장됐다. 미리보기 메모리를 놓아주고 상세 화면으로 간다.
+  // 글과 사진이 한 번에 저장됐다. 임시저장 초안과 미리보기 메모리를 정리하고 상세 화면으로 간다.
+  if (!isEdit) clearDraftFromStorage();
   for (const photo of newPhotos) if (photo.previewUrl) URL.revokeObjectURL(photo.previewUrl);
   // replace를 써서, 뒤로 가기를 눌렀을 때 입력이 끝난 폼으로 돌아오지 않게 한다.
   window.location.replace(postDetailUrl(saved.id));
