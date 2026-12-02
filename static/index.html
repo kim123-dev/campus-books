@@ -73,7 +73,17 @@
           <div id="active-filter-chips" class="active-chips" hidden></div>
         </div>
 
+        <div id="filter-backdrop" class="filter-sheet__backdrop" aria-hidden="true"></div>
+
         <div id="filter-more" class="filter-form__more">
+        <!-- 모바일 바텀 시트 헤더 (PC에서는 mobile-only로 숨겨진다) -->
+        <div class="filter-sheet__head mobile-only">
+          <span class="filter-sheet__handle" aria-hidden="true"></span>
+          <div class="filter-sheet__title-row">
+            <h2 class="filter-sheet__title" data-i18n="term.filter">필터</h2>
+            <button type="button" id="filter-close" class="filter-sheet__close" aria-label="닫기" data-i18n-attr="aria-label:common.close">×</button>
+          </div>
+        </div>
         <!-- 학교: 2글자 이상 검색형 자동완성. 학교를 바꾸면 학과 선택은 초기화된다. -->
         <div class="field">
           <label for="school-search" data-i18n="term.school">학교</label>
@@ -137,7 +147,7 @@
           </div>
         </div>
 
-        <div class="field">
+        <div class="field filter-field--half">
           <label for="status" data-i18n="home.status_label">판매 상태</label>
           <select id="status" name="status">
             <option value="" data-i18n="common.all">전체</option>
@@ -154,19 +164,19 @@
           <span data-i18n="home.show_sold">판매 완료 글도 보기</span>
         </label>
 
-        <div class="field">
+        <div class="field filter-field--half">
           <label for="course_name" data-i18n="home.course_label">과목명 (정확히 일치)</label>
           <input id="course_name" name="course_name" type="text" maxlength="100" placeholder="예: 자료구조" data-i18n-attr="placeholder:home.course_placeholder" />
           <p class="field-error" data-error-for="course_name" hidden></p>
         </div>
 
-        <div class="field">
+        <div class="field filter-field--half">
           <label for="min_price" data-i18n="home.min_price">최소 가격 (원)</label>
           <input id="min_price" name="min_price" type="number" min="0" step="1" inputmode="numeric" />
           <p class="field-error" data-error-for="min_price" hidden></p>
         </div>
 
-        <div class="field">
+        <div class="field filter-field--half">
           <label for="max_price" data-i18n="home.max_price">최대 가격 (원)</label>
           <input id="max_price" name="max_price" type="number" min="0" step="1" inputmode="numeric" />
           <p class="field-error" data-error-for="max_price" hidden></p>

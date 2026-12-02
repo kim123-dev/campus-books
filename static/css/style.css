@@ -5674,3 +5674,117 @@ a.button {
   padding: 0 12px;
   font-size: var(--text-sm);
 }
+
+/* ---------- 홈 모바일 필터 바텀 시트 + 2단 컴팩트 배치 ---------- */
+.filter-sheet__backdrop {
+  display: none;
+}
+
+@media (max-width: 767.98px) {
+  body.filter-sheet-open {
+    overflow: hidden;
+  }
+
+  .filter-form.is-open .filter-sheet__backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(0, 0, 0, 0.45);
+  }
+
+  .filter-form.is-open .filter-form__more {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 41;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 10px;
+    max-height: 82dvh;
+    padding: 10px 16px calc(18px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 20px 20px 0 0;
+    background: var(--color-surface);
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.24);
+  }
+
+  .filter-form.is-open .filter-form__more > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .filter-form.is-open .filter-form__more > .filter-field--half {
+    grid-column: span 1;
+  }
+
+  /* 판매 완료 체크는 상태/과목명 아래가 아니라 가격 아래에 깔끔하게 보이도록 순서를 맞춘다. */
+  .filter-form.is-open .filter-form__more > .filter-check {
+    order: 5;
+    padding: 2px 0;
+  }
+
+  .filter-form.is-open .filter-form__more > #filter-error {
+    order: 6;
+  }
+
+  .filter-form.is-open .filter-form__more > .form-actions {
+    order: 7;
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 8px;
+    padding-top: 4px;
+  }
+
+  .filter-sheet__head {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 2px;
+  }
+
+  .filter-sheet__handle {
+    align-self: center;
+    width: 36px;
+    height: 4px;
+    border-radius: var(--radius-pill);
+    background: var(--color-line);
+  }
+
+  .filter-sheet__title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .filter-sheet__title {
+    margin: 0;
+    font-size: var(--text-lg);
+    font-weight: var(--weight-bold);
+  }
+
+  .filter-sheet__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin-right: -8px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--color-muted);
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .filter-sheet__close:hover,
+  .filter-sheet__close:focus-visible {
+    background: var(--color-fill-hover);
+    color: var(--color-text);
+  }
+}

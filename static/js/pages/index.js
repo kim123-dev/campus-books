@@ -19,6 +19,7 @@ import {
   EMPTY_POSTS_IMAGE,
   EMPTY_SEARCH_IMAGE,
   formatPrice,
+  MOBILE_QUERY,
   renderEmptyState,
   renderPagination,
   renderPostCard,
@@ -208,6 +209,7 @@ document.getElementById("filter-reset").addEventListener("click", () => {
   form.reset();
   schoolPicker.clear({ notify: false });
   deptPicker.setDisabled(true, t("form.department_need_school"));
+  setFilterOpen(false);
   navigate({}, 1);
 });
 
@@ -404,10 +406,16 @@ function renderActiveChips(filters) {
 // PC·모바일 모두 검색창 한 줄만 보이고, 필터 버튼을 누르면 판매 상태·과목명·가격 칸이 펼쳐진다.
 
 filterToggle.addEventListener("click", () => setFilterOpen(!form.classList.contains("is-open")));
+document.getElementById("filter-backdrop")?.addEventListener("click", () => setFilterOpen(false));
+document.getElementById("filter-close")?.addEventListener("click", () => setFilterOpen(false));
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && form.classList.contains("is-open")) setFilterOpen(false);
+});
 
 function setFilterOpen(open) {
   form.classList.toggle("is-open", open);
   filterToggle.setAttribute("aria-expanded", String(open));
+  document.body.classList.toggle("filter-sheet-open", open && window.matchMedia(MOBILE_QUERY).matches);
 }
 
 // 화면에는 숫자 배지를 노출하지 않고, 스크린 리더용 aria-label에만 적용된 필터 개수를 반영한다.
