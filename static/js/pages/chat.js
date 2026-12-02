@@ -91,6 +91,8 @@ const offerBox = document.getElementById("chat-offer");
 const quickReplies = document.getElementById("quick-replies");
 const autoOpenOffer = new URLSearchParams(window.location.search).get("offer") === "1";
 let offerFormOpen = autoOpenOffer;
+// 사용자가 X로 닫은 가격 제안 상태 키("id:status"). 새 제안이나 상태 변화가 오면 다시 표시된다.
+let offerDismissedKey = null;
 // 빈 대화에서 구매자가 첫 쪽지를 쉽게 시작하도록 보여주는 문장(사전 키).
 const QUICK_REPLY_KEYS = ["chat.quick_available", "chat.quick_price", "chat.quick_meet"];
 
@@ -738,14 +740,28 @@ function renderOfferState(state) {
   const offer = state?.offer ?? null;
   const canPropose = Boolean(state?.can_propose) && canSend;
   const hasVisibleOffer = offer !== null && (offer.status === "PENDING" || offer.status === "ACCEPTED");
+  const offerKey = `${offer?.id ?? "none"}:${offer?.status ?? "none"}`;
 
-  if (!hasVisibleOffer && !canPropose) {
+  if ((!hasVisibleOffer && !canPropose) || offerDismissedKey === offerKey) {
     offerBox.hidden = true;
     offerBox.replaceChildren();
     return;
   }
 
   const card = el("div", { className: "offer-card" });
+  const closeBtn = el("button", {
+    type: "button",
+    className: "offer-card__close",
+    text: "×",
+    attrs: { "aria-label": t("common.close") },
+  });
+  closeBtn.addEventListener("click", () => {
+    offerDismissedKey = offerKey;
+    offerFormOpen = false;
+    offerBox.hidden = true;
+    offerBox.replaceChildren();
+  });
+  card.append(closeBtn);
   const errEl = el("p", { className: "form-error offer-card__error", attrs: { role: "alert" }, hidden: true });
 
   if (offer && offer.status === "PENDING") {

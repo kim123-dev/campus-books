@@ -5251,13 +5251,39 @@ a.button {
 }
 
 .offer-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 8px 10px;
+  padding: 8px 36px 8px 10px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-control);
   background: var(--color-fill);
+}
+
+.offer-card__close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.offer-card__close:hover,
+.offer-card__close:focus-visible {
+  background: var(--color-fill-hover);
+  color: var(--color-text);
 }
 
 .offer-card--accepted {
