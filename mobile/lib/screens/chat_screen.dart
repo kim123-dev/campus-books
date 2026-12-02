@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../api/api_error.dart';
 import '../chat/chat_api.dart';
@@ -206,6 +208,43 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       final created = await ref.read(chatApiProvider).sendMessage(widget.conversationId, text);
       if (!mounted) return;
       _input.clear();
+      setState(() {
+        if (!_messages.any((m) => m.id == created.id)) {
+          _messages = [..._messages, created];
+        }
+      });
+      _scrollToBottom(animate: true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(ApiError.from(e).message)));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  /// 갤러리에서 사진을 골라 쪽지로 바로 전송한다.
+  Future<void> _pickAndSendImage() async {
+    if (_sending || !(_detail?.canSend ?? false)) return;
+    final picked = await ref.read(imagePickerProvider).pickImage(
+          source: ImageSource.gallery,
+          maxWidth: 1600,
+          imageQuality: 85,
+        );
+    if (picked == null || !mounted) return;
+    setState(() => _sending = true);
+    try {
+      final bytes = await picked.readAsBytes();
+      final caption = _input.text.trim();
+      final created = await ref.read(chatApiProvider).sendImage(
+            widget.conversationId,
+            bytes,
+            picked.name,
+            content: caption,
+          );
+      if (!mounted) return;
+      if (caption.isNotEmpty) _input.clear();
       setState(() {
         if (!_messages.any((m) => m.id == created.id)) {
           _messages = [..._messages, created];
@@ -461,6 +500,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
+            IconButton(
+              key: const Key('chat-add-photo'),
+              tooltip: '사진 추가',
+              onPressed: _sending ? null : _pickAndSendImage,
+              icon: const Icon(Icons.add_photo_alternate_outlined),
+            ),
             Expanded(
               child: TextField(
                 key: const Key('chat-input'),
@@ -548,9 +593,6 @@ class _MessageBubble extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final mine = message.isMine;
-    final text = message.hasImage
-        ? (message.content.isNotEmpty ? '[사진]\n${message.content}' : '[사진]')
-        : message.content;
 
     final h = message.createdAt.hour.toString().padLeft(2, '0');
     final m = message.createdAt.minute.toString().padLeft(2, '0');
@@ -572,11 +614,22 @@ class _MessageBubble extends StatelessWidget {
             bottomRight: Radius.circular(mine ? 4 : 16),
           ),
         ),
-        child: Text(
-          text,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: mine ? cs.onPrimary : cs.onSurface,
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (message.hasImage) ...[
+              _ChatPhotoThumb(messageId: message.id),
+              if (message.content.isNotEmpty) const SizedBox(height: 6),
+            ],
+            if (message.content.isNotEmpty)
+              Text(
+                message.content,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: mine ? cs.onPrimary : cs.onSurface,
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -587,6 +640,112 @@ class _MessageBubble extends StatelessWidget {
         mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: mine ? [timeWidget, bubble] : [bubble, timeWidget],
+      ),
+    );
+  }
+}
+
+/// 쪽지 사진 썸네일. 탭하면 전체 화면으로 원본 크기를 확대해 볼 수 있다.
+class _ChatPhotoThumb extends ConsumerStatefulWidget {
+  const _ChatPhotoThumb({required this.messageId});
+
+  final int messageId;
+
+  @override
+  ConsumerState<_ChatPhotoThumb> createState() => _ChatPhotoThumbState();
+}
+
+class _ChatPhotoThumbState extends ConsumerState<_ChatPhotoThumb> {
+  static final Map<int, Uint8List> _thumbCache = {};
+  Uint8List? _bytes;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final cached = _thumbCache[widget.messageId];
+    if (cached != null) {
+      setState(() => _bytes = cached);
+      return;
+    }
+    try {
+      final bytes = await ref.read(chatApiProvider).fetchMessageImage(widget.messageId, size: 'thumb');
+      if (bytes.isEmpty) throw StateError('empty');
+      _thumbCache[widget.messageId] = bytes;
+      if (mounted) setState(() => _bytes = bytes);
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  void _openFull() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog.fullscreen(
+        backgroundColor: Colors.black,
+        child: Stack(
+          children: [
+            Center(
+              child: FutureBuilder<Uint8List>(
+                future: ref.read(chatApiProvider).fetchMessageImage(widget.messageId, size: 'full'),
+                builder: (context, snap) {
+                  final data = snap.data ?? _bytes;
+                  if (data == null) return const CircularProgressIndicator(color: Colors.white);
+                  return InteractiveViewer(minScale: 1, maxScale: 4, child: Image.memory(data));
+                },
+              ),
+            ),
+            Positioned(
+              top: 12,
+              right: 12,
+              child: SafeArea(
+                child: IconButton(
+                  tooltip: '닫기',
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  icon: const Icon(Icons.close, color: Colors.white, size: 28),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    if (_failed) {
+      return Container(
+        width: 160,
+        height: 110,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(10)),
+        child: const Text('[사진 불러오기 실패]', style: TextStyle(fontSize: 12)),
+      );
+    }
+    if (_bytes == null) {
+      return Container(
+        width: 160,
+        height: 120,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(10)),
+        child: const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)),
+      );
+    }
+    return GestureDetector(
+      key: Key('chat-photo-${widget.messageId}'),
+      onTap: _openFull,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 200, maxHeight: 200),
+          child: Image.memory(_bytes!, fit: BoxFit.cover),
+        ),
       ),
     );
   }

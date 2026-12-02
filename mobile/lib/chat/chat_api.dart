@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 import 'chat_models.dart';
@@ -62,6 +64,31 @@ class ChatApi {
       data: {'content': content},
     );
     return ChatMessage.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  /// POST /conversations/{id}/images. 사진 쪽지 1장 전송.
+  Future<ChatMessage> sendImage(
+    int conversationId,
+    Uint8List bytes,
+    String filename, {
+    String content = '',
+  }) async {
+    final form = FormData.fromMap({
+      'file': MultipartFile.fromBytes(bytes, filename: filename),
+      if (content.trim().isNotEmpty) 'content': content.trim(),
+    });
+    final response = await dio.post<dynamic>('/conversations/$conversationId/images', data: form);
+    return ChatMessage.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  /// GET /messages/{id}/image. 대화 참여자 인증 토큰을 붙여 사진 바이트를 받는다.
+  Future<Uint8List> fetchMessageImage(int messageId, {String size = 'thumb'}) async {
+    final response = await dio.get<List<int>>(
+      '/messages/$messageId/image',
+      queryParameters: {'size': size},
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return Uint8List.fromList(response.data ?? const <int>[]);
   }
 
   /// GET /conversations/{id}/offer. 최신 가격 제안 상태 조회.
