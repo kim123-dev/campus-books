@@ -190,7 +190,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                   final base = ref.read(dioProvider).options.baseUrl;
                   SharePlus.instance.share(
                     ShareParams(
-                      text: '${post.title} (${formatPrice(post.price)})\n$base/posts/${post.id}',
+                      text: '${post.title} (${formatPrice(post.price)})\n$base/static/post.html?id=${post.id}',
                     ),
                   );
                 },

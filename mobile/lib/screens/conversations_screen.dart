@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../api/api_error.dart';
+import '../auth/auth_service.dart';
 import '../chat/chat_api.dart';
 import '../chat/chat_models.dart';
 import '../l10n.dart';
@@ -21,6 +22,7 @@ class ConversationsScreen extends ConsumerStatefulWidget {
 
 class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
   final _scroll = ScrollController();
+  late final Session _session;
   List<ConversationSummary> _items = [];
   int _page = 1;
   int _total = 0;
@@ -33,12 +35,28 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
   @override
   void initState() {
     super.initState();
+    _session = ref.read(sessionProvider)..addListener(_onSessionChanged);
     _scroll.addListener(_onScroll);
-    _load(reset: true);
+    if (_session.signedIn) _load(reset: true);
+  }
+
+  void _onSessionChanged() {
+    if (!mounted) return;
+    if (_session.signedIn) {
+      _load(reset: true);
+    } else {
+      setState(() {
+        _items = [];
+        _total = 0;
+        _page = 1;
+        _error = null;
+      });
+    }
   }
 
   @override
   void dispose() {
+    _session.removeListener(_onSessionChanged);
     _scroll.dispose();
     super.dispose();
   }

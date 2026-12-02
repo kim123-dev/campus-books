@@ -34,17 +34,37 @@ class _MeScreenState extends ConsumerState<MeScreen> {
   ApiError? _wishlistError;
   int _tab = 0; // 0: 내 글, 1: 찜한 글
   late final PostEvents _events;
+  late final Session _session;
 
   @override
   void initState() {
     super.initState();
-    _refresh();
+    _session = ref.read(sessionProvider)..addListener(_onSessionChanged);
+    if (_session.signedIn) _refresh();
     // 상세·수정 화면이나 글쓰기 탭에서 바꾼 내용을 다시 열지 않아도 반영한다.
     _events = ref.read(postEventsProvider)..addListener(_onPostEvent);
   }
 
+  void _onSessionChanged() {
+    if (!mounted) return;
+    if (_session.signedIn) {
+      _refresh();
+    } else {
+      setState(() {
+        _me = null;
+        _publicProfile = null;
+        _posts = null;
+        _wishlist = null;
+        _meError = null;
+        _postsError = null;
+        _wishlistError = null;
+      });
+    }
+  }
+
   @override
   void dispose() {
+    _session.removeListener(_onSessionChanged);
     _events.removeListener(_onPostEvent);
     super.dispose();
   }

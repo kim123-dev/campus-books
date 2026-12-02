@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../auth/auth_service.dart';
 import '../l10n.dart';
 import '../local_prefs.dart';
 import '../posts/post_api.dart';
@@ -24,6 +25,7 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   late final PostFeed _feed;
   late final LocalPrefs _prefs;
+  late final Session _session;
   final _search = TextEditingController();
   final _scroll = ScrollController();
   int? _mySchoolId;
@@ -34,14 +36,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final api = ref.read(postApiProvider);
     _feed = PostFeed(api.list)..refresh();
     _prefs = ref.read(localPrefsProvider)..ensureLoaded();
+    _session = ref.read(sessionProvider)..addListener(_onSessionChanged);
     _scroll.addListener(_maybeLoadMore);
     // 다른 화면에서 글을 쓰거나 바꾸거나 지우면 목록에 바로 반영한다.
     _events = ref.read(postEventsProvider)..addListener(_onPostEvent);
     _loadMySchool();
-    if (ref.read(sessionProvider).signedIn) {
+    if (_session.signedIn) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) ref.read(alertUnreadCountProvider).refresh();
       });
+    }
+  }
+
+  void _onSessionChanged() {
+    if (!mounted) return;
+    if (_session.signedIn) {
+      _loadMySchool();
+      ref.read(alertUnreadCountProvider).refresh();
+    } else {
+      setState(() => _mySchoolId = null);
+      if (_feed.query.schoolId != null) {
+        _feed.setQuery(_feed.query.copyWith(clearSchoolId: true));
+      }
     }
   }
 
@@ -82,6 +98,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   void dispose() {
+    _session.removeListener(_onSessionChanged);
     _events.removeListener(_onPostEvent);
     _feed.dispose();
     _search.dispose();
