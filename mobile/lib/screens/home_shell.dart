@@ -68,7 +68,48 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           );
 
           return Scaffold(
-            body: widget.shell,
+            body: Column(
+              children: [
+                ValueListenableBuilder<bool>(
+                  valueListenable: ref.watch(offlineProvider),
+                  builder: (context, offline, _) {
+                    if (!offline) return const SizedBox.shrink();
+                    return Material(
+                      key: const Key('offline-banner'),
+                      color: cs.errorContainer,
+                      child: SafeArea(
+                        bottom: false,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                          child: Row(
+                            children: [
+                              Icon(Icons.wifi_off, size: 16, color: cs.onErrorContainer),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  '인터넷 연결을 확인해 주세요.',
+                                  style: TextStyle(fontSize: 12.5, color: cs.onErrorContainer, fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () => ref.read(offlineProvider).value = false,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: cs.onErrorContainer,
+                                  minimumSize: const Size(44, 28),
+                                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                                ),
+                                child: const Text('닫기', style: TextStyle(fontSize: 12)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                Expanded(child: widget.shell),
+              ],
+            ),
             bottomNavigationBar: DecoratedBox(
               decoration: BoxDecoration(border: Border(top: BorderSide(color: cs.outlineVariant))),
               child: NavigationBar(

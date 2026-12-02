@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../api/api_error.dart';
 import '../l10n.dart';
@@ -181,6 +182,20 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
         appBar: AppBar(
           title: Text(tr(lang, 'post.title')),
           actions: [
+            if (post != null)
+              IconButton(
+                key: const Key('share-post-btn'),
+                tooltip: '공유',
+                onPressed: () {
+                  final base = ref.read(dioProvider).options.baseUrl;
+                  SharePlus.instance.share(
+                    ShareParams(
+                      text: '${post.title} (${formatPrice(post.price)})\n$base/posts/${post.id}',
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.share_outlined),
+              ),
             if (canReport)
               IconButton(
                 key: const Key('report-post-btn'),

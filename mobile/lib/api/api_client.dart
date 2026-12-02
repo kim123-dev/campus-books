@@ -9,6 +9,7 @@ Dio createApiDio({
   required String baseUrl,
   required TokenStorage storage,
   required void Function() onSessionExpired,
+  void Function(bool offline)? onOfflineChanged,
   HttpClientAdapter? adapter,
 }) {
   final options = BaseOptions(
@@ -21,6 +22,22 @@ Dio createApiDio({
   if (adapter != null) {
     dio.httpClientAdapter = adapter;
     refreshDio.httpClientAdapter = adapter;
+  }
+  if (onOfflineChanged != null) {
+    dio.interceptors.add(InterceptorsWrapper(
+      onResponse: (response, handler) {
+        onOfflineChanged(false);
+        handler.next(response);
+      },
+      onError: (err, handler) {
+        if (err.type == DioExceptionType.connectionError || err.type == DioExceptionType.connectionTimeout) {
+          onOfflineChanged(true);
+        } else if (err.response != null) {
+          onOfflineChanged(false);
+        }
+        handler.next(err);
+      },
+    ));
   }
   dio.interceptors.add(AuthInterceptor(
     storage: storage,

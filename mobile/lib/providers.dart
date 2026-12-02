@@ -21,12 +21,22 @@ import 'posts/post_events.dart';
 final tokenStorageProvider = Provider<TokenStorage>((ref) => throw UnimplementedError());
 final sessionProvider = Provider<Session>((ref) => throw UnimplementedError());
 
+final offlineProvider = Provider<ValueNotifier<bool>>((ref) {
+  final notifier = ValueNotifier<bool>(false);
+  ref.onDispose(notifier.dispose);
+  return notifier;
+});
+
 final dioProvider = Provider<Dio>((ref) {
   final session = ref.watch(sessionProvider);
+  final offline = ref.watch(offlineProvider);
   return createApiDio(
     baseUrl: apiBase,
     storage: ref.watch(tokenStorageProvider),
     onSessionExpired: session.expire,
+    onOfflineChanged: (isOffline) {
+      if (offline.value != isOffline) offline.value = isOffline;
+    },
   );
 });
 

@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api/api_error.dart';
 import '../auth/auth_service.dart';
@@ -181,6 +182,7 @@ class _MeScreenState extends ConsumerState<MeScreen> {
               if (_me != null) _accountSectionCards(_me!, lang),
               _themeSelector(lang),
               _langSelector(localeCtrl, lang),
+              _legalLinks(),
             ],
           ),
         ),
@@ -521,6 +523,30 @@ class _MeScreenState extends ConsumerState<MeScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _legalLinks() {
+    final base = ref.watch(dioProvider).options.baseUrl;
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          TextButton(
+            key: const Key('open-privacy-link'),
+            onPressed: () => launchUrl(Uri.parse('$base/static/privacy.html'), mode: LaunchMode.externalApplication),
+            child: Text('개인정보처리방침', style: TextStyle(fontSize: 12, color: cs.outline)),
+          ),
+          Text('·', style: TextStyle(color: cs.outline)),
+          TextButton(
+            key: const Key('open-terms-link'),
+            onPressed: () => launchUrl(Uri.parse('$base/static/terms.html'), mode: LaunchMode.externalApplication),
+            child: Text('이용약관', style: TextStyle(fontSize: 12, color: cs.outline)),
+          ),
+        ],
       ),
     );
   }

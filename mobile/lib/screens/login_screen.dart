@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api/api_error.dart';
 import '../l10n.dart';
@@ -186,6 +187,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           context.go('/home');
                         },
                   child: Text(tr(lang, 'login.browse')),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    TextButton(
+                      onPressed: () => launchUrl(
+                        Uri.parse('${ref.read(dioProvider).options.baseUrl}/static/privacy.html'),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                      child: Text('개인정보처리방침', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.outline)),
+                    ),
+                    Text('·', style: TextStyle(color: Theme.of(context).colorScheme.outline)),
+                    TextButton(
+                      onPressed: () => launchUrl(
+                        Uri.parse('${ref.read(dioProvider).options.baseUrl}/static/terms.html'),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                      child: Text('이용약관', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.outline)),
+                    ),
+                  ],
                 ),
               ],
             ),
