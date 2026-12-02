@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../api/api_error.dart';
 import '../chat/chat_api.dart';
 import '../chat/chat_models.dart';
+import '../l10n.dart';
 import '../posts/post_card.dart';
 import '../providers.dart';
 import '../widgets/skeletons.dart';
@@ -149,24 +150,27 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('쪽지함')),
-      body: RefreshIndicator(
-        onRefresh: () => _load(reset: true),
-        child: _buildBody(),
+    return ValueListenableBuilder<AppLang>(
+      valueListenable: ref.watch(localeProvider),
+      builder: (context, lang, _) => Scaffold(
+        appBar: AppBar(title: Text(tr(lang, 'inbox.title'))),
+        body: RefreshIndicator(
+          onRefresh: () => _load(reset: true),
+          child: _buildBody(lang),
+        ),
       ),
     );
   }
 
-  Widget _buildBody() {
+  Widget _buildBody(AppLang lang) {
     if (_loading) return const PostListSkeleton(count: 4);
     if (_error != null) {
       return ErrorView(message: _error!, onRetry: () => _load(reset: true));
     }
     if (_items.isEmpty) {
-      return const MessageView(
+      return MessageView(
         icon: Icons.mail_outline,
-        title: '아직 주고받은 쪽지가 없습니다',
+        title: tr(lang, 'inbox.empty_title'),
         body: '관심 있는 교재에서 판매자에게 쪽지를 보내 보세요.',
       );
     }
@@ -180,7 +184,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Text(
-              '대화방 $_total개',
+              '${tr(lang, 'inbox.count_prefix')}$_total${tr(lang, 'inbox.count_suffix')}',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.outline,
                     fontWeight: FontWeight.w500,
@@ -213,6 +217,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
             ),
             child: _ConversationTile(
               conversation: conv,
+              lang: lang,
               onTap: () => _openChat(conv),
               onDelete: () => _confirmAndLeave(conv),
             ),
@@ -224,9 +229,15 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
 }
 
 class _ConversationTile extends StatelessWidget {
-  const _ConversationTile({required this.conversation, required this.onTap, required this.onDelete});
+  const _ConversationTile({
+    required this.conversation,
+    required this.lang,
+    required this.onTap,
+    required this.onDelete,
+  });
 
   final ConversationSummary conversation;
+  final AppLang lang;
   final VoidCallback onTap;
   final VoidCallback onDelete;
 
@@ -236,7 +247,7 @@ class _ConversationTile extends StatelessWidget {
     final cs = theme.colorScheme;
     final post = conversation.post;
     final last = conversation.lastMessage;
-    final roleLabel = conversation.myRole == 'BUYER' ? '문의한 글' : '받은 문의';
+    final roleLabel = conversation.myRole == 'BUYER' ? tr(lang, 'inbox.role_buyer') : tr(lang, 'inbox.role_seller');
 
     String preview;
     if (last == null) {
@@ -302,7 +313,7 @@ class _ConversationTile extends StatelessWidget {
                     Row(
                       children: [
                         if (post != null) ...[
-                          StatusBadge(status: post.status),
+                          StatusBadge(status: post.status, lang: lang),
                           const SizedBox(width: 7),
                         ],
                         Expanded(
@@ -355,7 +366,7 @@ class _ConversationTile extends StatelessWidget {
           itemBuilder: (_) => [
             PopupMenuItem(
               value: 'delete',
-              child: Text('쪽지 삭제 (나가기)', style: TextStyle(color: cs.error)),
+              child: Text(tr(lang, 'inbox.delete'), style: TextStyle(color: cs.error)),
             ),
           ],
         ),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../l10n.dart';
 import '../providers.dart';
 
 /// 하단 탭 4칸 (웹과 같은 순서: 홈 · 글쓰기(+) · 쪽지 · 내 정보)
@@ -41,61 +42,65 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final unreadController = ref.watch(unreadCountProvider);
+    final localeController = ref.watch(localeProvider);
     final cs = Theme.of(context).colorScheme;
-    return ValueListenableBuilder<int>(
-      valueListenable: unreadController,
-      builder: (context, unread, _) {
-        Widget mailIcon(IconData icon) => Badge.count(
-              count: unread,
-              isLabelVisible: unread > 0,
-              maxCount: 99,
-              child: Icon(icon),
-            );
+    return ValueListenableBuilder<AppLang>(
+      valueListenable: localeController,
+      builder: (context, lang, _) => ValueListenableBuilder<int>(
+        valueListenable: unreadController,
+        builder: (context, unread, _) {
+          Widget mailIcon(IconData icon) => Badge.count(
+                count: unread,
+                isLabelVisible: unread > 0,
+                maxCount: 99,
+                child: Icon(icon),
+              );
 
-        // 웹 하단 탭 바처럼 글쓰기는 보라색 원형 '+' 버튼으로 강조한다.
-        final writeCircle = Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(color: cs.primary, shape: BoxShape.circle),
-          child: const Icon(Icons.add, color: Colors.white, size: 20),
-        );
+          // 웹 하단 탭 바처럼 글쓰기는 보라색 원형 '+' 버튼으로 강조한다.
+          final writeCircle = Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(color: cs.primary, shape: BoxShape.circle),
+            child: const Icon(Icons.add, color: Colors.white, size: 20),
+          );
 
-        return Scaffold(
-          body: widget.shell,
-          bottomNavigationBar: DecoratedBox(
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: cs.outlineVariant))),
-            child: NavigationBar(
-              selectedIndex: widget.shell.currentIndex,
-              onDestinationSelected: (index) {
-                widget.shell.goBranch(index, initialLocation: index == widget.shell.currentIndex);
-                unreadController.refresh();
-              },
-              destinations: [
-                const NavigationDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home),
-                  label: '홈',
-                ),
-                NavigationDestination(
-                  icon: writeCircle,
-                  selectedIcon: writeCircle,
-                  label: '글쓰기',
-                ),
-                NavigationDestination(
-                  icon: mailIcon(Icons.mail_outline),
-                  selectedIcon: mailIcon(Icons.mail),
-                  label: '쪽지',
-                ),
-                const NavigationDestination(
-                  icon: Icon(Icons.person_outline),
-                  selectedIcon: Icon(Icons.person),
-                  label: '내 정보',
-                ),
-              ],
+          return Scaffold(
+            body: widget.shell,
+            bottomNavigationBar: DecoratedBox(
+              decoration: BoxDecoration(border: Border(top: BorderSide(color: cs.outlineVariant))),
+              child: NavigationBar(
+                selectedIndex: widget.shell.currentIndex,
+                onDestinationSelected: (index) {
+                  widget.shell.goBranch(index, initialLocation: index == widget.shell.currentIndex);
+                  unreadController.refresh();
+                },
+                destinations: [
+                  NavigationDestination(
+                    icon: const Icon(Icons.home_outlined),
+                    selectedIcon: const Icon(Icons.home),
+                    label: tr(lang, 'tab.home'),
+                  ),
+                  NavigationDestination(
+                    icon: writeCircle,
+                    selectedIcon: writeCircle,
+                    label: tr(lang, 'tab.write'),
+                  ),
+                  NavigationDestination(
+                    icon: mailIcon(Icons.mail_outline),
+                    selectedIcon: mailIcon(Icons.mail),
+                    label: tr(lang, 'tab.messages'),
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.person_outline),
+                    selectedIcon: const Icon(Icons.person),
+                    label: tr(lang, 'tab.me'),
+                  ),
+                ],
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

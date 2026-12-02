@@ -11,6 +11,7 @@ import 'auth/auth_service.dart';
 import 'chat/chat_api.dart';
 import 'chat/realtime_client.dart';
 import 'config.dart';
+import 'l10n.dart';
 import 'local_prefs.dart';
 import 'photos/photo_service.dart';
 import 'posts/post_api.dart';
@@ -41,6 +42,12 @@ final localPrefsProvider = Provider<LocalPrefs>((ref) {
   final prefs = LocalPrefs(SecureKeyValueStore());
   ref.onDispose(prefs.dispose);
   return prefs;
+});
+
+final localeProvider = Provider<LocaleController>((ref) {
+  final controller = LocaleController(SecureKeyValueStore())..load();
+  ref.onDispose(controller.dispose);
+  return controller;
 });
 
 final chatApiProvider = Provider<ChatApi>((ref) => ChatApi(ref.watch(dioProvider)));

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:campus_books/api/api_client.dart';
 import 'package:campus_books/api/token_storage.dart';
 import 'package:campus_books/auth/auth_service.dart';
+import 'package:campus_books/l10n.dart';
 import 'package:campus_books/local_prefs.dart';
 import 'package:campus_books/providers.dart';
 import 'package:dio/dio.dart';
@@ -42,15 +43,24 @@ ResponseBody jsonBody(int status, Object body, {Map<String, List<String>> header
 }
 
 /// 화면 하나를 가짜 서버와 함께 띄운다.
-Widget appWith(FakeApi api, Widget screen, {Session? session, TokenStorage? storage, LocalPrefs? prefs}) {
+Widget appWith(
+  FakeApi api,
+  Widget screen, {
+  Session? session,
+  TokenStorage? storage,
+  LocalPrefs? prefs,
+  LocaleController? locale,
+}) {
   final theSession = session ?? Session(signedIn: false);
   final theStorage = storage ?? MemoryTokenStorage();
   final thePrefs = prefs ?? LocalPrefs(MemoryKeyValueStore());
+  final theLocale = locale ?? LocaleController(MemoryKeyValueStore());
   return ProviderScope(
     overrides: [
       sessionProvider.overrideWithValue(theSession),
       tokenStorageProvider.overrideWithValue(theStorage),
       localPrefsProvider.overrideWithValue(thePrefs),
+      localeProvider.overrideWithValue(theLocale),
       dioProvider.overrideWithValue(createApiDio(
         baseUrl: 'http://test',
         storage: theStorage,

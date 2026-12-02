@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../api/api_error.dart';
+import '../l10n.dart';
 import '../providers.dart';
 
 /// 로그인(이메일·비밀번호). 성공하면 session이 바뀌고 라우터가 홈으로 보낸다.
@@ -85,106 +86,109 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final expired = ref.watch(sessionProvider).expired;
     final notice = widget.notice ?? (expired ? '로그인이 만료되었습니다. 다시 로그인해 주세요.' : null);
-    return Scaffold(
-      appBar: AppBar(title: const Text('로그인')),
-      // 키보드가 올라오면 화면이 줄고(기본값), 포커스된 칸이 보이도록 ListView가 스크롤된다.
-      body: SafeArea(
-        child: AutofillGroup(
-          child: ListView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (notice != null) ...[
-                Text(notice),
-                const SizedBox(height: 16),
-              ],
-              TextField(
-                controller: _email,
-                keyboardType: TextInputType.emailAddress,
-                autofillHints: const [AutofillHints.email],
-                decoration: const InputDecoration(labelText: '학교 이메일'),
-                textInputAction: TextInputAction.next,
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _password,
-                obscureText: true,
-                autofillHints: const [AutofillHints.password],
-                decoration: const InputDecoration(labelText: '비밀번호'),
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _submit(),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  _error!,
-                  key: const Key('login-error'),
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ],
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: _busy ? null : _submit,
-                child: Text(_busy ? '로그인 중…' : '로그인'),
-              ),
-              if (_oauthProviders.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    const Expanded(child: Divider()),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(
-                        '또는',
-                        style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.outline),
-                      ),
-                    ),
-                    const Expanded(child: Divider()),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                if (_oauthProviders.contains('kakao')) ...[
-                  FilledButton.icon(
-                    key: const Key('oauth-kakao'),
-                    onPressed: _busy ? null : () => _submitOAuth('kakao'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFFEE500),
-                      foregroundColor: const Color(0xFF191919),
-                    ),
-                    icon: const Icon(Icons.chat_bubble, size: 18),
-                    label: const Text('카카오로 계속하기'),
-                  ),
-                  const SizedBox(height: 8),
+    return ValueListenableBuilder<AppLang>(
+      valueListenable: ref.watch(localeProvider),
+      builder: (context, lang, _) => Scaffold(
+        appBar: AppBar(title: Text(tr(lang, 'login.title'))),
+        // 키보드가 올라오면 화면이 줄고(기본값), 포커스된 칸이 보이도록 ListView가 스크롤된다.
+        body: SafeArea(
+          child: AutofillGroup(
+            child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.all(16),
+              children: [
+                if (notice != null) ...[
+                  Text(notice),
+                  const SizedBox(height: 16),
                 ],
-                if (_oauthProviders.contains('google'))
-                  OutlinedButton.icon(
-                    key: const Key('oauth-google'),
-                    onPressed: _busy ? null : () => _submitOAuth('google'),
-                    icon: const Icon(Icons.g_mobiledata, size: 24),
-                    label: const Text('Google로 계속하기'),
+                TextField(
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  decoration: InputDecoration(labelText: tr(lang, 'login.email')),
+                  textInputAction: TextInputAction.next,
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _password,
+                  obscureText: true,
+                  autofillHints: const [AutofillHints.password],
+                  decoration: InputDecoration(labelText: tr(lang, 'login.password')),
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _submit(),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _error!,
+                    key: const Key('login-error'),
+                    style: TextStyle(color: Theme.of(context).colorScheme.error),
                   ),
+                ],
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: _busy ? null : _submit,
+                  child: Text(_busy ? '로그인 중…' : tr(lang, 'login.submit')),
+                ),
+                if (_oauthProviders.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      const Expanded(child: Divider()),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text(
+                          tr(lang, 'login.or'),
+                          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.outline),
+                        ),
+                      ),
+                      const Expanded(child: Divider()),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (_oauthProviders.contains('kakao')) ...[
+                    FilledButton.icon(
+                      key: const Key('oauth-kakao'),
+                      onPressed: _busy ? null : () => _submitOAuth('kakao'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFFFEE500),
+                        foregroundColor: const Color(0xFF191919),
+                      ),
+                      icon: const Icon(Icons.chat_bubble, size: 18),
+                      label: Text(tr(lang, 'login.kakao')),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (_oauthProviders.contains('google'))
+                    OutlinedButton.icon(
+                      key: const Key('oauth-google'),
+                      onPressed: _busy ? null : () => _submitOAuth('google'),
+                      icon: const Icon(Icons.g_mobiledata, size: 24),
+                      label: Text(tr(lang, 'login.google')),
+                    ),
+                ],
+                const SizedBox(height: 8),
+                TextButton(
+                  key: const Key('forgot-password-btn'),
+                  onPressed: _busy ? null : () => context.push('/reset-password'),
+                  child: Text(tr(lang, 'login.forgot')),
+                ),
+                TextButton(
+                  onPressed: _busy ? null : () => context.go('/signup'),
+                  child: Text(tr(lang, 'login.signup')),
+                ),
+                // 웹처럼 글 목록과 상세는 로그인 없이 볼 수 있다.
+                TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () {
+                          ref.read(sessionProvider).clearExpired();
+                          context.go('/home');
+                        },
+                  child: Text(tr(lang, 'login.browse')),
+                ),
               ],
-              const SizedBox(height: 8),
-              TextButton(
-                key: const Key('forgot-password-btn'),
-                onPressed: _busy ? null : () => context.push('/reset-password'),
-                child: const Text('비밀번호를 잊으셨나요?'),
-              ),
-              TextButton(
-                onPressed: _busy ? null : () => context.go('/signup'),
-                child: const Text('처음이신가요? 회원가입'),
-              ),
-              // 웹처럼 글 목록과 상세는 로그인 없이 볼 수 있다.
-              TextButton(
-                onPressed: _busy
-                    ? null
-                    : () {
-                        ref.read(sessionProvider).clearExpired();
-                        context.go('/home');
-                      },
-                child: const Text('로그인 없이 둘러보기'),
-              ),
-            ],
+            ),
           ),
         ),
       ),

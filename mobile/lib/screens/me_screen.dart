@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../api/api_error.dart';
 import '../auth/auth_service.dart';
+import '../l10n.dart';
 import '../posts/post_actions.dart';
 import '../posts/post_card.dart';
 import '../posts/post_events.dart';
@@ -106,41 +107,47 @@ class _MeScreenState extends ConsumerState<MeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('내 정보'),
-        actions: [
-          TextButton(onPressed: () => ref.read(authServiceProvider).logout(), child: const Text('로그아웃')),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(bottom: 24),
-          children: [
-            _profile(),
-            if (_me != null) _accountActions(_me!),
-            const Divider(height: 1),
-            _themeSelector(),
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: SegmentedButton<int>(
-                segments: const [
-                  ButtonSegment(value: 0, label: Text('내 글'), icon: Icon(Icons.article_outlined)),
-                  ButtonSegment(value: 1, label: Text('찜한 글'), icon: Icon(Icons.favorite_border)),
-                ],
-                selected: {_tab},
-                onSelectionChanged: (next) {
-                  final selected = next.first;
-                  setState(() => _tab = selected);
-                  if (selected == 1 && _wishlist == null) _loadWishlist();
-                },
-              ),
-            ),
-            if (_tab == 0) ..._myPosts() else ..._myWishlist(),
+    final localeCtrl = ref.watch(localeProvider);
+    return ValueListenableBuilder<AppLang>(
+      valueListenable: localeCtrl,
+      builder: (context, lang, _) => Scaffold(
+        appBar: AppBar(
+          title: Text(tr(lang, 'me.title')),
+          actions: [
+            TextButton(onPressed: () => ref.read(authServiceProvider).logout(), child: Text(tr(lang, 'me.logout'))),
           ],
+        ),
+        body: RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: 24),
+            children: [
+              _profile(),
+              if (_me != null) _accountActions(_me!, lang),
+              const Divider(height: 1),
+              _themeSelector(lang),
+              const Divider(height: 1),
+              _langSelector(localeCtrl, lang),
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: SegmentedButton<int>(
+                  segments: [
+                    ButtonSegment(value: 0, label: Text(tr(lang, 'me.my_posts')), icon: const Icon(Icons.article_outlined)),
+                    ButtonSegment(value: 1, label: Text(tr(lang, 'me.wishlist')), icon: const Icon(Icons.favorite_border)),
+                  ],
+                  selected: {_tab},
+                  onSelectionChanged: (next) {
+                    final selected = next.first;
+                    setState(() => _tab = selected);
+                    if (selected == 1 && _wishlist == null) _loadWishlist();
+                  },
+                ),
+              ),
+              if (_tab == 0) ..._myPosts() else ..._myWishlist(),
+            ],
+          ),
         ),
       ),
     );
@@ -188,7 +195,7 @@ class _MeScreenState extends ConsumerState<MeScreen> {
   }
 
   /// 계정 관리(재학생 인증·닉네임 변경·회원 탈퇴) 칩 행
-  Widget _accountActions(Map<String, dynamic> me) {
+  Widget _accountActions(Map<String, dynamic> me, AppLang lang) {
     final verified = me['campus_verified'] == true;
     final verifyEnabled = me['campus_verification_enabled'] != false;
     final theme = Theme.of(context);
@@ -203,56 +210,56 @@ class _MeScreenState extends ConsumerState<MeScreen> {
               key: const Key('campus-verify-btn'),
               onPressed: _openCampusVerify,
               icon: const Icon(Icons.verified_user_outlined, size: 16),
-              label: const Text('재학생 인증'),
+              label: Text(tr(lang, 'me.campus_verify')),
             ),
           OutlinedButton.icon(
             key: const Key('edit-nickname-btn'),
             onPressed: () => _openNicknameDialog(me['nickname'] as String? ?? ''),
             icon: const Icon(Icons.edit_outlined, size: 16),
-            label: const Text('닉네임 변경'),
+            label: Text(tr(lang, 'me.edit_nickname')),
           ),
           OutlinedButton.icon(
             key: const Key('edit-school-btn'),
             onPressed: _openSchoolDialog,
             icon: const Icon(Icons.school_outlined, size: 16),
-            label: const Text('학교 변경'),
+            label: Text(tr(lang, 'me.edit_school')),
           ),
           OutlinedButton.icon(
             key: const Key('edit-password-btn'),
             onPressed: _openPasswordDialog,
             icon: const Icon(Icons.lock_outline, size: 16),
-            label: const Text('비밀번호 변경'),
+            label: Text(tr(lang, 'me.edit_password')),
           ),
           OutlinedButton.icon(
             key: const Key('edit-question-btn'),
             onPressed: _openSecurityQuestionDialog,
             icon: const Icon(Icons.help_outline, size: 16),
-            label: const Text('본인 확인 질문'),
+            label: Text(tr(lang, 'me.edit_question')),
           ),
           OutlinedButton.icon(
             key: const Key('blocks-list-btn'),
             onPressed: () => context.push('/blocks'),
             icon: const Icon(Icons.block_outlined, size: 16),
-            label: const Text('차단 목록'),
+            label: Text(tr(lang, 'me.blocks')),
           ),
           OutlinedButton.icon(
             key: const Key('book-alerts-btn'),
             onPressed: () => context.push('/book-alerts'),
             icon: const Icon(Icons.notifications_active_outlined, size: 16),
-            label: const Text('찾는 교재 알림'),
+            label: Text(tr(lang, 'me.book_alerts')),
           ),
           if (me['role'] == 'ADMIN')
             FilledButton.tonalIcon(
               key: const Key('open-admin-btn'),
               onPressed: () => context.push('/admin'),
               icon: const Icon(Icons.admin_panel_settings_outlined, size: 16),
-              label: const Text('관리자 페이지'),
+              label: Text(tr(lang, 'me.admin')),
             ),
           TextButton(
             key: const Key('withdraw-btn'),
             onPressed: _openWithdrawDialog,
             style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
-            child: const Text('회원 탈퇴'),
+            child: Text(tr(lang, 'me.withdraw')),
           ),
         ],
       ),
@@ -341,7 +348,7 @@ class _MeScreenState extends ConsumerState<MeScreen> {
     }
   }
 
-  Widget _themeSelector() {
+  Widget _themeSelector(AppLang lang) {
     final controller = ref.watch(themeModeProvider);
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: controller,
@@ -350,16 +357,16 @@ class _MeScreenState extends ConsumerState<MeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('화면 테마', style: Theme.of(context).textTheme.titleSmall),
+            Text(tr(lang, 'me.theme'), style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 8),
             SizedBox(
               width: double.infinity,
               child: SegmentedButton<ThemeMode>(
                 key: const Key('theme-selector'),
-                segments: const [
-                  ButtonSegment(value: ThemeMode.system, label: Text('시스템')),
-                  ButtonSegment(value: ThemeMode.light, label: Text('라이트')),
-                  ButtonSegment(value: ThemeMode.dark, label: Text('다크')),
+                segments: [
+                  ButtonSegment(value: ThemeMode.system, label: Text(tr(lang, 'me.theme_system'))),
+                  ButtonSegment(value: ThemeMode.light, label: Text(tr(lang, 'me.theme_light'))),
+                  ButtonSegment(value: ThemeMode.dark, label: Text(tr(lang, 'me.theme_dark'))),
                 ],
                 selected: {mode},
                 onSelectionChanged: (next) => controller.setMode(next.first),
@@ -367,6 +374,31 @@ class _MeScreenState extends ConsumerState<MeScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _langSelector(LocaleController controller, AppLang lang) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr(lang, 'me.lang'), style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<AppLang>(
+              key: const Key('lang-selector'),
+              segments: [
+                for (final option in AppLang.values)
+                  ButtonSegment(value: option, label: Text(option.label)),
+              ],
+              selected: {lang},
+              onSelectionChanged: (next) => controller.setLang(next.first),
+            ),
+          ),
+        ],
       ),
     );
   }

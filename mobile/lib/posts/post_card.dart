@@ -1,13 +1,22 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../l10n.dart';
 import '../theme.dart';
 import 'post_format.dart';
 import 'post_models.dart';
 
 /// 목록 카드: 웹(.card.post-card)과 동일한 12px 둥근 카드 + 1px 테두리 스타일.
 class PostCard extends StatelessWidget {
-  const PostCard({super.key, required this.post, required this.imageBase, required this.onTap, this.now, this.trailing});
+  const PostCard({
+    super.key,
+    required this.post,
+    required this.imageBase,
+    required this.onTap,
+    this.now,
+    this.trailing,
+    this.lang = AppLang.ko,
+  });
 
   final PostSummary post;
 
@@ -20,6 +29,7 @@ class PostCard extends StatelessWidget {
 
   /// 카드 오른쪽 끝(내 글 목록의 관리 메뉴)
   final Widget? trailing;
+  final AppLang lang;
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +72,7 @@ class PostCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        formatPrice(post.price),
+                        post.price == 0 ? tr(lang, 'price.free') : formatPrice(post.price),
                         key: const Key('price'),
                         style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                       ),
@@ -72,7 +82,7 @@ class PostCard extends StatelessWidget {
                         runSpacing: 4,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          StatusBadge(status: post.status),
+                          StatusBadge(status: post.status, lang: lang),
                           Text(
                             formatPostedAt(post.createdAt, now: now),
                             style: theme.textTheme.bodySmall?.copyWith(color: cs.outline),
@@ -94,9 +104,10 @@ class PostCard extends StatelessWidget {
 
 /// 웹과 동일한 상태 배지(판매 중: 초록, 예약 중: 주황, 판매 완료: 회색, 둥근 알약 형태).
 class StatusBadge extends StatelessWidget {
-  const StatusBadge({super.key, required this.status});
+  const StatusBadge({super.key, required this.status, this.lang = AppLang.ko});
 
   final String status;
+  final AppLang lang;
 
   @override
   Widget build(BuildContext context) {
@@ -117,7 +128,9 @@ class StatusBadge extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
         child: Text(
-          statusLabels[status] ?? status,
+          tr(lang, 'status.$status') != 'status.$status'
+              ? tr(lang, 'status.$status')
+              : (statusLabels[status] ?? status),
           style: TextStyle(color: foreground, fontSize: 12, fontWeight: FontWeight.w600),
         ),
       ),

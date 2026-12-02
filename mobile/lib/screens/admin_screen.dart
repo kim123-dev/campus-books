@@ -689,7 +689,10 @@ class _SchoolsAndLogsTab extends ConsumerStatefulWidget {
 
 class _SchoolsAndLogsTabState extends ConsumerState<_SchoolsAndLogsTab> {
   final _schoolName = TextEditingController();
+  final _unbanEmail = TextEditingController();
+  final _unbanReason = TextEditingController();
   List<Map<String, dynamic>> _schools = const [];
+  List<Map<String, dynamic>> _bans = const [];
   List<Map<String, dynamic>> _actions = const [];
   bool _loading = true;
   String? _error;
@@ -703,6 +706,8 @@ class _SchoolsAndLogsTabState extends ConsumerState<_SchoolsAndLogsTab> {
   @override
   void dispose() {
     _schoolName.dispose();
+    _unbanEmail.dispose();
+    _unbanReason.dispose();
     super.dispose();
   }
 
@@ -713,16 +718,32 @@ class _SchoolsAndLogsTabState extends ConsumerState<_SchoolsAndLogsTab> {
     });
     try {
       final api = ref.read(adminApiProvider);
-      final res = await Future.wait([api.listSchools(), api.listActions()]);
+      final res = await Future.wait([api.listSchools(), api.listEmailBans(), api.listActions()]);
       if (!mounted) return;
       setState(() {
         _schools = res[0];
-        _actions = res[1];
+        _bans = res[1];
+        _actions = res[2];
       });
     } catch (e) {
       if (mounted) setState(() => _error = ApiError.from(e).message);
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _submitUnban() async {
+    if (_unbanEmail.text.trim().isEmpty || _unbanReason.text.trim().isEmpty) return;
+    try {
+      await ref.read(adminApiProvider).unbanEmail(email: _unbanEmail.text, reason: _unbanReason.text);
+      _unbanEmail.clear();
+      _unbanReason.clear();
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('재가입 차단을 해제했습니다.')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiError.from(e).message)));
     }
   }
 
@@ -775,6 +796,27 @@ class _SchoolsAndLogsTabState extends ConsumerState<_SchoolsAndLogsTab> {
                 _load();
               },
             ),
+          const Divider(height: 24),
+          Text('재가입 차단 관리 (${_bans.length}건)', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _unbanEmail,
+            decoration: const InputDecoration(hintText: '해제할 이메일', isDense: true),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _unbanReason,
+                  decoration: const InputDecoration(hintText: '해제 사유 (필수)', isDense: true),
+                  onSubmitted: (_) => _submitUnban(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(onPressed: _submitUnban, child: const Text('차단 해제')),
+            ],
+          ),
           const Divider(height: 24),
           Text('최근 관리 기록', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),

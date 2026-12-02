@@ -125,4 +125,16 @@ class AdminApi {
     final res = await dio.get<dynamic>('/admin/actions', queryParameters: {'page': 1, 'size': 50});
     return ((res.data as Map)['items'] as List).cast<Map<String, dynamic>>();
   }
+
+  Future<List<Map<String, dynamic>>> listEmailBans() async {
+    final res = await dio.get<dynamic>('/admin/email-bans', queryParameters: {'page': 1, 'size': 50});
+    return ((res.data as Map)['items'] as List).cast<Map<String, dynamic>>();
+  }
+
+  Future<void> unbanEmail({required String email, required String reason}) async {
+    await dio.post<dynamic>(
+      '/admin/email-bans/unban',
+      data: {'email': email.trim(), 'reason': reason.trim()},
+    );
+  }
 }

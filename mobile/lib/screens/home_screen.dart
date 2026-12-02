@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../l10n.dart';
 import '../local_prefs.dart';
 import '../posts/post_api.dart';
 import '../posts/post_card.dart';
@@ -105,7 +106,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final imageBase = ref.watch(dioProvider).options.baseUrl;
     final cs = Theme.of(context).colorScheme;
-    return Scaffold(
+    final localeCtrl = ref.watch(localeProvider);
+    return ValueListenableBuilder<AppLang>(
+      valueListenable: localeCtrl,
+      builder: (context, lang, _) => Scaffold(
       appBar: AppBar(
         title: Row(
           mainAxisSize: MainAxisSize.min,
@@ -120,13 +124,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: const Icon(Icons.menu_book_rounded, color: Colors.white, size: 17),
             ),
             const SizedBox(width: 8),
-            Text(
-              'Campus Books',
-              style: TextStyle(
-                color: cs.primary,
-                fontWeight: FontWeight.w700,
-                fontSize: 19,
-                letterSpacing: -0.3,
+            Flexible(
+              child: Text(
+                'Campus Books',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: cs.primary,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 18,
+                  letterSpacing: -0.3,
+                ),
               ),
             ),
           ],
@@ -150,6 +158,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               );
             },
           ),
+          PopupMenuButton<AppLang>(
+            key: const Key('lang-menu'),
+            tooltip: tr(lang, 'me.lang'),
+            icon: const Icon(Icons.language),
+            onSelected: localeCtrl.setLang,
+            itemBuilder: (_) => [
+              for (final option in AppLang.values)
+                PopupMenuItem(
+                  value: option,
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(option.label)),
+                      if (option == lang) Icon(Icons.check, size: 16, color: cs.primary),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(106),
@@ -165,7 +191,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         controller: _search,
                         textInputAction: TextInputAction.search,
                         decoration: InputDecoration(
-                          hintText: '교재명, 과목명',
+                          hintText: tr(lang, 'home.search_hint'),
                           isDense: true,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                           suffixIcon: ListenableBuilder(
@@ -210,7 +236,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
                         ),
                         icon: const Icon(Icons.tune, size: 18),
-                        label: const Text('필터'),
+                        label: Text(tr(lang, 'home.filter')),
                       ),
                     ),
                   ],
@@ -222,7 +248,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     contentPadding: EdgeInsets.zero,
                     dense: true,
                     visualDensity: VisualDensity.compact,
-                    title: Text('판매 완료 글도 보기', style: TextStyle(fontSize: 13, color: cs.outline)),
+                    title: Text(tr(lang, 'home.include_sold'), style: TextStyle(fontSize: 13, color: cs.outline)),
                     value: _feed.query.includeSold,
                     onChanged: _feed.setIncludeSold,
                   ),
@@ -236,13 +262,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         listenable: _feed,
         builder: (context, _) => RefreshIndicator(
           onRefresh: _feed.refresh,
-          child: _body(imageBase),
+          child: _body(imageBase, lang),
         ),
+      ),
       ),
     );
   }
 
-  Widget _body(String imageBase) {
+  Widget _body(String imageBase, AppLang lang) {
     final feed = _feed;
     // 첫 페이지를 받는 중(검색을 바꾼 직후 포함)
     if (!feed.loaded && feed.loading) return const PostListSkeleton();
@@ -253,7 +280,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final searching = feed.query.q.trim().isNotEmpty;
       return MessageView(
         icon: Icons.menu_book_outlined,
-        title: searching ? '검색 결과가 없습니다' : '아직 올라온 글이 없습니다',
+        title: searching ? tr(lang, 'home.search_empty_title') : tr(lang, 'home.empty_title'),
         body: searching
             ? '다른 검색어로 찾아보세요.${feed.query.includeSold ? '' : ' 판매 완료 글은 숨겨져 있어요.'}'
             : null,
@@ -267,12 +294,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       padding: const EdgeInsets.only(top: 6, bottom: 16),
       itemCount: feed.items.length + 2,
       itemBuilder: (context, index) {
-        if (index == 0) return _listHeader();
+        if (index == 0) return _listHeader(lang);
         if (index == feed.items.length + 1) return _footer();
         final post = feed.items[index - 1];
         return PostCard(
           post: post,
           imageBase: imageBase,
+          lang: lang,
           onTap: () {
             _prefs.recordViewedPost(RecentPost(
               id: post.id,
@@ -288,7 +316,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   /// 퀵 필터 칩(우리 학교만·무료 나눔만), 최근 검색어, 최근 본 교재 레일
-  Widget _listHeader() {
+  Widget _listHeader(AppLang lang) {
     final cs = Theme.of(context).colorScheme;
     final mySchoolActive = _mySchoolId != null && _feed.query.schoolId == _mySchoolId;
     final freeOnlyActive = _feed.query.maxPrice == 0 && _feed.query.minPrice == null;
@@ -310,7 +338,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   if (_mySchoolId != null) ...[
                     FilterChip(
                       key: const Key('chip-my-school'),
-                      label: const Text('우리 학교만 보기'),
+                      label: Text(tr(lang, 'home.my_school')),
                       selected: mySchoolActive,
                       onSelected: (_) => _toggleMySchool(),
                     ),
@@ -318,7 +346,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ],
                   FilterChip(
                     key: const Key('chip-free-only'),
-                    label: const Text('무료 나눔만'),
+                    label: Text(tr(lang, 'home.free_only')),
                     selected: freeOnlyActive,
                     onSelected: (_) => _toggleFreeOnly(),
                   ),
@@ -352,7 +380,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
                 child: Text(
-                  '최근 본 교재',
+                  tr(lang, 'home.recent_posts'),
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: cs.outline),
                 ),
               ),
