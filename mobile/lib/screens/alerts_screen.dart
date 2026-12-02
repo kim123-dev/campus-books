@@ -48,6 +48,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
       final rows = <_AlertRow>[
         for (final item in notifItems)
           _AlertRow.book(
+            id: item['id'] as int?,
             createdAt: parseServerTime(item['created_at'] as String),
             unread: item['read_at'] == null,
             keyword: (item['keyword'] as String?) ?? '',
@@ -80,6 +81,33 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
     }
   }
 
+  Future<void> _markAllRead() async {
+    try {
+      await ref.read(dioProvider).post<dynamic>('/notifications/read-all');
+      if (!mounted) return;
+      setState(() {
+        _rows = [
+          for (final r in _rows)
+            r.isReview
+                ? r
+                : _AlertRow.book(
+                    id: r.id,
+                    createdAt: r.createdAt,
+                    unread: false,
+                    keyword: r.keyword ?? '',
+                    post: r.post ?? const {},
+                  ),
+        ];
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('모든 알림을 읽음 처리했습니다.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiError.from(e).message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final imageBase = ref.watch(dioProvider).options.baseUrl;
@@ -87,6 +115,11 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
       appBar: AppBar(
         title: const Text('알림'),
         actions: [
+          TextButton(
+            key: const Key('alerts-read-all'),
+            onPressed: _markAllRead,
+            child: const Text('모두 읽음'),
+          ),
           TextButton(
             key: const Key('open-book-alerts'),
             onPressed: () => context.push('/book-alerts'),
@@ -122,6 +155,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
 
 class _AlertRow {
   const _AlertRow.book({
+    this.id,
     required this.createdAt,
     required this.unread,
     required this.keyword,
@@ -138,11 +172,13 @@ class _AlertRow {
     required this.partnerNickname,
     required this.postTitle,
     required this.daysLeft,
-  })  : isReview = true,
+  })  : id = null,
+        isReview = true,
         unread = true,
         keyword = null,
         post = null;
 
+  final int? id;
   final bool isReview;
   final DateTime createdAt;
   final bool unread;

@@ -11,6 +11,7 @@ import '../chat/chat_api.dart';
 import '../chat/chat_models.dart';
 import '../posts/post_format.dart';
 import '../providers.dart';
+import '../widgets/report_dialog.dart';
 import '../widgets/state_views.dart';
 
 /// 1:1 채팅방. 열려 있는 동안 4초 간격으로 새 메시지를 확인하고, 위로 스크롤해 이전 대화를 더 볼 수 있다.
@@ -319,10 +320,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Future<void> _openReportDialog(ChatPartner partner) async {
     final reported = await showDialog<bool>(
       context: context,
-      builder: (_) => _ReportDialog(
-        api: ref.read(chatApiProvider),
-        userId: partner.id,
-        nickname: partner.nickname,
+      builder: (_) => ReportDialog(
+        title: '${partner.nickname}님 신고',
+        onSubmit: (reason, desc) => ref.read(chatApiProvider).reportUser(
+              partner.id,
+              reason: reason,
+              description: desc,
+            ),
       ),
     );
     if (reported == true && mounted) {
@@ -675,9 +679,69 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           );
         }
         final msg = _messages[_hasOlder ? index - 1 : index];
-        return _MessageBubble(message: msg);
+        return _MessageBubble(
+          message: msg,
+          onAppointmentAction: _handleAppointmentAction,
+          onReportMessage: msg.isMine ? null : () => _openMessageReportDialog(msg.id),
+        );
       },
     );
+  }
+
+  Future<void> _openAppointmentDialog() async {
+    final created = await showDialog<ChatMessage>(
+      context: context,
+      builder: (_) => _AppointmentDialog(
+        api: ref.read(chatApiProvider),
+        conversationId: widget.conversationId,
+      ),
+    );
+    if (created != null && mounted) {
+      setState(() {
+        if (!_messages.any((m) => m.id == created.id)) {
+          _messages = [..._messages, created];
+        }
+      });
+      _scrollToBottom(animate: true);
+    }
+  }
+
+  Future<void> _handleAppointmentAction(int appointmentId, String action) async {
+    try {
+      final created = await ref.read(chatApiProvider).respondAppointment(appointmentId, action);
+      if (!mounted) return;
+      setState(() {
+        if (!_messages.any((m) => m.id == created.id)) {
+          _messages = [..._messages, created];
+        }
+      });
+      // 앞의 제안 카드 상태도 최신화되도록 전체 메시지를 다시 동기화한다.
+      await _loadInitial();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(ApiError.from(e).message)));
+    }
+  }
+
+  Future<void> _openMessageReportDialog(int messageId) async {
+    final reported = await showDialog<bool>(
+      context: context,
+      builder: (_) => ReportDialog(
+        title: '쪽지 신고',
+        onSubmit: (reason, desc) => ref.read(chatApiProvider).reportMessage(
+              messageId,
+              reason: reason,
+              description: desc,
+            ),
+      ),
+    );
+    if (reported == true && mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('쪽지 신고가 접수되었습니다.')));
+    }
   }
 
   Widget _inputBar(ConversationDetail detail) {
@@ -719,6 +783,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               onPressed: _sending ? null : _pickAndSendImage,
               icon: const Icon(Icons.add_photo_alternate_outlined),
             ),
+            if (detail.post != null && detail.post!.status != 'SOLD')
+              IconButton(
+                key: const Key('chat-propose-appointment'),
+                tooltip: '직거래 약속 잡기',
+                onPressed: _sending ? null : _openAppointmentDialog,
+                icon: const Icon(Icons.event_available_outlined),
+              ),
             Expanded(
               child: TextField(
                 key: const Key('chat-input'),
@@ -797,15 +868,30 @@ class _PostBanner extends StatelessWidget {
 }
 
 class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({required this.message});
+  const _MessageBubble({
+    required this.message,
+    this.onAppointmentAction,
+    this.onReportMessage,
+  });
 
   final ChatMessage message;
+  final void Function(int appointmentId, String action)? onAppointmentAction;
+  final VoidCallback? onReportMessage;
+
+  static const _apptStatusLabels = {
+    'PROPOSED': '제안됨',
+    'ACCEPTED': '수락됨',
+    'DECLINED': '거절됨',
+    'CANCELLED': '취소됨',
+    'REPLACED': '변경됨',
+  };
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final mine = message.isMine;
+    final appt = message.appointment;
 
     final h = message.createdAt.hour.toString().padLeft(2, '0');
     final m = message.createdAt.minute.toString().padLeft(2, '0');
@@ -815,34 +901,39 @@ class _MessageBubble extends StatelessWidget {
     );
 
     final bubble = Flexible(
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 280),
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-        decoration: BoxDecoration(
-          color: mine ? cs.primary : cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(mine ? 16 : 4),
-            bottomRight: Radius.circular(mine ? 4 : 16),
+      child: GestureDetector(
+        onLongPress: onReportMessage,
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 280),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+          decoration: BoxDecoration(
+            color: mine ? cs.primary : cs.surfaceContainerHighest,
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(16),
+              topRight: const Radius.circular(16),
+              bottomLeft: Radius.circular(mine ? 16 : 4),
+              bottomRight: Radius.circular(mine ? 4 : 16),
+            ),
           ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (message.hasImage) ...[
-              _ChatPhotoThumb(messageId: message.id),
-              if (message.content.isNotEmpty) const SizedBox(height: 6),
-            ],
-            if (message.content.isNotEmpty)
-              Text(
-                message.content,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: mine ? cs.onPrimary : cs.onSurface,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (message.hasImage) ...[
+                _ChatPhotoThumb(messageId: message.id),
+                if (message.content.isNotEmpty) const SizedBox(height: 6),
+              ],
+              if (appt != null) ...[
+                _buildAppointmentCard(context, appt, mine),
+              ] else if (message.content.isNotEmpty)
+                Text(
+                  message.content,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: mine ? cs.onPrimary : cs.onSurface,
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -854,6 +945,71 @@ class _MessageBubble extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: mine ? [timeWidget, bubble] : [bubble, timeWidget],
       ),
+    );
+  }
+
+  Widget _buildAppointmentCard(BuildContext context, MessageAppointment appt, bool mine) {
+    final cs = Theme.of(context).colorScheme;
+    final fg = mine ? cs.onPrimary : cs.onSurface;
+    final statusText = appt.isPast ? '지남' : (_apptStatusLabels[appt.status] ?? appt.status);
+    final dt = appt.startsAt;
+    final timeStr =
+        '${dt.month}/${dt.day} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+
+    final canRespond = !appt.isMine && appt.status == 'PROPOSED' && !appt.isPast;
+    final canCancel = appt.isMine && (appt.status == 'PROPOSED' || appt.status == 'ACCEPTED') && !appt.isPast;
+
+    return Column(
+      key: Key('appointment-card-${appt.id}'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.event_available, size: 16, color: fg),
+            const SizedBox(width: 6),
+            Text('직거래 약속 ($statusText)', style: TextStyle(fontWeight: FontWeight.w700, color: fg)),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text('일시: $timeStr', style: TextStyle(fontSize: 13, color: fg)),
+        Text('장소: ${appt.placeName}', style: TextStyle(fontSize: 13, color: fg)),
+        if (canRespond || canCancel) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            children: [
+              if (canRespond) ...[
+                FilledButton.tonal(
+                  key: Key('appt-accept-${appt.id}'),
+                  onPressed: () => onAppointmentAction?.call(appt.id, 'accept'),
+                  style: FilledButton.styleFrom(minimumSize: const Size(52, 32), padding: const EdgeInsets.symmetric(horizontal: 10)),
+                  child: const Text('수락'),
+                ),
+                OutlinedButton(
+                  key: Key('appt-decline-${appt.id}'),
+                  onPressed: () => onAppointmentAction?.call(appt.id, 'decline'),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(52, 32), padding: const EdgeInsets.symmetric(horizontal: 10)),
+                  child: const Text('거절'),
+                ),
+              ],
+              if (canCancel)
+                OutlinedButton(
+                  key: Key('appt-cancel-${appt.id}'),
+                  onPressed: () => onAppointmentAction?.call(appt.id, 'cancel'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: fg,
+                    side: BorderSide(color: fg.withValues(alpha: 0.5)),
+                    minimumSize: const Size(52, 32),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
+                  child: const Text('취소'),
+                ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }
@@ -1051,49 +1207,82 @@ class _ReviewDialogState extends State<_ReviewDialog> {
   }
 }
 
-/// 사용자 신고 대화상자 (사유 선택 + 상세 설명)
-class _ReportDialog extends StatefulWidget {
-  const _ReportDialog({required this.api, required this.userId, required this.nickname});
+/// 직거래 약속 제안 대화상자 (날짜·시각·추천 장소 또는 직접 입력)
+class _AppointmentDialog extends StatefulWidget {
+  const _AppointmentDialog({required this.api, required this.conversationId});
   final ChatApi api;
-  final int userId;
-  final String nickname;
+  final int conversationId;
 
   @override
-  State<_ReportDialog> createState() => _ReportDialogState();
+  State<_AppointmentDialog> createState() => _AppointmentDialogState();
 }
 
-class _ReportDialogState extends State<_ReportDialog> {
-  static const _reasons = [
-    ('FRAUD', '사기 의심'),
-    ('ABUSE', '욕설·비방'),
-    ('SPAM', '스팸·광고'),
-    ('INAPPROPRIATE', '부적절한 행동'),
-    ('OTHER', '기타'),
-  ];
-
-  String _reason = 'FRAUD';
-  final _description = TextEditingController();
+class _AppointmentDialogState extends State<_AppointmentDialog> {
+  DateTime _date = DateTime.now().add(const Duration(days: 1));
+  TimeOfDay _time = const TimeOfDay(hour: 14, minute: 0);
+  List<MeetingPlace> _places = const [];
+  int? _selectedPlaceId;
+  final _customPlace = TextEditingController();
   bool _busy = false;
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    _loadPlaces();
+  }
+
+  @override
   void dispose() {
-    _description.dispose();
+    _customPlace.dispose();
     super.dispose();
   }
 
+  Future<void> _loadPlaces() async {
+    try {
+      final places = await widget.api.listMeetingPlaces(widget.conversationId);
+      if (mounted) setState(() => _places = places);
+    } catch (_) {}
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime.now(),
+      lastDate: DateTime.now().add(const Duration(days: 60)),
+    );
+    if (picked != null && mounted) setState(() => _date = picked);
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(context: context, initialTime: _time);
+    if (picked != null && mounted) setState(() => _time = picked);
+  }
+
   Future<void> _submit() async {
-    if (_reason == 'OTHER' && _description.text.trim().isEmpty) {
-      setState(() => _error = '기타 사유는 설명을 입력해 주세요.');
+    final custom = _customPlace.text.trim();
+    if (_selectedPlaceId == null && custom.isEmpty) {
+      setState(() => _error = '만남 장소를 선택하거나 직접 입력해 주세요.');
       return;
     }
     setState(() {
       _busy = true;
       _error = null;
     });
+    final dateStr =
+        '${_date.year}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}';
+    final timeStr =
+        '${_time.hour.toString().padLeft(2, '0')}:${_time.minute.toString().padLeft(2, '0')}';
     try {
-      await widget.api.reportUser(widget.userId, reason: _reason, description: _description.text);
-      if (mounted) Navigator.of(context).pop(true);
+      final created = await widget.api.proposeAppointment(
+        widget.conversationId,
+        date: dateStr,
+        time: timeStr,
+        meetingPlaceId: _selectedPlaceId,
+        placeName: _selectedPlaceId == null ? custom : null,
+      );
+      if (mounted) Navigator.of(context).pop(created);
     } catch (e) {
       if (mounted) setState(() => _error = ApiError.from(e).message);
     } finally {
@@ -1103,34 +1292,54 @@ class _ReportDialogState extends State<_ReportDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final dateLabel = '${_date.year}.${_date.month.toString().padLeft(2, '0')}.${_date.day.toString().padLeft(2, '0')}';
+    final timeLabel = '${_time.hour.toString().padLeft(2, '0')}:${_time.minute.toString().padLeft(2, '0')}';
     return AlertDialog(
-      title: Text('${widget.nickname}님 신고'),
+      title: const Text('직거래 약속 잡기'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DropdownButtonFormField<String>(
-              key: const Key('report-reason-dropdown'),
-              initialValue: _reason,
-              decoration: const InputDecoration(labelText: '신고 사유'),
-              items: [
-                for (final (value, label) in _reasons)
-                  DropdownMenuItem(value: value, child: Text(label)),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _busy ? null : _pickDate,
+                    icon: const Icon(Icons.calendar_today, size: 16),
+                    label: Text(dateLabel),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _busy ? null : _pickTime,
+                    icon: const Icon(Icons.access_time, size: 16),
+                    label: Text(timeLabel),
+                  ),
+                ),
               ],
-              onChanged: _busy ? null : (v) => setState(() => _reason = v ?? 'FRAUD'),
             ),
             const SizedBox(height: 12),
-            TextField(
-              key: const Key('report-desc-input'),
-              controller: _description,
-              enabled: !_busy,
-              maxLength: 500,
-              maxLines: 3,
-              decoration: InputDecoration(
-                labelText: _reason == 'OTHER' ? '상세 설명 (필수)' : '상세 설명 (선택)',
+            if (_places.isNotEmpty) ...[
+              DropdownButtonFormField<int?>(
+                initialValue: _selectedPlaceId,
+                decoration: const InputDecoration(labelText: '추천 만남 장소'),
+                items: [
+                  const DropdownMenuItem<int?>(value: null, child: Text('직접 입력')),
+                  for (final p in _places) DropdownMenuItem<int?>(value: p.id, child: Text(p.name)),
+                ],
+                onChanged: _busy ? null : (v) => setState(() => _selectedPlaceId = v),
               ),
-            ),
+              const SizedBox(height: 10),
+            ],
+            if (_selectedPlaceId == null)
+              TextField(
+                key: const Key('appt-place-input'),
+                controller: _customPlace,
+                enabled: !_busy,
+                decoration: const InputDecoration(labelText: '만남 장소 (예: 중앙도서관 1층)'),
+              ),
             if (_error != null) ...[
               const SizedBox(height: 8),
               Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
@@ -1139,14 +1348,11 @@ class _ReportDialogState extends State<_ReportDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: const Text('취소'),
-        ),
+        TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(), child: const Text('취소')),
         FilledButton(
-          key: const Key('report-submit-btn'),
+          key: const Key('appt-submit-btn'),
           onPressed: _busy ? null : _submit,
-          child: Text(_busy ? '접수 중…' : '신고 접수'),
+          child: Text(_busy ? '제안 중…' : '약속 제안'),
         ),
       ],
     );

@@ -187,6 +187,48 @@ class ConversationPage {
       );
 }
 
+class MeetingPlace {
+  const MeetingPlace({required this.id, required this.name});
+
+  final int id;
+  final String name;
+
+  factory MeetingPlace.fromJson(Map<String, dynamic> json) => MeetingPlace(
+        id: json['id'] as int,
+        name: json['name'] as String,
+      );
+}
+
+class MessageAppointment {
+  const MessageAppointment({
+    required this.event,
+    required this.id,
+    required this.status,
+    required this.startsAt,
+    required this.placeName,
+    required this.isMine,
+    required this.isPast,
+  });
+
+  final String event;
+  final int id;
+  final String status; // PROPOSED | ACCEPTED | DECLINED | CANCELLED | REPLACED
+  final DateTime startsAt;
+  final String placeName;
+  final bool isMine;
+  final bool isPast;
+
+  factory MessageAppointment.fromJson(Map<String, dynamic> json) => MessageAppointment(
+        event: json['event'] as String,
+        id: json['id'] as int,
+        status: json['status'] as String,
+        startsAt: DateTime.parse(json['starts_at'] as String).toLocal(),
+        placeName: json['place_name'] as String,
+        isMine: (json['is_mine'] as bool?) ?? false,
+        isPast: (json['is_past'] as bool?) ?? false,
+      );
+}
+
 class ChatMessage {
   const ChatMessage({
     required this.id,
@@ -196,6 +238,7 @@ class ChatMessage {
     required this.createdAt,
     this.readAt,
     this.hasImage = false,
+    this.appointment,
   });
 
   final int id;
@@ -205,6 +248,7 @@ class ChatMessage {
   final DateTime createdAt;
   final DateTime? readAt;
   final bool hasImage;
+  final MessageAppointment? appointment;
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
         id: json['id'] as int,
@@ -214,6 +258,9 @@ class ChatMessage {
         createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
         readAt: json['read_at'] == null ? null : DateTime.parse(json['read_at'] as String).toLocal(),
         hasImage: (json['has_image'] as bool?) ?? false,
+        appointment: json['appointment'] == null
+            ? null
+            : MessageAppointment.fromJson(json['appointment'] as Map<String, dynamic>),
       );
 }
 

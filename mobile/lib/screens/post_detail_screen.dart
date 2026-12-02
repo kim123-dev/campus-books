@@ -10,6 +10,7 @@ import '../posts/post_events.dart';
 import '../posts/post_format.dart';
 import '../posts/post_models.dart';
 import '../providers.dart';
+import '../widgets/report_dialog.dart';
 import '../widgets/skeletons.dart';
 import '../widgets/state_views.dart';
 import 'photo_viewer_screen.dart';
@@ -148,11 +149,44 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     }
   }
 
+  Future<void> _reportPost(PostDetail post) async {
+    final reported = await showDialog<bool>(
+      context: context,
+      builder: (_) => ReportDialog(
+        title: '판매글 신고',
+        onSubmit: (reason, desc) => ref.read(dioProvider).post<dynamic>(
+          '/posts/${post.id}/reports',
+          data: {
+            'reason': reason,
+            if (desc != null && desc.trim().isNotEmpty) 'description': desc.trim(),
+          },
+        ),
+      ),
+    );
+    if (reported == true && mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('판매글 신고가 접수되었습니다.')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final post = _post;
+    final canReport = post != null && ref.watch(sessionProvider).signedIn && _myId != null && post.sellerId != _myId;
     return Scaffold(
-      appBar: AppBar(title: const Text('판매글')),
+      appBar: AppBar(
+        title: const Text('판매글'),
+        actions: [
+          if (canReport)
+            IconButton(
+              key: const Key('report-post-btn'),
+              tooltip: '판매글 신고',
+              onPressed: () => _reportPost(post),
+              icon: const Icon(Icons.flag_outlined),
+            ),
+        ],
+      ),
       body: post != null
           ? RefreshIndicator(onRefresh: _load, child: _content(post))
           : _loading

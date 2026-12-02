@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../api/api_error.dart';
+import '../auth/auth_service.dart';
 import '../posts/post_actions.dart';
 import '../posts/post_card.dart';
 import '../posts/post_events.dart';
@@ -211,6 +212,24 @@ class _MeScreenState extends ConsumerState<MeScreen> {
             label: const Text('닉네임 변경'),
           ),
           OutlinedButton.icon(
+            key: const Key('edit-school-btn'),
+            onPressed: _openSchoolDialog,
+            icon: const Icon(Icons.school_outlined, size: 16),
+            label: const Text('학교 변경'),
+          ),
+          OutlinedButton.icon(
+            key: const Key('edit-password-btn'),
+            onPressed: _openPasswordDialog,
+            icon: const Icon(Icons.lock_outline, size: 16),
+            label: const Text('비밀번호 변경'),
+          ),
+          OutlinedButton.icon(
+            key: const Key('edit-question-btn'),
+            onPressed: _openSecurityQuestionDialog,
+            icon: const Icon(Icons.help_outline, size: 16),
+            label: const Text('본인 확인 질문'),
+          ),
+          OutlinedButton.icon(
             key: const Key('blocks-list-btn'),
             onPressed: () => context.push('/blocks'),
             icon: const Icon(Icons.block_outlined, size: 16),
@@ -274,6 +293,51 @@ class _MeScreenState extends ConsumerState<MeScreen> {
     );
     if (withdrawn == true && mounted) {
       await ref.read(authServiceProvider).logout();
+    }
+  }
+
+  Future<void> _openSchoolDialog() async {
+    final changed = await showDialog<bool>(
+      context: context,
+      builder: (_) => _SchoolChangeDialog(
+        dio: ref.read(dioProvider),
+        auth: ref.read(authServiceProvider),
+        currentSchoolFuture: ref.read(postApiProvider).mySchool(),
+      ),
+    );
+    if (changed == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('내 학교를 변경했습니다.')),
+      );
+    }
+  }
+
+  Future<void> _openPasswordDialog() async {
+    final changed = await showDialog<bool>(
+      context: context,
+      builder: (_) => _PasswordChangeDialog(dio: ref.read(dioProvider)),
+    );
+    if (changed == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('비밀번호를 변경했습니다. 새 비밀번호로 다시 로그인해 주세요.')),
+      );
+      await ref.read(authServiceProvider).logout();
+    }
+  }
+
+  Future<void> _openSecurityQuestionDialog() async {
+    final updated = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => _SecurityQuestionDialog(
+        dio: ref.read(dioProvider),
+        auth: ref.read(authServiceProvider),
+      ),
+    );
+    if (updated != null && mounted) {
+      setState(() => _me = updated);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('본인 확인 질문을 변경했습니다.')),
+      );
     }
   }
 
@@ -760,6 +824,341 @@ class _WithdrawDialogState extends State<_WithdrawDialog> {
           style: FilledButton.styleFrom(backgroundColor: theme.colorScheme.error),
           onPressed: _busy ? null : _submit,
           child: Text(_busy ? '처리 중…' : '탈퇴하기'),
+        ),
+      ],
+    );
+  }
+}
+
+/// 내 학교 변경 대화상자 (PUT /users/me/school)
+class _SchoolChangeDialog extends StatefulWidget {
+  const _SchoolChangeDialog({required this.dio, required this.auth, required this.currentSchoolFuture});
+  final Dio dio;
+  final AuthService auth;
+  final Future<int?> currentSchoolFuture;
+
+  @override
+  State<_SchoolChangeDialog> createState() => _SchoolChangeDialogState();
+}
+
+class _SchoolChangeDialogState extends State<_SchoolChangeDialog> {
+  List<School> _schools = const [];
+  int? _selectedId;
+  bool _loading = true;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final schools = await widget.auth.schools();
+      final current = await widget.currentSchoolFuture;
+      if (mounted) {
+        setState(() {
+          _schools = schools;
+          _selectedId = current;
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = ApiError.from(e).message;
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _submit() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.dio.put<dynamic>('/users/me/school', data: {'school_id': _selectedId});
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) setState(() => _error = ApiError.from(e).message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('내 학교 변경'),
+      content: _loading
+          ? const SizedBox(height: 60, child: Center(child: CircularProgressIndicator()))
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DropdownButtonFormField<int?>(
+                  key: const Key('school-select-dropdown'),
+                  initialValue: _schools.any((s) => s.id == _selectedId) ? _selectedId : null,
+                  decoration: const InputDecoration(labelText: '학교 선택'),
+                  items: [
+                    const DropdownMenuItem<int?>(value: null, child: Text('선택 안 함')),
+                    for (final s in _schools) DropdownMenuItem<int?>(value: s.id, child: Text(s.name)),
+                  ],
+                  onChanged: _busy ? null : (v) => setState(() => _selectedId = v),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                ],
+              ],
+            ),
+      actions: [
+        TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: const Text('취소')),
+        FilledButton(
+          key: const Key('school-save-btn'),
+          onPressed: (_busy || _loading) ? null : _submit,
+          child: Text(_busy ? '저장 중…' : '저장'),
+        ),
+      ],
+    );
+  }
+}
+
+/// 비밀번호 변경 대화상자 (PUT /users/me/password)
+class _PasswordChangeDialog extends StatefulWidget {
+  const _PasswordChangeDialog({required this.dio});
+  final Dio dio;
+
+  @override
+  State<_PasswordChangeDialog> createState() => _PasswordChangeDialogState();
+}
+
+class _PasswordChangeDialogState extends State<_PasswordChangeDialog> {
+  final _current = TextEditingController();
+  final _next = TextEditingController();
+  final _confirm = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _current.dispose();
+    _next.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_current.text.isEmpty) {
+      setState(() => _error = '현재 비밀번호를 입력해 주세요.');
+      return;
+    }
+    if (_next.text.length < 8) {
+      setState(() => _error = '새 비밀번호는 8자 이상이어야 합니다.');
+      return;
+    }
+    if (_next.text != _confirm.text) {
+      setState(() => _error = '새 비밀번호가 서로 일치하지 않습니다.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.dio.put<dynamic>(
+        '/users/me/password',
+        data: {'current_password': _current.text, 'new_password': _next.text},
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) setState(() => _error = ApiError.from(e).message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('비밀번호 변경'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              key: const Key('pw-current-input'),
+              controller: _current,
+              enabled: !_busy,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: '현재 비밀번호'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              key: const Key('pw-new-input'),
+              controller: _next,
+              enabled: !_busy,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: '새 비밀번호 (8자 이상)'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              key: const Key('pw-confirm-input'),
+              controller: _confirm,
+              enabled: !_busy,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: '새 비밀번호 확인'),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: const Text('취소')),
+        FilledButton(
+          key: const Key('pw-save-btn'),
+          onPressed: _busy ? null : _submit,
+          child: Text(_busy ? '변경 중…' : '변경'),
+        ),
+      ],
+    );
+  }
+}
+
+/// 본인 확인 질문 변경 대화상자 (PUT /users/me/security-question)
+class _SecurityQuestionDialog extends StatefulWidget {
+  const _SecurityQuestionDialog({required this.dio, required this.auth});
+  final Dio dio;
+  final AuthService auth;
+
+  @override
+  State<_SecurityQuestionDialog> createState() => _SecurityQuestionDialogState();
+}
+
+class _SecurityQuestionDialogState extends State<_SecurityQuestionDialog> {
+  List<SecurityQuestion> _questions = const [];
+  String? _selectedKey;
+  final _answer = TextEditingController();
+  final _password = TextEditingController();
+  bool _loading = true;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _answer.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final list = await widget.auth.securityQuestions();
+      if (mounted) {
+        setState(() {
+          _questions = list;
+          _selectedKey = list.isNotEmpty ? list.first.key : null;
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = ApiError.from(e).message;
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_selectedKey == null || _answer.text.trim().length < 2 || _password.text.isEmpty) {
+      setState(() => _error = '질문, 답(2자 이상), 현재 비밀번호를 모두 입력해 주세요.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final res = await widget.dio.put<dynamic>(
+        '/users/me/security-question',
+        data: {
+          'password': _password.text,
+          'security_question': {'question_key': _selectedKey, 'answer': _answer.text.trim()},
+        },
+      );
+      if (mounted) Navigator.of(context).pop(res.data as Map<String, dynamic>);
+    } catch (e) {
+      if (mounted) setState(() => _error = ApiError.from(e).message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('본인 확인 질문 변경'),
+      content: _loading
+          ? const SizedBox(height: 60, child: Center(child: CircularProgressIndicator()))
+          : SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  DropdownButtonFormField<String>(
+                    initialValue: _selectedKey,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: '질문 선택'),
+                    items: [
+                      for (final q in _questions)
+                        DropdownMenuItem(value: q.key, child: Text(q.text, overflow: TextOverflow.ellipsis)),
+                    ],
+                    onChanged: _busy ? null : (v) => setState(() => _selectedKey = v),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    key: const Key('sq-answer-input'),
+                    controller: _answer,
+                    enabled: !_busy,
+                    decoration: const InputDecoration(labelText: '답 (2~20자)'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    key: const Key('sq-password-input'),
+                    controller: _password,
+                    enabled: !_busy,
+                    obscureText: true,
+                    decoration: const InputDecoration(labelText: '현재 비밀번호'),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 8),
+                    Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  ],
+                ],
+              ),
+            ),
+      actions: [
+        TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(), child: const Text('취소')),
+        FilledButton(
+          key: const Key('sq-save-btn'),
+          onPressed: (_busy || _loading) ? null : _submit,
+          child: Text(_busy ? '저장 중…' : '저장'),
         ),
       ],
     );

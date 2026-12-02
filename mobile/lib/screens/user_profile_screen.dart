@@ -7,6 +7,7 @@ import '../posts/post_card.dart';
 import '../posts/post_format.dart';
 import '../posts/post_models.dart';
 import '../providers.dart';
+import '../widgets/report_dialog.dart';
 import '../widgets/skeletons.dart';
 import '../widgets/state_views.dart';
 
@@ -222,11 +223,40 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                             formatPostedAt(parseServerTime(r['created_at'] as String)),
                             style: theme.textTheme.bodySmall?.copyWith(color: cs.outline),
                           ),
+                          if (ref.watch(sessionProvider).signedIn && r['is_mine'] != true)
+                            IconButton(
+                              key: Key('report-review-${r['id']}'),
+                              tooltip: '후기 신고',
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                              icon: Icon(Icons.flag_outlined, size: 16, color: cs.outline),
+                              onPressed: () async {
+                                final ok = await showDialog<bool>(
+                                  context: context,
+                                  builder: (_) => ReportDialog(
+                                    title: '거래 후기 신고',
+                                    onSubmit: (reason, desc) => ref.read(dioProvider).post<dynamic>(
+                                      '/reviews/${r['id']}/reports',
+                                      data: {
+                                        'reason': reason,
+                                        if (desc != null && desc.trim().isNotEmpty) 'description': desc.trim(),
+                                      },
+                                    ),
+                                  ),
+                                );
+                                if (ok == true && mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('후기 신고가 접수되었습니다.')),
+                                  );
+                                }
+                              },
+                            ),
                         ],
                       ),
-                      if (((r['comment'] as String?) ?? '').trim().isNotEmpty) ...[
+                      if ((((r['content'] ?? r['comment']) as String?) ?? '').trim().isNotEmpty) ...[
                         const SizedBox(height: 6),
-                        Text(r['comment'] as String, style: theme.textTheme.bodyMedium),
+                        Text((r['content'] ?? r['comment']) as String, style: theme.textTheme.bodyMedium),
                       ],
                     ],
                   ),

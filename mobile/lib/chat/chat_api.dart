@@ -160,4 +160,48 @@ class ChatApi {
       for (final item in items.cast<Map<String, dynamic>>()) BlockedUserItem.fromJson(item),
     ];
   }
+
+  /// POST /messages/{messageId}/reports. 개별 쪽지 신고.
+  Future<void> reportMessage(int messageId, {required String reason, String? description}) async {
+    await dio.post<dynamic>(
+      '/messages/$messageId/reports',
+      data: {
+        'reason': reason,
+        if (description != null && description.trim().isNotEmpty) 'description': description.trim(),
+      },
+    );
+  }
+
+  /// GET /conversations/{id}/meeting-places. 학교 추천 만남 장소 목록.
+  Future<List<MeetingPlace>> listMeetingPlaces(int conversationId) async {
+    final response = await dio.get<dynamic>('/conversations/$conversationId/meeting-places');
+    final items = (response.data as Map<String, dynamic>)['items'] as List;
+    return [for (final item in items.cast<Map<String, dynamic>>()) MeetingPlace.fromJson(item)];
+  }
+
+  /// POST /conversations/{id}/appointments. 직거래 약속 제안.
+  Future<ChatMessage> proposeAppointment(
+    int conversationId, {
+    required String date,
+    required String time,
+    int? meetingPlaceId,
+    String? placeName,
+  }) async {
+    final response = await dio.post<dynamic>(
+      '/conversations/$conversationId/appointments',
+      data: {
+        'date': date,
+        'time': time,
+        'meeting_place_id': ?meetingPlaceId,
+        if (placeName != null && placeName.trim().isNotEmpty) 'place_name': placeName.trim(),
+      },
+    );
+    return ChatMessage.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  /// POST /appointments/{id}/{accept|decline|cancel}. 약속 상태 변경.
+  Future<ChatMessage> respondAppointment(int appointmentId, String action) async {
+    final response = await dio.post<dynamic>('/appointments/$appointmentId/$action');
+    return ChatMessage.fromJson(response.data as Map<String, dynamic>);
+  }
 }
