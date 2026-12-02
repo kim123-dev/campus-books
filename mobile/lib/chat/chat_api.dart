@@ -63,4 +63,28 @@ class ChatApi {
     );
     return ChatMessage.fromJson(response.data as Map<String, dynamic>);
   }
+
+  /// GET /conversations/{id}/offer. 최신 가격 제안 상태 조회.
+  Future<ConversationOfferState> getOffer(int conversationId) async {
+    final response = await dio.get<dynamic>('/conversations/$conversationId/offer');
+    return ConversationOfferState.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  /// POST /conversations/{id}/offers. 구매자 가격 제안 생성.
+  Future<PriceOffer> createOffer(int conversationId, int offeredPrice) async {
+    final response = await dio.post<dynamic>(
+      '/conversations/$conversationId/offers',
+      data: {'offered_price': offeredPrice},
+    );
+    return PriceOffer.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  /// POST /conversations/{id}/offers/{offerId}/respond. 수락(ACCEPT)/거절(DECLINE)/취소(CANCEL).
+  Future<PriceOffer> respondOffer(int conversationId, int offerId, String action) async {
+    final response = await dio.post<dynamic>(
+      '/conversations/$conversationId/offers/$offerId/respond',
+      data: {'action': action},
+    );
+    return PriceOffer.fromJson(response.data as Map<String, dynamic>);
+  }
 }

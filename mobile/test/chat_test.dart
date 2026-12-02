@@ -188,4 +188,74 @@ void main() {
     await settle(tester);
     expect(api.sent('/posts/5/conversations').length, 1);
   });
+
+  testWidgets('채팅방에서 구매자가 가격을 제안하고 X로 배너를 닫을 수 있다', (tester) async {
+    var offered = false;
+    final api = FakeApi({
+      '/conversations/1': (_) => jsonBody(200, _conversation(id: 1)),
+      '/conversations/1/messages': (_) => jsonBody(200, {'items': [], 'has_more': false}),
+      '/conversations/1/offer': (_) => jsonBody(200, {
+            'offer': offered
+                ? {'id': 9, 'offered_price': 12000, 'status': 'PENDING', 'proposer_id': 1}
+                : null,
+            'can_propose': !offered,
+            'original_price': 18000,
+          }),
+      '/conversations/1/offers': (_) {
+        offered = true;
+        return jsonBody(201, {'id': 9, 'offered_price': 12000, 'status': 'PENDING', 'proposer_id': 1});
+      },
+      '/conversations/unread-count': (_) => jsonBody(200, {'unread_count': 0}),
+    });
+
+    await tester.pumpWidget(appWith(
+      api,
+      const ChatScreen(conversationId: 1),
+      session: Session(signedIn: true),
+      storage: MemoryTokenStorage(const TokenPair(accessToken: 'a', refreshToken: 'r')),
+    ));
+    await settle(tester);
+
+    await tester.tap(find.byKey(const Key('offer-open-form')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('offer-input')), '12000');
+    await tester.tap(find.byKey(const Key('offer-submit')));
+    await settle(tester);
+
+    expect(find.textContaining('12,000원'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('offer-close')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('offer-banner')), findsNothing);
+  });
+
+  testWidgets('채팅방에서 판매자가 가격 제안을 수락할 수 있다', (tester) async {
+    var status = 'PENDING';
+    final sellerConv = {..._conversation(id: 1), 'my_role': 'SELLER'};
+    final api = FakeApi({
+      '/conversations/1': (_) => jsonBody(200, sellerConv),
+      '/conversations/1/messages': (_) => jsonBody(200, {'items': [], 'has_more': false}),
+      '/conversations/1/offer': (_) => jsonBody(200, {
+            'offer': {'id': 9, 'offered_price': 14000, 'status': status, 'proposer_id': 2},
+            'can_propose': false,
+            'original_price': 18000,
+          }),
+      '/conversations/1/offers/9/respond': (_) {
+        status = 'ACCEPTED';
+        return jsonBody(200, {'id': 9, 'offered_price': 14000, 'status': 'ACCEPTED', 'proposer_id': 2});
+      },
+      '/conversations/unread-count': (_) => jsonBody(200, {'unread_count': 0}),
+    });
+
+    await tester.pumpWidget(appWith(
+      api,
+      const ChatScreen(conversationId: 1),
+      session: Session(signedIn: true),
+      storage: MemoryTokenStorage(const TokenPair(accessToken: 'a', refreshToken: 'r')),
+    ));
+    await settle(tester);
+
+    await tester.tap(find.byKey(const Key('offer-accept')));
+    await settle(tester);
+    expect(find.text('가격 제안 수락됨 · 14,000원'), findsOneWidget);
+  });
 }

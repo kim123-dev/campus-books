@@ -186,3 +186,44 @@ class MessagePage {
         hasMore: (json['has_more'] as bool?) ?? false,
       );
 }
+
+class PriceOffer {
+  const PriceOffer({
+    required this.id,
+    required this.offeredPrice,
+    required this.status,
+    required this.proposerId,
+  });
+
+  final int id;
+  final int offeredPrice;
+  final String status; // 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED'
+  final int proposerId;
+
+  factory PriceOffer.fromJson(Map<String, dynamic> json) => PriceOffer(
+        id: json['id'] as int,
+        offeredPrice: json['offered_price'] as int,
+        status: json['status'] as String,
+        proposerId: json['proposer_id'] as int,
+      );
+}
+
+class ConversationOfferState {
+  const ConversationOfferState({
+    required this.offer,
+    required this.canPropose,
+    required this.originalPrice,
+  });
+
+  final PriceOffer? offer;
+  final bool canPropose;
+  final int? originalPrice;
+
+  String get stateKey => '${offer?.id ?? 'none'}:${offer?.status ?? 'none'}';
+
+  factory ConversationOfferState.fromJson(Map<String, dynamic> json) => ConversationOfferState(
+        offer: json['offer'] == null ? null : PriceOffer.fromJson(json['offer'] as Map<String, dynamic>),
+        canPropose: (json['can_propose'] as bool?) ?? false,
+        originalPrice: json['original_price'] as int?,
+      );
+}

@@ -26,8 +26,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   final _scroll = ScrollController();
   final _input = TextEditingController();
+  final _offerInput = TextEditingController();
 
   ConversationDetail? _detail;
+  ConversationOfferState? _offerState;
+  String? _dismissedOfferKey;
+  bool _offerFormOpen = false;
+  bool _offerBusy = false;
   List<ChatMessage> _messages = [];
   bool _loading = true;
   bool _hasOlder = false;
@@ -48,6 +53,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _pollTimer?.cancel();
     _scroll.dispose();
     _input.dispose();
+    _offerInput.dispose();
     super.dispose();
   }
 
@@ -72,6 +78,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       });
       // 메시지 조회 시 서버가 상대 메시지를 읽음 처리하므로 배지를 즉시 줄인다.
       ref.read(unreadCountProvider).refresh();
+      _loadOffer();
       _scrollToBottom(animate: false);
       _startPolling();
     } catch (e) {
@@ -79,6 +86,59 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       setState(() => _error = ApiError.from(e).message);
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loadOffer() async {
+    try {
+      final state = await ref.read(chatApiProvider).getOffer(widget.conversationId);
+      if (mounted) setState(() => _offerState = state);
+    } catch (_) {
+      // 보조 기능이라 실패해도 대화는 그대로 이어간다.
+    }
+  }
+
+  Future<void> _submitOffer() async {
+    final price = int.tryParse(_offerInput.text.trim());
+    if (price == null || price < 0 || _offerBusy) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('0원 이상의 정수로 입력해 주세요.')));
+      return;
+    }
+    setState(() => _offerBusy = true);
+    try {
+      await ref.read(chatApiProvider).createOffer(widget.conversationId, price);
+      if (!mounted) return;
+      _offerInput.clear();
+      setState(() => _offerFormOpen = false);
+      await _loadOffer();
+      await _pollNew();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(ApiError.from(e).message)));
+    } finally {
+      if (mounted) setState(() => _offerBusy = false);
+    }
+  }
+
+  Future<void> _respondOffer(int offerId, String action) async {
+    if (_offerBusy) return;
+    setState(() => _offerBusy = true);
+    try {
+      await ref.read(chatApiProvider).respondOffer(widget.conversationId, offerId, action);
+      if (!mounted) return;
+      await _loadOffer();
+      await _pollNew();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(ApiError.from(e).message)));
+    } finally {
+      if (mounted) setState(() => _offerBusy = false);
     }
   }
 
@@ -193,10 +253,148 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               : Column(
                   children: [
                     if (detail != null) _PostBanner(detail: detail),
+                    if (detail != null) _offerBanner(detail),
                     Expanded(child: _messageList()),
                     if (detail != null) _inputBar(detail),
                   ],
                 ),
+    );
+  }
+
+  Widget _offerBanner(ConversationDetail detail) {
+    final state = _offerState;
+    if (state == null) return const SizedBox.shrink();
+    final offer = state.offer;
+    final canPropose = state.canPropose && detail.canSend;
+    final hasVisible = offer != null && (offer.status == 'PENDING' || offer.status == 'ACCEPTED');
+    if ((!hasVisible && !canPropose) || _dismissedOfferKey == state.stateKey) {
+      return const SizedBox.shrink();
+    }
+
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isAccepted = offer != null && offer.status == 'ACCEPTED';
+
+    return Container(
+      key: const Key('offer-banner'),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+      decoration: BoxDecoration(
+        color: isAccepted ? cs.secondaryContainer : cs.surfaceContainerHighest,
+        border: Border(bottom: BorderSide(color: cs.outlineVariant)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (offer != null && offer.status == 'PENDING') ...[
+                      Text(
+                        '가격 제안 · ${formatPrice(offer.offeredPrice)} (응답 대기 중)',
+                        style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      if (detail.myRole == 'SELLER') ...[
+                        FilledButton(
+                          key: const Key('offer-accept'),
+                          onPressed: _offerBusy ? null : () => _respondOffer(offer.id, 'ACCEPT'),
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(56, 36),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
+                          child: const Text('수락'),
+                        ),
+                        OutlinedButton(
+                          key: const Key('offer-decline'),
+                          onPressed: _offerBusy ? null : () => _respondOffer(offer.id, 'DECLINE'),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(56, 36),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
+                          child: const Text('거절'),
+                        ),
+                      ] else
+                        OutlinedButton(
+                          key: const Key('offer-cancel'),
+                          onPressed: _offerBusy ? null : () => _respondOffer(offer.id, 'CANCEL'),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(56, 36),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
+                          child: const Text('제안 취소'),
+                        ),
+                    ] else if (isAccepted) ...[
+                      Text(
+                        '가격 제안 수락됨 · ${formatPrice(offer.offeredPrice)}',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: cs.onSecondaryContainer,
+                        ),
+                      ),
+                    ] else if (canPropose) ...[
+                      OutlinedButton(
+                        key: const Key('offer-open-form'),
+                        onPressed: () => setState(() => _offerFormOpen = !_offerFormOpen),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(72, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
+                        child: const Text('가격 제안'),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              IconButton(
+                key: const Key('offer-close'),
+                tooltip: '닫기',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => setState(() {
+                  _dismissedOfferKey = state.stateKey;
+                  _offerFormOpen = false;
+                }),
+                icon: const Icon(Icons.close, size: 18),
+              ),
+            ],
+          ),
+          if (canPropose && !isAccepted && _offerFormOpen) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('offer-input'),
+                    controller: _offerInput,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: state.originalPrice != null
+                          ? '희망 가격 (${formatPrice(state.originalPrice!)} 미만)'
+                          : '희망 가격 (원)',
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  key: const Key('offer-submit'),
+                  onPressed: _offerBusy ? null : _submitOffer,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(72, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
+                  child: const Text('제안 보내기'),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 
