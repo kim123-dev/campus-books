@@ -97,6 +97,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
               const SizedBox(height: 8),
               TextButton(
+                key: const Key('forgot-password-btn'),
+                onPressed: _busy ? null : () => context.push('/reset-password'),
+                child: const Text('비밀번호를 잊으셨나요?'),
+              ),
+              TextButton(
                 onPressed: _busy ? null : () => context.go('/signup'),
                 child: const Text('처음이신가요? 회원가입'),
               ),

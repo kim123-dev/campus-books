@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -118,6 +119,7 @@ class _MeScreenState extends ConsumerState<MeScreen> {
           padding: const EdgeInsets.only(bottom: 24),
           children: [
             _profile(),
+            if (_me != null) _accountActions(_me!),
             const Divider(height: 1),
             _themeSelector(),
             const Divider(height: 1),
@@ -164,7 +166,7 @@ class _MeScreenState extends ConsumerState<MeScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          '재학생 인증',
+                          me['campus_domain'] != null ? '재학생 인증 (${me['campus_domain']})' : '재학생 인증',
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: theme.colorScheme.onPrimaryContainer,
                             fontWeight: FontWeight.w600,
@@ -182,6 +184,78 @@ class _MeScreenState extends ConsumerState<MeScreen> {
               ? Text(_meError!.message)
               : const Center(child: CircularProgressIndicator()),
     );
+  }
+
+  /// 계정 관리(재학생 인증·닉네임 변경·회원 탈퇴) 칩 행
+  Widget _accountActions(Map<String, dynamic> me) {
+    final verified = me['campus_verified'] == true;
+    final verifyEnabled = me['campus_verification_enabled'] != false;
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          if (!verified && verifyEnabled)
+            OutlinedButton.icon(
+              key: const Key('campus-verify-btn'),
+              onPressed: _openCampusVerify,
+              icon: const Icon(Icons.verified_user_outlined, size: 16),
+              label: const Text('재학생 인증'),
+            ),
+          OutlinedButton.icon(
+            key: const Key('edit-nickname-btn'),
+            onPressed: () => _openNicknameDialog(me['nickname'] as String? ?? ''),
+            icon: const Icon(Icons.edit_outlined, size: 16),
+            label: const Text('닉네임 변경'),
+          ),
+          TextButton(
+            key: const Key('withdraw-btn'),
+            onPressed: _openWithdrawDialog,
+            style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
+            child: const Text('회원 탈퇴'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openCampusVerify() async {
+    final verified = await showDialog<bool>(
+      context: context,
+      builder: (_) => _CampusVerifyDialog(dio: ref.read(dioProvider)),
+    );
+    if (verified == true && mounted) {
+      await _loadMe();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('재학생 인증이 완료되었습니다.')),
+      );
+    }
+  }
+
+  Future<void> _openNicknameDialog(String current) async {
+    final updated = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => _NicknameDialog(dio: ref.read(dioProvider), currentNickname: current),
+    );
+    if (updated != null && mounted) {
+      setState(() => _me = updated);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('닉네임을 변경했습니다.')),
+      );
+    }
+  }
+
+  Future<void> _openWithdrawDialog() async {
+    final withdrawn = await showDialog<bool>(
+      context: context,
+      builder: (_) => _WithdrawDialog(dio: ref.read(dioProvider)),
+    );
+    if (withdrawn == true && mounted) {
+      await ref.read(authServiceProvider).logout();
+    }
   }
 
   Widget _themeSelector() {
@@ -357,6 +431,316 @@ class _MeScreenState extends ConsumerState<MeScreen> {
         PopupMenuItem(
           value: 'delete',
           child: Text('삭제', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        ),
+      ],
+    );
+  }
+}
+
+/// 대학 이메일(.ac.kr / .edu) 6자리 인증 코드 발송·확인 대화상자
+class _CampusVerifyDialog extends StatefulWidget {
+  const _CampusVerifyDialog({required this.dio});
+  final Dio dio;
+
+  @override
+  State<_CampusVerifyDialog> createState() => _CampusVerifyDialogState();
+}
+
+class _CampusVerifyDialogState extends State<_CampusVerifyDialog> {
+  final _email = TextEditingController();
+  final _code = TextEditingController();
+  bool _codeSent = false;
+  bool _busy = false;
+  String? _notice;
+  String? _error;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final email = _email.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      setState(() => _error = '대학 이메일(.ac.kr 또는 .edu)을 입력해 주세요.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      final res = await widget.dio.post<dynamic>(
+        '/users/me/campus-verification/send',
+        data: {'campus_email': email},
+      );
+      final msg = (res.data as Map<String, dynamic>)['message'] as String? ??
+          '6자리 인증 코드를 보냈어요.';
+      if (!mounted) return;
+      setState(() {
+        _codeSent = true;
+        _notice = msg;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = ApiError.from(e).message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _verify() async {
+    final code = _code.text.trim();
+    if (code.length != 6) {
+      setState(() => _error = '인증 코드는 숫자 6자리로 입력해 주세요.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.dio.post<dynamic>(
+        '/users/me/campus-verification/verify',
+        data: {'code': code},
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) setState(() => _error = ApiError.from(e).message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('재학생 이메일 인증'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('학교 이메일(.ac.kr 또는 .edu)로 6자리 인증 코드를 받아 재학생 배지를 표시합니다.'),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('campus-email-input'),
+              controller: _email,
+              enabled: !_busy,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: '대학 이메일 (예: id@snu.ac.kr)'),
+            ),
+            if (_codeSent) ...[
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('campus-code-input'),
+                controller: _code,
+                enabled: !_busy,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                decoration: const InputDecoration(labelText: '6자리 인증 코드'),
+              ),
+            ],
+            if (_notice != null) ...[
+              const SizedBox(height: 8),
+              Text(_notice!, style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          child: const Text('취소'),
+        ),
+        if (!_codeSent)
+          FilledButton(
+            key: const Key('campus-send-btn'),
+            onPressed: _busy ? null : _send,
+            child: Text(_busy ? '전송 중…' : '코드 받기'),
+          )
+        else ...[
+          TextButton(onPressed: _busy ? null : _send, child: const Text('재전송')),
+          FilledButton(
+            key: const Key('campus-verify-submit-btn'),
+            onPressed: _busy ? null : _verify,
+            child: Text(_busy ? '확인 중…' : '인증 완료'),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// 닉네임 변경 대화상자 (30일 쿨다운·중복 검증은 서버 응답을 그대로 안내)
+class _NicknameDialog extends StatefulWidget {
+  const _NicknameDialog({required this.dio, required this.currentNickname});
+  final Dio dio;
+  final String currentNickname;
+
+  @override
+  State<_NicknameDialog> createState() => _NicknameDialogState();
+}
+
+class _NicknameDialogState extends State<_NicknameDialog> {
+  late final TextEditingController _controller;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.currentNickname);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final nickname = _controller.text.trim();
+    if (nickname.length < 2 || nickname.length > 30) {
+      setState(() => _error = '닉네임은 2~30자로 입력해 주세요.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final res = await widget.dio.patch<dynamic>(
+        '/users/me',
+        data: {'nickname': nickname},
+      );
+      if (mounted) Navigator.of(context).pop(res.data as Map<String, dynamic>);
+    } catch (e) {
+      if (mounted) setState(() => _error = ApiError.from(e).message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('닉네임 변경'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: const Key('nickname-input'),
+            controller: _controller,
+            enabled: !_busy,
+            decoration: const InputDecoration(labelText: '새 닉네임 (2~30자)'),
+            onSubmitted: (_) => _submit(),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
+          child: const Text('취소'),
+        ),
+        FilledButton(
+          key: const Key('nickname-save-btn'),
+          onPressed: _busy ? null : _submit,
+          child: Text(_busy ? '저장 중…' : '저장'),
+        ),
+      ],
+    );
+  }
+}
+
+/// 회원 탈퇴 확인 대화상자 (비밀번호 재확인 필수)
+class _WithdrawDialog extends StatefulWidget {
+  const _WithdrawDialog({required this.dio});
+  final Dio dio;
+
+  @override
+  State<_WithdrawDialog> createState() => _WithdrawDialogState();
+}
+
+class _WithdrawDialogState extends State<_WithdrawDialog> {
+  final _password = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_password.text.isEmpty) {
+      setState(() => _error = '현재 비밀번호를 입력해 주세요.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.dio.post<dynamic>(
+        '/users/me/withdraw',
+        data: {'password': _password.text},
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) setState(() => _error = ApiError.from(e).message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: const Text('회원 탈퇴'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('탈퇴하면 계정이 비활성화되며 복구할 수 없습니다. 계속하려면 비밀번호를 입력해 주세요.'),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('withdraw-password-input'),
+            controller: _password,
+            enabled: !_busy,
+            obscureText: true,
+            decoration: const InputDecoration(labelText: '현재 비밀번호'),
+            onSubmitted: (_) => _submit(),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          child: const Text('취소'),
+        ),
+        FilledButton(
+          key: const Key('withdraw-confirm-btn'),
+          style: FilledButton.styleFrom(backgroundColor: theme.colorScheme.error),
+          onPressed: _busy ? null : _submit,
+          child: Text(_busy ? '처리 중…' : '탈퇴하기'),
         ),
       ],
     );

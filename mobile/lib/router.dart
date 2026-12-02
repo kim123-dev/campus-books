@@ -11,6 +11,7 @@ import 'screens/home_screen.dart';
 import 'screens/post_create_screen.dart';
 import 'screens/post_detail_screen.dart';
 import 'screens/post_edit_screen.dart';
+import 'screens/reset_password_screen.dart';
 import 'screens/signup_screen.dart';
 import 'screens/user_profile_screen.dart';
 
@@ -21,7 +22,7 @@ GoRouter buildRouter(Session session) {
     refreshListenable: session,
     redirect: (context, state) {
       final location = state.matchedLocation;
-      final atAuth = location == '/login' || location == '/signup';
+      final atAuth = location == '/login' || location == '/signup' || location == '/reset-password';
       // 로그인하지 않아도 볼 수 있는 화면: 홈 목록과 글 상세 (웹과 같음). 글쓰기·쪽지·내 정보는 로그인 필요.
       // 수정 화면(/posts/:id/edit)은 로그인이 필요하다.
       final public = location == '/home' ||
@@ -38,6 +39,7 @@ GoRouter buildRouter(Session session) {
     routes: [
       GoRoute(path: '/login', builder: (context, state) => LoginScreen(notice: state.extra as String?)),
       GoRoute(path: '/signup', builder: (context, state) => const SignupScreen()),
+      GoRoute(path: '/reset-password', builder: (context, state) => const ResetPasswordScreen()),
       GoRoute(
         path: '/posts/:id',
         builder: (context, state) => PostDetailScreen(postId: int.parse(state.pathParameters['id']!)),
