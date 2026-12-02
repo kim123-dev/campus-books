@@ -27,9 +27,10 @@ class DepartmentListResponse(BaseModel):
 
 
 class MySchoolResponse(BaseModel):
-    """내 학교. 없으면 school이 null."""
+    """내 학교·학과. 없으면 null."""
 
     school: SchoolBrief | None
+    department: DepartmentBrief | None = None
     # 다시 바꿀 수 있는 시각(UTC). 지금 바꿀 수 있으면 null. (닉네임 변경 제한과 같은 방식)
     changeable_at: datetime | None
 
@@ -40,6 +41,14 @@ class MySchoolUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     school_id: int | None = Field(ge=1, description="학교 번호, 비우려면 null")
+
+
+class MyDepartmentUpdate(BaseModel):
+    """내 학과 변경. null을 보내면 학과를 비운다."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    department_id: int | None = Field(ge=1, description="학과 번호, 비우려면 null")
 
 
 # ---------- 관리자 ----------

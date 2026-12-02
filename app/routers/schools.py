@@ -6,10 +6,11 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.deps import ActiveUser, CurrentUser
 from app.models import User
-from app.schemas.post import SchoolBrief
+from app.schemas.post import DepartmentBrief, SchoolBrief
 from app.schemas.school import (
     DepartmentListResponse,
     DepartmentResponse,
+    MyDepartmentUpdate,
     MySchoolResponse,
     MySchoolUpdate,
     SchoolListResponse,
@@ -97,10 +98,30 @@ def update_my_school(
     return _my_school(db, current_user)
 
 
+@router.put(
+    "/users/me/department",
+    response_model=MySchoolResponse,
+    summary="내 학과 변경 (null이면 비움)",
+    responses={
+        400: {"description": "내 학교 미설정, 다른 학교의 학과, 비활성 학과"},
+        401: {"description": "로그인 필요"},
+        403: {"description": "이용 정지 중"},
+        404: {"description": "없는 학과"},
+    },
+)
+def update_my_department(
+    data: MyDepartmentUpdate, current_user: ActiveUser, db: Annotated[Session, Depends(get_db)]
+) -> MySchoolResponse:
+    school_service.change_user_department(db, current_user, data.department_id)
+    return _my_school(db, current_user)
+
+
 def _my_school(db: Session, user: User) -> MySchoolResponse:
     row = school_service.get_user_school(db, user)
     school = school_service.school_of(db, row)
+    dept = school_service.get_user_department(db, user) if school is not None else None
     return MySchoolResponse(
         school=SchoolBrief.model_validate(school) if school is not None else None,
+        department=DepartmentBrief.model_validate(dept) if dept is not None else None,
         changeable_at=school_service.changeable_at(row),
     )

@@ -6,11 +6,13 @@ import {
   changePassword,
   getMySchool,
   getProfile,
+  listDepartments,
   listMyPosts,
   listSchools,
   listWishlist,
   setSecurityQuestion,
   updateMe,
+  updateMyDepartment,
   updateMySchool,
   withdraw,
 } from "../api.js";
@@ -438,6 +440,39 @@ async function setUpSchool() {
 
   noneBtn.addEventListener("click", () => choose(null));
 
+  const deptToggle = document.getElementById("department-toggle");
+  const deptPanel = document.getElementById("department-panel");
+  const deptCurrent = document.getElementById("department-current");
+  const deptHint = document.getElementById("department-hint");
+  const deptSearchInput = document.getElementById("department-search");
+  const deptNoneBtn = document.getElementById("department-none-btn");
+  const deptErrorBox = document.getElementById("department-error");
+
+  deptToggle?.addEventListener("click", () => {
+    deptPanel.hidden = !deptPanel.hidden;
+    deptToggle.setAttribute("aria-expanded", String(!deptPanel.hidden));
+    if (!deptPanel.hidden && !deptSearchInput.disabled) deptSearchInput.focus();
+  });
+
+  const deptPicker = createAutocomplete({
+    input: deptSearchInput,
+    hiddenInput: document.getElementById("department_id"),
+    listEl: document.getElementById("department-list"),
+    clearBtn: document.getElementById("department-clear"),
+    emptyText: t("form.autocomplete_empty"),
+    fetchItems: async (q) => {
+      const schoolId = mine.school?.id;
+      if (!schoolId) return [];
+      const { items } = await listDepartments(schoolId, { q, limit: 10 });
+      return items;
+    },
+    onSelect: (dept) => {
+      if (dept.id !== (mine.department?.id ?? null)) chooseDepartment(dept.id);
+    },
+  });
+
+  deptNoneBtn?.addEventListener("click", () => chooseDepartment(null));
+
   const render = () => {
     const chosen = mine.school ?? null;
     current.textContent = chosen?.name ?? t("school.none");
@@ -448,7 +483,35 @@ async function setUpSchool() {
     else if (chosen && locked) searchInput.value = chosen.name;
     noneBtn.hidden = chosen === null;
     noneBtn.disabled = locked;
+
+    const chosenDept = mine.department ?? null;
+    if (deptCurrent) deptCurrent.textContent = chosenDept?.name ?? t("school.none");
+    if (deptHint) deptHint.textContent = chosen ? t("me.department_hint") : t("me.department_need_school");
+    deptPicker.setDisabled(!chosen, chosen ? t("form.department_search_placeholder") : t("form.department_need_school"));
+    if (chosen && chosenDept) deptPicker.select(chosenDept, { notify: false });
+    if (deptNoneBtn) deptNoneBtn.hidden = chosenDept === null;
   };
+
+  async function chooseDepartment(departmentId) {
+    deptErrorBox.hidden = true;
+    try {
+      mine = await updateMyDepartment(departmentId);
+    } catch (error) {
+      if (error.status === 401) {
+        redirectToLogin();
+        return;
+      }
+      setErrorText(deptErrorBox, error.message, error.original);
+      deptErrorBox.hidden = false;
+      return;
+    }
+    render();
+    deptPanel.hidden = true;
+    deptToggle.setAttribute("aria-expanded", "false");
+    notice.textContent = t("me.department_changed");
+    notice.hidden = false;
+    deptToggle.focus();
+  }
 
   async function choose(schoolId) {
     errorBox.hidden = true;

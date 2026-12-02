@@ -94,7 +94,7 @@ def test_admin_school_api_requires_admin(client: TestClient, seller: dict, schoo
 
 
 def test_my_school_set_change_limit_and_clear(client: TestClient, seller: dict, schools: dict, db_session: Session) -> None:
-    assert client.get("/users/me/school", headers=seller).json() == {"school": None, "changeable_at": None}
+    assert client.get("/users/me/school", headers=seller).json() == {"school": None, "department": None, "changeable_at": None}
 
     # 처음 정할 때는 바로 정할 수 있다.
     first = client.put("/users/me/school", json={"school_id": schools["default"]}, headers=seller)
@@ -149,7 +149,7 @@ def test_signup_saves_school_and_allows_change_right_away(client: TestClient, sc
     assert set(response.json()) == {"id", "email", "nickname", "created_at"}
     headers = login_headers(client, "picked@campus.ac.kr")
     mine = client.get("/users/me/school", headers=headers).json()
-    assert mine == {"school": {"id": schools["default"], "name": "울산과학대학교"}, "changeable_at": None}
+    assert mine == {"school": {"id": schools["default"], "name": "울산과학대학교"}, "department": None, "changeable_at": None}
     # 가입 때 고른 학교는 7일 제한을 걸지 않는다. 바꾼 뒤부터는 7일 제한.
     changed = client.put("/users/me/school", json={"school_id": schools["other"]}, headers=headers)
     assert changed.status_code == 200 and changed.json()["changeable_at"] is not None
@@ -162,7 +162,7 @@ def test_signup_without_school_leaves_it_empty(client: TestClient, schools: dict
     assert signup_with(client, "null@campus.ac.kr", school_id=None).status_code == 201
     assert db_session.scalar(select(func.count()).select_from(UserSchool)) == 0
     headers = login_headers(client, "none@campus.ac.kr")
-    assert client.get("/users/me/school", headers=headers).json() == {"school": None, "changeable_at": None}
+    assert client.get("/users/me/school", headers=headers).json() == {"school": None, "department": None, "changeable_at": None}
 
 
 def test_signup_rejects_missing_and_inactive_school(client: TestClient, schools: dict, db_session: Session) -> None:
@@ -264,3 +264,33 @@ def test_my_school_filter_returns_only_own_school_or_empty(
     assert other_school["id"] == schools["other"]
     empty_res = client.get("/posts", params={"school_id": other_school["id"], "include_sold": "false"}).json()
     assert empty_res["total"] == 0 and empty_res["items"] == []
+
+
+def test_user_department_save_and_clear_on_school_change(
+    client: TestClient, buyer: dict, schools: dict, db_session: Session
+) -> None:
+    from app.models import Department
+
+    dept = Department(school_id=schools["default"], name="컴퓨터공학과")
+    other_dept = Department(school_id=schools["other"], name="기계공학과")
+    db_session.add_all([dept, other_dept])
+    db_session.commit()
+    db_session.refresh(dept)
+    db_session.refresh(other_dept)
+
+    # 학교 미설정 상태에서는 학과 설정 불가(400)
+    assert client.put("/users/me/department", json={"department_id": dept.id}, headers=buyer).status_code == 400
+
+    # 내 학교 설정 후 소속 학과 저장
+    assert client.put("/users/me/school", json={"school_id": schools["default"]}, headers=buyer).status_code == 200
+    # 다른 학교의 학과는 거절(400)
+    assert client.put("/users/me/department", json={"department_id": other_dept.id}, headers=buyer).status_code == 400
+
+    res = client.put("/users/me/department", json={"department_id": dept.id}, headers=buyer)
+    assert res.status_code == 200
+    assert res.json()["department"] == {"id": dept.id, "name": "컴퓨터공학과"}
+    assert client.get("/users/me/school", headers=buyer).json()["department"] == {"id": dept.id, "name": "컴퓨터공학과"}
+
+    # null로 학과 해제
+    cleared = client.put("/users/me/department", json={"department_id": None}, headers=buyer)
+    assert cleared.status_code == 200 and cleared.json()["department"] is None

@@ -99,6 +99,47 @@
               <p id="school-error" class="form-error" role="alert" hidden></p>
             </div>
           </li>
+          <!-- 학과: 학교가 설정되어 있을 때 2글자 이상 검색형 자동완성으로 고른다. -->
+          <li id="department-row">
+            <button id="department-toggle" type="button" class="settings-row" aria-expanded="false" aria-controls="department-panel">
+              <span id="department-title" data-i18n="term.department">학과</span>
+              <span id="department-current" class="settings-row__value"></span>
+            </button>
+            <div id="department-panel" class="account-form" hidden>
+              <p id="department-hint" class="field-hint" data-i18n="me.department_hint">정해 두면 새 글을 쓸 때 이 학과가 미리 선택돼요.</p>
+              <div class="autocomplete">
+                <div class="autocomplete__input-wrap">
+                  <input
+                    id="department-search"
+                    class="autocomplete__input"
+                    type="text"
+                    autocomplete="off"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded="false"
+                    aria-controls="department-list"
+                    aria-labelledby="department-title"
+                    placeholder="학과 이름 검색 (2글자 이상)"
+                    data-i18n-attr="placeholder:form.department_search_placeholder"
+                  />
+                  <button
+                    type="button"
+                    id="department-clear"
+                    class="autocomplete__clear"
+                    aria-label="선택 지우기"
+                    data-i18n-attr="aria-label:form.autocomplete_clear"
+                    hidden
+                  >×</button>
+                </div>
+                <input id="department_id" name="department_id" type="hidden" />
+                <div id="department-list" class="autocomplete__list" role="listbox" hidden></div>
+              </div>
+              <div class="form-actions">
+                <button id="department-none-btn" type="button" class="button" data-i18n="school.none" hidden>선택 안 함</button>
+              </div>
+              <p id="department-error" class="form-error" role="alert" hidden></p>
+            </div>
+          </li>
           <li>
             <button id="nickname-toggle" type="button" class="settings-row" aria-expanded="false" aria-controls="nickname-form">
               <span data-i18n="me.change_nickname">닉네임 변경</span>

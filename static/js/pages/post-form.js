@@ -29,6 +29,7 @@ const postId = isEdit ? readPostIdFromUrl() : null;
 const submitLabel = isEdit ? t("form.save") : t("form.create");
 // 내 학교({id, name}, 없으면 null). 학교 칸을 미리 고르고, 비어 있을 때 안내를 띄우는 데 쓴다.
 let mySchool = null;
+let myDepartment = null;
 let schoolPicker = null;
 let deptPicker = null;
 
@@ -198,20 +199,26 @@ function setupSchoolDepartmentPickers() {
   });
 }
 
-/** 내 학교(없으면 null). 보조 기능이라 받지 못해도 null로 두고 글은 쓸 수 있다. */
+/** 내 학교·학과(없으면 null). 보조 기능이라 받지 못해도 null로 두고 글은 쓸 수 있다. */
 async function loadMySchool() {
   try {
-    return (await getMySchool()).school;
+    const res = await getMySchool();
+    myDepartment = res.department ?? null;
+    return res.school ?? null;
   } catch {
+    myDepartment = null;
     return null;
   }
 }
 
-/** 학교 칸이 비어 있으면 내 학교를 고른다. 그 뒤 안내 문구를 맞춘다. */
+/** 학교 칸이 비어 있으면 내 학교(및 내 학과)를 미리 고른다. 그 뒤 안내 문구를 맞춘다. */
 function preselectMySchool() {
   if (form.elements.school_id.value === "" && mySchool) {
     schoolPicker.select(mySchool, { notify: false });
     deptPicker.setDisabled(false, t("form.department_search_placeholder"));
+    if (form.elements.department_id.value === "" && myDepartment) {
+      deptPicker.select(myDepartment, { notify: false });
+    }
   }
   updateSchoolNote();
 }

@@ -21,7 +21,7 @@ from app.core.exceptions import (
     SchoolChangeTooSoonError,
     SchoolNotFoundError,
 )
-from app.models import Department, Post, PostDepartment, PostSchool, School, User, UserSchool
+from app.models import Department, Post, PostDepartment, PostSchool, School, User, UserDepartment, UserSchool
 from app.schemas.school import AdminSchoolCreate, AdminSchoolUpdate
 from app.services import user_service
 
@@ -261,9 +261,30 @@ def change_user_school(db: Session, user: User, school_id: int | None, now: date
         db.add(row)
     row.school_id = school_id
     row.changed_at = now.replace(tzinfo=None)
+    # 학교가 바뀌거나 비워지면 이전 학교에 속했던 내 학과도 함께 비운다.
+    db.execute(delete(UserDepartment).where(UserDepartment.user_id == user.id))
     db.commit()
     db.refresh(row)
     return row
+
+
+def get_user_department(db: Session, user: User) -> Department | None:
+    """사용자의 내 학과. 없으면 None."""
+    row = db.scalar(select(UserDepartment).where(UserDepartment.user_id == user.id))
+    return db.get(Department, row.department_id) if row is not None else None
+
+
+def change_user_department(db: Session, user: User, department_id: int | None) -> Department | None:
+    """내 학과 변경(None이면 비움). 내 학교에 속한 활성 학과만 고를 수 있다."""
+    school_row = get_user_school(db, user)
+    school_id = school_row.school_id if school_row is not None else None
+    if department_id is not None:
+        check_post_department(db, school_id, department_id)
+    db.execute(delete(UserDepartment).where(UserDepartment.user_id == user.id))
+    if department_id is not None:
+        db.add(UserDepartment(user_id=user.id, department_id=department_id))
+    db.commit()
+    return db.get(Department, department_id) if department_id is not None else None
 
 
 def add_for_signup(db: Session, user: User, school_id: int) -> None:
@@ -275,8 +296,9 @@ def add_for_signup(db: Session, user: User, school_id: int) -> None:
 
 
 def delete_for_user(db: Session, user_id: int) -> None:
-    """탈퇴 때 내 학교 행을 지운다(커밋 전)."""
+    """탈퇴 때 내 학교·학과 행을 지운다(커밋 전)."""
     db.execute(delete(UserSchool).where(UserSchool.user_id == user_id))
+    db.execute(delete(UserDepartment).where(UserDepartment.user_id == user_id))
 
 
 # ---------- 글의 학교 ----------

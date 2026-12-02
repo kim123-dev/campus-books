@@ -74,3 +74,13 @@ class PostDepartment(Base):
     post_id: Mapped[int] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), unique=True)
     # 학과 필터(GET /posts?department_id=)가 이 인덱스로 글 번호를 찾는다.
     department_id: Mapped[int] = mapped_column(ForeignKey("departments.id"), index=True)
+
+
+class UserDepartment(Base):
+    """사용자의 학과(사용자당 최대 1행). users 테이블은 바꾸지 않는다. 학교를 바꾸면 자동 해제된다."""
+
+    __tablename__ = "user_departments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
+    department_id: Mapped[int] = mapped_column(ForeignKey("departments.id"), index=True)

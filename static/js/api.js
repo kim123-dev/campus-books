@@ -539,6 +539,11 @@ export function updateMySchool(schoolId) {
   return request("/users/me/school", { method: "PUT", json: { school_id: schoolId } });
 }
 
+/** 내 학과 변경(null이면 비움). 내 학교에 속한 활성 학과만 고를 수 있다. */
+export function updateMyDepartment(departmentId) {
+  return request("/users/me/department", { method: "PUT", json: { department_id: departmentId } });
+}
+
 export function adminListSchools() {
   return request("/admin/schools");
 }
