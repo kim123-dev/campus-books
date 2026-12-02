@@ -13,7 +13,7 @@ import {
   openReportDialog,
 } from "../safety.js";
 import { getToken } from "../token.js";
-import { el, EMPTY_MESSAGES_IMAGE, formatShortDate, renderEmptyState, renderPagination, setErrorText, statusBadge } from "../ui.js";
+import { el, EMPTY_MESSAGES_IMAGE, formatShortDate, renderConversationSkeletons, renderEmptyState, renderPagination, setErrorText, statusBadge } from "../ui.js";
 
 const PAGE_SIZE = 20;
 const MAX_BADGE_COUNT = 99;
@@ -58,7 +58,7 @@ async function load() {
   summary.textContent = t("common.loading");
   listError.hidden = true;
   emptyActions.hidden = true;
-  list.replaceChildren();
+  renderConversationSkeletons(list, 4);
   pagination.replaceChildren();
 
   let data;
@@ -81,6 +81,7 @@ function render({ items, total, page, size }) {
   const totalPages = Math.max(1, Math.ceil(total / size));
 
   if (total === 0) {
+    list.replaceChildren();
     renderEmptyState(summary, t("inbox.empty"), {
       image: EMPTY_MESSAGES_IMAGE,
     });
@@ -226,6 +227,7 @@ function goToPage(page) {
 }
 
 function showError(message, original = null) {
+  list.replaceChildren();
   summary.textContent = "";
   setErrorText(listError, message, original);
   listError.hidden = false;

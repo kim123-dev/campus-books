@@ -405,3 +405,59 @@ export async function showBlobImage(img, load) {
   img.src = url;
   return true;
 }
+
+/** 판매글 목록 스켈레톤 카드 count개를 container에 그린다. */
+export function renderPostSkeletons(container, count = 4) {
+  const items = Array.from({ length: count }, () =>
+    el(
+      "li",
+      { className: "post-list__item", attrs: { "aria-hidden": "true" } },
+      el(
+        "div",
+        { className: "card post-card skeleton-card" },
+        el("span", { className: "skeleton-box skeleton-card__thumb" }),
+        el(
+          "div",
+          { className: "skeleton-card__body" },
+          el("span", { className: "skeleton-box skeleton-line skeleton-line--lg" }),
+          el("span", { className: "skeleton-box skeleton-line skeleton-line--md" }),
+          el("span", { className: "skeleton-box skeleton-line skeleton-line--sm" }),
+        ),
+      ),
+    ),
+  );
+  container.replaceChildren(...items);
+}
+
+/** 판매글 상세 화면 로딩 스켈레톤을 container에 그린다. */
+export function renderDetailSkeleton(container) {
+  container.replaceChildren(
+    el(
+      "div",
+      { className: "skeleton-detail", attrs: { "aria-hidden": "true" } },
+      el("span", { className: "skeleton-box skeleton-detail__photo" }),
+      el("span", { className: "skeleton-box skeleton-line skeleton-line--lg" }),
+      el("span", { className: "skeleton-box skeleton-line skeleton-line--md" }),
+      el("span", { className: "skeleton-box skeleton-line skeleton-line--sm" }),
+      el("span", { className: "skeleton-box skeleton-line skeleton-line--lg" }),
+    ),
+  );
+}
+
+/** 쪽지함 대화 목록 스켈레톤 카드 count개를 container에 그린다. */
+export function renderConversationSkeletons(container, count = 4) {
+  const items = Array.from({ length: count }, () =>
+    el(
+      "li",
+      { className: "conversation-list__item", attrs: { "aria-hidden": "true" } },
+      el(
+        "div",
+        { className: "card skeleton-card skeleton-inbox-card" },
+        el("span", { className: "skeleton-box skeleton-line skeleton-line--md" }),
+        el("span", { className: "skeleton-box skeleton-line skeleton-line--lg" }),
+        el("span", { className: "skeleton-box skeleton-line skeleton-line--sm" }),
+      ),
+    ),
+  );
+  container.replaceChildren(...items);
+}

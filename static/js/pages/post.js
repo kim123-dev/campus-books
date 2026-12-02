@@ -31,6 +31,7 @@ import {
   formatPrice,
   icon,
   readPostIdFromUrl,
+  renderDetailSkeleton,
   renderPostCard,
   safeImageUrl,
   setErrorText,
@@ -95,6 +96,9 @@ if (postId === null) {
 // ---------- 불러오기 ----------
 
 async function load(id) {
+  pageStatus.hidden = true;
+  renderDetailSkeleton(detail);
+  detail.hidden = false;
   let post;
   try {
     post = await getPost(id);

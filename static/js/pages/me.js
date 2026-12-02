@@ -36,6 +36,7 @@ import {
   renderEmptyState,
   renderPagination,
   renderPostCard,
+  renderPostSkeletons,
   setErrorText,
   showFormErrors,
   withContextMessage,
@@ -707,7 +708,7 @@ async function load() {
   summary.textContent = t("common.loading");
   listError.hidden = true;
   emptyActions.hidden = true;
-  list.replaceChildren();
+  renderPostSkeletons(list, 4);
   pagination.replaceChildren();
 
   let data;
@@ -733,6 +734,7 @@ function render(tab, { items, total, page, size }) {
   const totalPages = Math.max(1, Math.ceil(total / size));
 
   if (total === 0) {
+    list.replaceChildren();
     renderEmptyState(summary, config.emptyText, { image: config.emptyImage });
     emptyActions.replaceChildren(el("a", { className: "button button--primary", href: config.emptyAction.href, text: config.emptyAction.text }));
     emptyActions.hidden = false;
@@ -755,6 +757,7 @@ function goToPage(tab, page) {
 }
 
 function showError(message, original = null) {
+  list.replaceChildren();
   summary.textContent = "";
   setErrorText(listError, message, original);
   listError.hidden = false;

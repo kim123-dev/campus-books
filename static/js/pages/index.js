@@ -22,6 +22,7 @@ import {
   renderEmptyState,
   renderPagination,
   renderPostCard,
+  renderPostSkeletons,
   safeImageUrl,
   showFormErrors,
 } from "../ui.js";
@@ -649,7 +650,7 @@ async function load() {
   summary.textContent = t("common.loading");
   emptyActions.hidden = true;
   if (mySchoolEmptyActions) mySchoolEmptyActions.hidden = true;
-  list.replaceChildren();
+  renderPostSkeletons(list, 4);
   pagination.replaceChildren();
 
   try {
@@ -671,6 +672,7 @@ async function load() {
     }
   } catch (error) {
     if (requestId !== latestRequestId) return;
+    list.replaceChildren();
     summary.textContent = "";
     showFormErrors(form, filterError, error);
     openIfFoldedError();
@@ -686,6 +688,7 @@ function render(data, filters, me) {
   if (mySchoolEmptyActions) mySchoolEmptyActions.hidden = true;
 
   if (total === 0) {
+    list.replaceChildren();
     // 우리 학교만 보기 결과가 0건이면 전용 문구 + "전체 보기" 버튼을 보여준다.
     if (isMySchoolFilter(filters)) {
       renderEmptyState(summary, t("home.empty_my_school"), { image: EMPTY_SEARCH_IMAGE });
