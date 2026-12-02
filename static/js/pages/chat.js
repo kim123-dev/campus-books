@@ -21,6 +21,7 @@ import {
 } from "../api.js";
 import { redirectToLogin, refreshReviewBadge, refreshUnreadBadge, renderHeader, suspensionText } from "../auth.js";
 import { t } from "../i18n.js";
+import { subscribeRealtime } from "../realtime.js";
 import { preparePhoto } from "../photo-resize.js";
 import {
   REPORT_DONE_TEXT,
@@ -685,6 +686,15 @@ function schedulePoll(delay) {
   cancelPoll();
   if (stopped || pollInFlight || document.hidden) return;
   pollTimer = window.setTimeout(poll, delay);
+}
+
+// 현재 대화방에 새 메시지가 도착했다는 SSE 이벤트를 받으면 5초 폴링을 기다리지 않고 즉시 불러온다.
+if (conversationId !== null) {
+  subscribeRealtime((event) => {
+    if (event.type === "message" && Number(event.conversation_id) === conversationId) {
+      schedulePoll(0);
+    }
+  });
 }
 
 function cancelPoll() {

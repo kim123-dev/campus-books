@@ -5,6 +5,7 @@ import { t } from "./i18n.js";
 import { languageMenu } from "./lang-picker.js";
 import { notificationBell } from "./notification-panel.js";
 import { clearToken, getToken } from "./token.js";
+import { stopRealtime, subscribeRealtime } from "./realtime.js";
 import { el, formatMonthDayTime, icon } from "./ui.js";
 
 export const LOGIN_PAGE = "/static/login.html";
@@ -138,6 +139,11 @@ export async function renderHeader(container) {
     refreshUnreadBadge();
     refreshAlertBadge();
     refreshReviewBadge();
+    // 실시간 SSE 스트림으로 새 쪽지·알림이 오면 페이지 이동 없이 헤더 종 배지를 즉시 갱신한다.
+    subscribeRealtime((event) => {
+      if (event.type === "message") refreshUnreadBadge();
+      if (event.type === "alert") refreshAlertBadge();
+    });
     // 뒤로 가기로 돌아온 화면(페이지 캐시)은 예전 숫자를 그대로 보여주므로 다시 받는다. (대화에서 후기를 쓰고 돌아온 경우 등)
     window.addEventListener("pageshow", (event) => {
       if (!event.persisted) return;
@@ -368,6 +374,7 @@ export async function refreshUnreadBadge() {
  * 현재 화면을 다시 불러와 로그아웃 상태로 그리게 한다.
  */
 export function logout() {
+  stopRealtime();
   clearToken();
   window.location.reload();
 }

@@ -43,7 +43,7 @@ from app.schemas.conversation import (
     MessageResponse,
     PartnerResponse,
 )
-from app.services import block_service, post_service, review_service, user_service
+from app.services import block_service, post_service, realtime_service, review_service, user_service
 
 
 @dataclass(frozen=True)
@@ -225,6 +225,11 @@ def send_message(
     db.commit()
     # created_at은 DB가 채우므로 다시 읽어와야 응답에 담을 수 있다.
     db.refresh(message)
+    realtime_service.publish(
+        _partner_id(conversation, sender),
+        "message",
+        {"conversation_id": conversation.id, "message_id": message.id},
+    )
     return _to_message_response(message, sender)
 
 

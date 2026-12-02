@@ -37,6 +37,7 @@ from app.routers import (
     auth,
     blocks,
     conversations,
+    events,
     images,
     internal_backup,
     oauth,
@@ -116,6 +117,7 @@ app.include_router(reviews.router)
 app.include_router(appointments.router)
 app.include_router(internal_backup.router)
 app.include_router(oauth.router)
+app.include_router(events.router)
 
 # multipart 본문에는 파일 말고도 경계 문자열·헤더가 붙으므로 그만큼 여유를 둔다.
 MAX_UPLOAD_REQUEST_BYTES = MAX_IMAGE_BYTES + 64 * 1024
@@ -141,7 +143,7 @@ async def add_security_headers(
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    response.headers.setdefault("Permissions-Policy", "camera=(self), microphone=(), geolocation=()")
     if not request.url.path.startswith(("/docs", "/redoc")):
         response.headers.setdefault("Content-Security-Policy", SECURITY_CSP)
     return response

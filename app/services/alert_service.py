@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.core.exceptions import AlertNotFoundError, DuplicateAlertError, NotificationNotFoundError, TooManyAlertsError
 from app.models import MAX_ALERTS_PER_USER, AlertNotification, BookAlert, Post, PostStatus, User, UserBlock
 from app.schemas.alert import AlertCreate
-from app.services import block_service
+from app.services import block_service, realtime_service
 
 # 글 수정에서 이 필드가 바뀔 때만 다시 매칭한다. 제목·설명은 매칭에 쓰지 않는다.
 MATCH_FIELDS = ("book_title", "course_name", "price")
@@ -112,6 +112,8 @@ def notify_matching(db: Session, post: Post) -> int:
             continue
         db.add(AlertNotification(user_id=alert.user_id, post_id=post.id, keyword=alert.keyword))
         notified.add(alert.user_id)
+    for uid in notified:
+        realtime_service.publish(uid, "alert", {"post_id": post.id})
     # 같은 글을 동시에 두 번 수정하는 경우(작성자 본인의 중복 요청)에만 unique 제약에 걸릴 수 있다.
     # 그때는 수정 요청 하나가 실패하고 다시 시도하면 되므로 따로 처리하지 않는다.
     return len(notified)

@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import ImageUploadRateLimitError
 from app.models import Message, MessageImage, User
 from app.schemas.conversation import MessageResponse
-from app.services import conversation_service, image_service, image_storage
+from app.services import conversation_service, image_service, image_storage, realtime_service
 
 
 @dataclass(frozen=True)
@@ -55,6 +55,8 @@ def send_image(db: Session, conversation_id: int, sender: User, upload: BinaryIO
         image_storage.remove_files([filename, thumb_filename], directory)
         raise
     db.refresh(message)
+    partner_id = conversation.seller_id if conversation.buyer_id == sender.id else conversation.buyer_id
+    realtime_service.publish(partner_id, "message", {"conversation_id": conversation.id, "message_id": message.id})
     return conversation_service.to_message_response(message, sender, has_image=True)
 
 
