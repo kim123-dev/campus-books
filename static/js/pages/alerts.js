@@ -11,6 +11,7 @@ import {
   EMPTY_ALERTS_IMAGE,
   formatDate,
   formatPrice,
+  renderAlertSkeletons,
   renderEmptyState,
   renderPagination,
   reviewDueText,
@@ -33,6 +34,9 @@ async function init() {
   if (!getToken()) {
     redirectToLogin();
     return;
+  }
+  if (!notificationList.querySelector(".skeleton-alert-card")) {
+    renderAlertSkeletons(notificationList, 4);
   }
   const me = await renderHeader(document.getElementById("site-header"));
   if (me === null) {
@@ -67,9 +71,12 @@ function readPage() {
 }
 
 async function loadNotifications() {
+  summary.classList.add("visually-hidden");
   summary.textContent = t("common.loading");
   listError.hidden = true;
-  notificationList.replaceChildren();
+  if (!notificationList.querySelector(".skeleton-alert-card")) {
+    renderAlertSkeletons(notificationList, 4);
+  }
   pagination.replaceChildren();
   emptyActions.hidden = true;
 
@@ -97,10 +104,12 @@ async function loadNotifications() {
 }
 
 function renderNotifications({ items, total, page, size }, reviews) {
+  summary.classList.remove("visually-hidden");
   const totalPages = Math.max(1, Math.ceil(total / size));
   // 후기 알림은 첫 페이지에만 시간순으로 섞는다. (찾는 교재 알림만 서버에서 페이지를 나눈다)
   const reviewItems = page === 1 ? reviews : [];
   if (total === 0 && reviewItems.length === 0) {
+    notificationList.replaceChildren();
     renderEmptyState(summary, t("alerts.empty"), {
       image: EMPTY_ALERTS_IMAGE,
     });
@@ -197,6 +206,8 @@ function goToPage(page) {
 }
 
 function showListError(message, original = null) {
+  notificationList.replaceChildren();
+  summary.classList.remove("visually-hidden");
   summary.textContent = "";
   setErrorText(listError, message, original);
   listError.hidden = false;

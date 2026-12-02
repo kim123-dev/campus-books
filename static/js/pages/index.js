@@ -647,6 +647,7 @@ async function load() {
   safely("필터 개수", () => showFilterCount(filters));
   safely("내 학교 토글", () => syncMySchoolToggle(filters));
   safely("오류 초기화", () => clearFormErrors(form, filterError));
+  summary.classList.add("visually-hidden");
   summary.textContent = t("common.loading");
   emptyActions.hidden = true;
   if (mySchoolEmptyActions) mySchoolEmptyActions.hidden = true;
@@ -673,6 +674,7 @@ async function load() {
   } catch (error) {
     if (requestId !== latestRequestId) return;
     list.replaceChildren();
+    summary.classList.remove("visually-hidden");
     summary.textContent = "";
     showFormErrors(form, filterError, error);
     openIfFoldedError();
@@ -680,6 +682,7 @@ async function load() {
 }
 
 function render(data, filters, me) {
+  summary.classList.remove("visually-hidden");
   lastRendered = { data, filters, me };
   const { items, total, page, size } = data;
   const totalPages = Math.max(1, Math.ceil(total / size));

@@ -63,6 +63,7 @@ const DEFAULT_RETRY_SECONDS = 10; // 429에 Retry-After가 없을 때
 const MAX_PHOTO_BYTES = 25 * 1024 * 1024; // 서버 규칙과 같다. (app/services/image_service.py)
 
 const pageStatus = document.getElementById("page-status");
+const chatSkeleton = document.getElementById("chat-skeleton");
 const pageError = document.getElementById("page-error");
 const pageErrorText = document.getElementById("page-error-text");
 const chat = document.getElementById("chat");
@@ -187,6 +188,7 @@ async function init() {
   updateOlderButton();
 
   pageStatus.hidden = true;
+  if (chatSkeleton) chatSkeleton.hidden = true;
   chat.hidden = false;
   scrollToBottom();
   // 처음 그린 메시지를 모두 읽어 주지 않도록, 그린 뒤에 새 메시지 알림 영역으로 지정한다.
@@ -469,6 +471,7 @@ function checkSameAccount() {
 function showPageError(message, original = null) {
   stopPolling();
   pageStatus.hidden = true;
+  if (chatSkeleton) chatSkeleton.hidden = true;
   chat.hidden = true;
   setErrorText(pageErrorText, message, original);
   pageError.hidden = false;

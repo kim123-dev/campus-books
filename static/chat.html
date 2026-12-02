@@ -28,7 +28,25 @@
     <main class="container">
       <p class="back-link"><a href="/static/conversations.html">← <span data-i18n="term.inbox">쪽지함</span></a></p>
 
-      <p id="page-status" class="result-summary" aria-live="polite" data-i18n="common.loading">불러오는 중…</p>
+      <p id="page-status" class="visually-hidden" aria-live="polite" data-i18n="common.loading">불러오는 중…</p>
+
+      <!-- 대화방 초기화(상대 정보·최근 메시지 조회) 중 표시되는 스켈레톤 -->
+      <section id="chat-skeleton" class="card skeleton-chat" aria-hidden="true">
+        <div class="skeleton-chat__header">
+          <span class="skeleton-box skeleton-line skeleton-line--md"></span>
+          <span class="skeleton-box skeleton-line skeleton-line--lg"></span>
+        </div>
+        <div class="skeleton-chat__body">
+          <span class="skeleton-box skeleton-chat__bubble skeleton-chat__bubble--in"></span>
+          <span class="skeleton-box skeleton-chat__bubble skeleton-chat__bubble--out"></span>
+          <span class="skeleton-box skeleton-chat__bubble skeleton-chat__bubble--in skeleton-chat__bubble--short"></span>
+          <span class="skeleton-box skeleton-chat__bubble skeleton-chat__bubble--out"></span>
+        </div>
+        <div class="skeleton-chat__footer">
+          <span class="skeleton-box skeleton-chat__input"></span>
+          <span class="skeleton-box skeleton-chat__send"></span>
+        </div>
+      </section>
 
       <!-- 대화방을 열 수 없을 때(없는 방, 남의 방, 잘못된 주소, 서버 연결 실패) 대화 영역 대신 보여준다. -->
       <div id="page-error" class="card page-error" hidden>

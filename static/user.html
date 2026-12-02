@@ -26,7 +26,32 @@
     <main class="container">
       <p class="back-link"><a href="/static/index.html">← <span data-i18n="common.back_to_list">목록으로</span></a></p>
 
-      <p id="page-status" class="result-summary" aria-live="polite" data-i18n="common.loading">불러오는 중…</p>
+      <p id="page-status" class="visually-hidden" aria-live="polite" data-i18n="common.loading">불러오는 중…</p>
+
+      <!-- 프로필·판매글 초기 조회 중 표시되는 스켈레톤 -->
+      <section id="profile-skeleton" class="skeleton-profile" aria-hidden="true">
+        <div class="card skeleton-profile__card">
+          <span class="skeleton-box skeleton-line skeleton-line--md"></span>
+          <span class="skeleton-box skeleton-profile__bar"></span>
+          <span class="skeleton-box skeleton-line skeleton-line--sm"></span>
+        </div>
+        <div class="card post-card skeleton-card">
+          <span class="skeleton-box skeleton-card__thumb"></span>
+          <div class="skeleton-card__body">
+            <span class="skeleton-box skeleton-line skeleton-line--lg"></span>
+            <span class="skeleton-box skeleton-line skeleton-line--md"></span>
+            <span class="skeleton-box skeleton-line skeleton-line--sm"></span>
+          </div>
+        </div>
+        <div class="card post-card skeleton-card">
+          <span class="skeleton-box skeleton-card__thumb"></span>
+          <div class="skeleton-card__body">
+            <span class="skeleton-box skeleton-line skeleton-line--lg"></span>
+            <span class="skeleton-box skeleton-line skeleton-line--md"></span>
+            <span class="skeleton-box skeleton-line skeleton-line--sm"></span>
+          </div>
+        </div>
+      </section>
 
       <!-- 없거나 탈퇴한 사용자, 잘못된 주소, 서버 연결 실패 -->
       <div id="page-error" class="card page-error" hidden>

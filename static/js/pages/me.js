@@ -705,6 +705,7 @@ async function load() {
   const requestId = ++latestRequestId;
   const { tab, page } = readState();
   markCurrentTab(tab);
+  summary.classList.add("visually-hidden");
   summary.textContent = t("common.loading");
   listError.hidden = true;
   emptyActions.hidden = true;
@@ -730,6 +731,7 @@ async function load() {
 }
 
 function render(tab, { items, total, page, size }) {
+  summary.classList.remove("visually-hidden");
   const config = TAB_CONFIG[tab];
   const totalPages = Math.max(1, Math.ceil(total / size));
 
@@ -758,6 +760,7 @@ function goToPage(tab, page) {
 
 function showError(message, original = null) {
   list.replaceChildren();
+  summary.classList.remove("visually-hidden");
   summary.textContent = "";
   setErrorText(listError, message, original);
   listError.hidden = false;

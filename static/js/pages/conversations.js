@@ -55,6 +55,7 @@ function readPage() {
 
 async function load() {
   const requestId = ++latestRequestId;
+  summary.classList.add("visually-hidden");
   summary.textContent = t("common.loading");
   listError.hidden = true;
   emptyActions.hidden = true;
@@ -78,6 +79,7 @@ async function load() {
 }
 
 function render({ items, total, page, size }) {
+  summary.classList.remove("visually-hidden");
   const totalPages = Math.max(1, Math.ceil(total / size));
 
   if (total === 0) {
@@ -228,6 +230,7 @@ function goToPage(page) {
 
 function showError(message, original = null) {
   list.replaceChildren();
+  summary.classList.remove("visually-hidden");
   summary.textContent = "";
   setErrorText(listError, message, original);
   listError.hidden = false;

@@ -12,6 +12,7 @@ const PAGE_SIZE = 10;
 const MAX_GPA = 4.5;
 
 const pageStatus = document.getElementById("page-status");
+const profileSkeleton = document.getElementById("profile-skeleton");
 const pageError = document.getElementById("page-error");
 const pageErrorText = document.getElementById("page-error-text");
 const profile = document.getElementById("profile");
@@ -46,6 +47,7 @@ async function init(id) {
   );
   renderManner(data.manner);
   pageStatus.hidden = true;
+  if (profileSkeleton) profileSkeleton.hidden = true;
   profile.hidden = false;
 }
 
@@ -159,6 +161,7 @@ function renderReview(review) {
 
 function showPageError(message, original = null) {
   pageStatus.hidden = true;
+  if (profileSkeleton) profileSkeleton.hidden = true;
   profile.hidden = true;
   setErrorText(pageErrorText, message, original);
   pageError.hidden = false;

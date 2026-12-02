@@ -467,3 +467,25 @@ export function renderConversationSkeletons(container, count = 4) {
   );
   container.replaceChildren(...items);
 }
+
+/** 알림 목록 스켈레톤 카드 count개를 container에 그린다. */
+export function renderAlertSkeletons(container, count = 4) {
+  const items = Array.from({ length: count }, () =>
+    el(
+      "li",
+      { attrs: { "aria-hidden": "true" } },
+      el(
+        "div",
+        { className: "card skeleton-card skeleton-alert-card" },
+        el("span", { className: "skeleton-box skeleton-alert-card__thumb" }),
+        el(
+          "div",
+          { className: "skeleton-card__body" },
+          el("span", { className: "skeleton-box skeleton-line skeleton-line--lg" }),
+          el("span", { className: "skeleton-box skeleton-line skeleton-line--sm" }),
+        ),
+      ),
+    ),
+  );
+  container.replaceChildren(...items);
+}
