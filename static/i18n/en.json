@@ -158,6 +158,7 @@
   "home.school_hint_link": "Choose",
   "home.school_hint_close": "Close {@term.school} tip",
   "home.my_school_only": "Only {school}",
+  "home.free_only": "Free only",
   "home.empty_my_school": "No posts from your school yet.",
   "home.show_all_schools": "Show all",
   "home.sort_aria": "Sort",

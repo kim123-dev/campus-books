@@ -146,6 +146,7 @@
   "home.school_hint_link": "去选择",
   "home.school_hint_close": "关闭{@term.school}提示",
   "home.my_school_only": "仅看{school}",
+  "home.free_only": "仅看免费赠送",
   "home.empty_my_school": "本校还没有帖子。",
   "home.show_all_schools": "查看全部",
   "home.sort_aria": "排序",

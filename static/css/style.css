@@ -4420,11 +4420,19 @@ a.button {
   line-height: 1;
 }
 
-/* 홈 검색창 아래 "우리 학교만 보기" 원터치 토글 */
-.my-school-bar {
+/* 홈 검색창 아래 빠른 필터 토글("우리 학교만 보기" · "무료 나눔만") */
+.quick-toggles {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 8px;
   margin-top: 8px;
+}
+
+.my-school-bar {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
 }
 
 .my-school-toggle {

@@ -51,9 +51,15 @@
             ><svg class="icon icon--filter" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span data-i18n="term.filter">필터</span></button>
           </div>
           <p class="field-error" data-error-for="q" hidden></p>
-          <!-- 로그인 + 내 학교 설정 사용자에게만 표시되는 "우리 학교만 보기" 토글 -->
-          <div id="my-school-bar" class="my-school-bar" hidden>
-            <button type="button" id="my-school-toggle" class="my-school-toggle" aria-pressed="false"></button>
+          <!-- 빠른 필터 토글: 로그인+내 학교 설정 시 "우리 학교만 보기" + 공통 "무료 나눔만" -->
+          <div class="quick-toggles">
+            <span id="my-school-bar" class="my-school-bar" hidden>
+              <button type="button" id="my-school-toggle" class="my-school-toggle" aria-pressed="false"></button>
+            </span>
+            <button type="button" id="free-only-toggle" class="my-school-toggle" aria-pressed="false">
+              <span class="my-school-toggle__dot" aria-hidden="true"></span>
+              <span class="my-school-toggle__label" data-i18n="home.free_only">무료 나눔만</span>
+            </button>
           </div>
           <!-- 학교·학과 필터가 걸려 있으면 검색창 바로 아래에 칩으로 보여주고 ×로 즉시 해제한다. -->
           <div id="active-filter-chips" class="active-chips" hidden></div>

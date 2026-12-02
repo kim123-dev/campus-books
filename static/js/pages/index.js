@@ -30,6 +30,8 @@ const SHOW_SOLD_KEY = "show_sold";
 // 정렬 기준(주소에는 기본 latest가 아닐 때만 sort=price_asc|price_desc). 필터 개수에는 세지 않는다.
 const SORT_KEY = "sort";
 const SORT_VALUES = new Set(["latest", "price_asc", "price_desc"]);
+// "무료 나눔만" 빠른 토글(주소에는 켰을 때만 free=1). API에는 max_price=0으로 보낸다.
+const FREE_ONLY_KEY = "free";
 
 const form = document.getElementById("filter-form");
 const filterError = document.getElementById("filter-error");
@@ -40,6 +42,7 @@ const mySchoolEmptyActions = document.getElementById("my-school-empty-actions");
 const showAllSchoolsBtn = document.getElementById("show-all-schools");
 const mySchoolBar = document.getElementById("my-school-bar");
 const mySchoolToggle = document.getElementById("my-school-toggle");
+const freeOnlyToggle = document.getElementById("free-only-toggle");
 const list = document.getElementById("post-list");
 const pagination = document.getElementById("pagination");
 const filterToggle = document.getElementById("filter-toggle");
@@ -130,6 +133,18 @@ sortSelect?.addEventListener("change", () => {
   const val = sortSelect.value;
   if (SORT_VALUES.has(val) && val !== "latest") next[SORT_KEY] = val;
   else delete next[SORT_KEY];
+  navigate(next, 1);
+});
+
+freeOnlyToggle?.addEventListener("click", () => {
+  const next = { ...readUrl().filters };
+  if (next[FREE_ONLY_KEY] === "1") {
+    delete next[FREE_ONLY_KEY];
+  } else {
+    next[FREE_ONLY_KEY] = "1";
+    delete next.min_price;
+    delete next.max_price;
+  }
   navigate(next, 1);
 });
 
@@ -333,6 +348,7 @@ function readUrl() {
     if (value) filters[key] = value;
   }
   if (params.get(SHOW_SOLD_KEY) === "1") filters[SHOW_SOLD_KEY] = "1";
+  if (params.get(FREE_ONLY_KEY) === "1") filters[FREE_ONLY_KEY] = "1";
   const sort = params.get(SORT_KEY);
   if (sort && SORT_VALUES.has(sort) && sort !== "latest") filters[SORT_KEY] = sort;
   // page는 서버가 검증한다. (0이나 문자이면 422 메시지를 보여준다)
@@ -349,6 +365,10 @@ function readForm() {
   }
   const showSold = form.elements.namedItem(SHOW_SOLD_KEY);
   if (showSold?.checked) filters[SHOW_SOLD_KEY] = "1";
+  // 가격 범위를 직접 지정하지 않았을 때만 무료 나눔 토글을 유지한다.
+  if (freeOnlyToggle?.getAttribute("aria-pressed") === "true" && !filters.min_price && !filters.max_price) {
+    filters[FREE_ONLY_KEY] = "1";
+  }
   const sort = sortSelect?.value;
   if (sort && SORT_VALUES.has(sort) && sort !== "latest") filters[SORT_KEY] = sort;
   return filters;
@@ -362,13 +382,19 @@ function fillForm(filters) {
   const showSold = form.elements.namedItem(SHOW_SOLD_KEY);
   if (showSold) showSold.checked = filters[SHOW_SOLD_KEY] === "1";
   if (sortSelect) sortSelect.value = filters[SORT_KEY] ?? "latest";
+  if (freeOnlyToggle) freeOnlyToggle.setAttribute("aria-pressed", String(filters[FREE_ONLY_KEY] === "1"));
   syncPickersFromUrl(filters);
 }
 
 // 화면 조건 → API 조건. 서버 기본은 판매 완료 포함이므로, 홈은 체크가 꺼져 있으면 include_sold=false를 보낸다.
 function toApiParams(filters) {
-  const { [SHOW_SOLD_KEY]: showSold, ...rest } = filters;
-  return { ...rest, include_sold: showSold === "1" ? "true" : "false" };
+  const { [SHOW_SOLD_KEY]: showSold, [FREE_ONLY_KEY]: freeOnly, ...rest } = filters;
+  const params = { ...rest, include_sold: showSold === "1" ? "true" : "false" };
+  if (freeOnly === "1") {
+    delete params.min_price;
+    params.max_price = "0";
+  }
+  return params;
 }
 
 function navigate(filters, page, { replace = false } = {}) {
