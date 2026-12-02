@@ -115,6 +115,24 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     }
   }
 
+  /// 판매글 끌올(72시간 쿨다운).
+  Future<void> _bumpPost(PostDetail post) async {
+    try {
+      final updated = await ref.read(postApiProvider).bump(post.id);
+      if (!mounted) return;
+      setState(() => _post = updated);
+      ref.read(postEventsProvider).emit(PostEvent.updated(updated));
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('판매글을 맨 위로 올렸습니다.')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(ApiError.from(e).message)));
+    }
+  }
+
   /// 판매자에게 쪽지 보내기. 기존 대화방이 있으면 서버가 그 방을 돌려준다.
   Future<void> _startChat(PostDetail post) async {
     try {
@@ -176,7 +194,25 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 children: [
                   const Icon(Icons.person_outline, size: 20),
                   const SizedBox(width: 6),
-                  Expanded(child: Text(post.sellerNickname, style: theme.textTheme.titleSmall)),
+                  Flexible(child: Text(post.sellerNickname, style: theme.textTheme.titleSmall)),
+                  if (post.sellerCampusVerified) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      key: const Key('campus-verified-badge'),
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '재학생 인증',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onPrimaryContainer,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
               const Divider(height: 24),
@@ -288,7 +324,14 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                   label: const Text('수정'),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
+              IconButton(
+                key: const Key('bump-post'),
+                tooltip: '끌올',
+                onPressed: _busy ? null : () => _run(() => _bumpPost(post)),
+                icon: const Icon(Icons.vertical_align_top),
+              ),
+              const SizedBox(width: 4),
             ],
             Expanded(
               child: FilledButton.tonalIcon(

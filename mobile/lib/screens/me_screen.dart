@@ -152,7 +152,28 @@ class _MeScreenState extends ConsumerState<MeScreen> {
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${me['nickname']}', style: theme.textTheme.headlineSmall),
+                Row(
+                  children: [
+                    Flexible(child: Text('${me['nickname']}', style: theme.textTheme.headlineSmall)),
+                    if (me['campus_verified'] == true) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '재학생 인증',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onPrimaryContainer,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
                 const SizedBox(height: 4),
                 Text('${me['email']}'),
               ],

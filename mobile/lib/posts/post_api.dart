@@ -157,4 +157,17 @@ class PostApi {
     }
     return items;
   }
+
+  /// POST /posts/{id}/bump. 판매글 끌올(72시간 쿨다운).
+  Future<PostDetail> bump(int id) async {
+    final response = await dio.post<dynamic>('/posts/$id/bump');
+    return PostDetail.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  /// GET /posts/isbn/{isbn}. 카카오 책 API 기반 교재 정보 자동 조회.
+  Future<Map<String, dynamic>> lookupIsbn(String isbn) async {
+    final cleaned = isbn.replaceAll(RegExp(r'[\s-]+'), '').trim();
+    final response = await dio.get<dynamic>('/posts/isbn/$cleaned');
+    return (response.data as Map).cast<String, dynamic>();
+  }
 }

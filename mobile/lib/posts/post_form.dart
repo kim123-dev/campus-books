@@ -62,6 +62,8 @@ class PostFormState extends ConsumerState<PostForm> {
   late final _courseName = TextEditingController(text: widget.initial.courseName);
   late final _price = TextEditingController(text: widget.initial.price);
   late final _description = TextEditingController(text: widget.initial.description);
+  final _isbn = TextEditingController();
+  bool _isbnLoading = false;
   late String? _condition = widget.initial.condition;
   late int? _schoolId = widget.initial.schoolId;
   // 바뀌었는지 비교할 학교 기준값. 내 학교를 미리 고른 것은 사용자가 바꾼 것이 아니다.
@@ -119,6 +121,7 @@ class PostFormState extends ConsumerState<PostForm> {
     for (final c in _texts) {
       c.dispose();
     }
+    _isbn.dispose();
     _photos.dispose();
     super.dispose();
   }
@@ -277,6 +280,30 @@ class PostFormState extends ConsumerState<PostForm> {
     });
   }
 
+  Future<void> _lookupIsbn() async {
+    final cleaned = _isbn.text.replaceAll(RegExp(r'[\s-]+'), '').trim();
+    if (cleaned.isEmpty || _isbnLoading) {
+      _toast('ISBN 번호를 입력해 주세요.');
+      return;
+    }
+    setState(() => _isbnLoading = true);
+    try {
+      final book = await ref.read(postApiProvider).lookupIsbn(cleaned);
+      if (!mounted) return;
+      final title = (book['title'] as String?)?.trim() ?? '';
+      if (title.isNotEmpty) {
+        _bookTitle.text = title;
+        if (_title.text.trim().isEmpty) _title.text = title;
+        _toast('교재 정보를 불러왔어요: $title');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      _toast(ApiError.from(e).message);
+    } finally {
+      if (mounted) setState(() => _isbnLoading = false);
+    }
+  }
+
   Future<void> _confirmDiscard() async {
     final discard = await showDialog<bool>(
       context: context,
@@ -311,6 +338,30 @@ class PostFormState extends ConsumerState<PostForm> {
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
           _PhotoStrip(photos: _photos, onAdd: _submitting ? null : _choosePhotoSource, imageBase: ref.watch(dioProvider).options.baseUrl, onMessage: _toast),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const Key('isbn-input'),
+                  controller: _isbn,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'ISBN 자동 입력 (선택)',
+                    hintText: '978896626...',
+                    isDense: true,
+                  ),
+                  onSubmitted: (_) => _lookupIsbn(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                key: const Key('isbn-lookup'),
+                onPressed: (_submitting || _isbnLoading) ? null : _lookupIsbn,
+                child: Text(_isbnLoading ? '조회 중' : '조회'),
+              ),
+            ],
+          ),
           const SizedBox(height: 16),
           _text('title', _title, '제목', maxLength: titleMax),
           _text('book_title', _bookTitle, '교재명', maxLength: bookTitleMax),

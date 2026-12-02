@@ -10,10 +10,12 @@ class PostSummary {
     required this.status,
     required this.sellerId,
     required this.sellerNickname,
+    this.sellerCampusVerified = false,
     required this.thumbnailUrl,
     this.schoolId,
     required this.schoolName,
     required this.createdAt,
+    this.bumpedAt,
     this.isWishlisted = false,
   });
 
@@ -26,12 +28,14 @@ class PostSummary {
   final String status;
   final int sellerId;
   final String sellerNickname;
+  final bool sellerCampusVerified;
 
   /// "/images/…" 같은 서버 기준 경로. 사진이 없으면 null.
   final String? thumbnailUrl;
   final int? schoolId;
   final String? schoolName;
   final DateTime createdAt;
+  final DateTime? bumpedAt;
   final bool isWishlisted;
 
   factory PostSummary.fromJson(Map<String, dynamic> json) {
@@ -47,10 +51,12 @@ class PostSummary {
       status: json['status'] as String,
       sellerId: seller['id'] as int,
       sellerNickname: seller['nickname'] as String,
+      sellerCampusVerified: (seller['campus_verified'] as bool?) ?? false,
       thumbnailUrl: json['thumbnail_url'] as String?,
       schoolId: school?['id'] as int?,
       schoolName: school?['name'] as String?,
       createdAt: parseServerTime(json['created_at'] as String),
+      bumpedAt: json['bumped_at'] == null ? null : parseServerTime(json['bumped_at'] as String),
       isWishlisted: (json['is_wishlisted'] as bool?) ?? false,
     );
   }
@@ -76,10 +82,12 @@ class PostDetail extends PostSummary {
     required super.status,
     required super.sellerId,
     required super.sellerNickname,
+    super.sellerCampusVerified,
     required super.thumbnailUrl,
     super.schoolId,
     required super.schoolName,
     required super.createdAt,
+    super.bumpedAt,
     super.isWishlisted,
     required this.description,
     required this.images,
@@ -98,10 +106,12 @@ class PostDetail extends PostSummary {
         status: status,
         sellerId: sellerId,
         sellerNickname: sellerNickname,
+        sellerCampusVerified: sellerCampusVerified,
         thumbnailUrl: thumbnailUrl,
         schoolId: schoolId,
         schoolName: schoolName,
         createdAt: createdAt,
+        bumpedAt: bumpedAt,
         isWishlisted: wishlisted,
         description: description,
         images: images,
@@ -119,10 +129,12 @@ class PostDetail extends PostSummary {
       status: s.status,
       sellerId: s.sellerId,
       sellerNickname: s.sellerNickname,
+      sellerCampusVerified: s.sellerCampusVerified,
       thumbnailUrl: s.thumbnailUrl,
       schoolId: s.schoolId,
       schoolName: s.schoolName,
       createdAt: s.createdAt,
+      bumpedAt: s.bumpedAt,
       isWishlisted: s.isWishlisted,
       description: json['description'] as String?,
       images: [
