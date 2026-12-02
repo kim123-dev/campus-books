@@ -1,9 +1,22 @@
 // 로그인 화면: 로그인에 성공하면 토큰을 저장하고 원래 보던 화면(next)으로 돌아간다.
 import { getMe, login } from "../api.js";
-import { RESET_PASSWORD_PAGE, SIGNUP_PAGE, authPageUrl, getNextFromUrl, renderHeader } from "../auth.js";
+import { RESET_PASSWORD_PAGE, SIGNUP_PAGE, authPageUrl, getNextFromUrl, renderHeader, safeNext } from "../auth.js";
 import { t } from "../i18n.js";
+import { renderOAuthButtons } from "../oauth-buttons.js";
 import { getToken, setToken } from "../token.js";
 import { clearFormErrors, showFormErrors, withContextMessage } from "../ui.js";
+
+// OAuth 콜백이 URL 프래그먼트(#oauth_token=...&next=...)로 토큰을 넘겼으면 즉시 저장하고 이동한다.
+if (window.location.hash.startsWith("#oauth_token=")) {
+  const hashParams = new URLSearchParams(window.location.hash.slice(1));
+  const oauthToken = hashParams.get("oauth_token");
+  const oauthNext = safeNext(hashParams.get("next"));
+  if (oauthToken) {
+    setToken(oauthToken);
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+    window.location.replace(oauthNext);
+  }
+}
 
 const form = document.getElementById("login-form");
 const errorBox = document.getElementById("login-error");
@@ -16,16 +29,21 @@ document.getElementById("signup-link").href = authPageUrl(SIGNUP_PAGE);
 document.getElementById("reset-link").href = authPageUrl(RESET_PASSWORD_PAGE);
 
 // 가입 직후에는 안내를 보여준다. 이메일은 주소에 개인정보가 남지 않도록 넘겨받지 않는다.
-if (new URLSearchParams(window.location.search).get("joined") === "1") {
+const queryParams = new URLSearchParams(window.location.search);
+if (queryParams.get("joined") === "1") {
   notice.textContent = t("login.joined");
   notice.hidden = false;
-} else if (new URLSearchParams(window.location.search).get("reset") === "1") {
+} else if (queryParams.get("reset") === "1") {
   notice.textContent = t("login.reset_done");
   notice.hidden = false;
+} else if (queryParams.get("oauth_error")) {
+  errorBox.textContent = queryParams.get("oauth_error") === "banned" ? t("auth.oauth_banned") : t("auth.oauth_failed");
+  errorBox.hidden = false;
 }
 
 redirectIfLoggedIn();
 renderHeader(document.getElementById("site-header"));
+renderOAuthButtons(document.getElementById("oauth-section"), next);
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();

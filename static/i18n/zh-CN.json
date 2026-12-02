@@ -111,6 +111,11 @@
   "login.no_account": "还没有账号？",
   "login.joined": "注册成功，请登录。",
   "login.reset_done": "密码已修改，请使用新密码登录。",
+  "auth.oauth_or": "或使用快捷登录",
+  "auth.oauth_kakao": "使用 Kakao 继续",
+  "auth.oauth_google": "使用 Google 继续",
+  "auth.oauth_failed": "快捷登录失败，请重试。",
+  "auth.oauth_banned": "该邮箱已被限制注册。",
   "login.failed": "电子邮箱或密码不正确。",
   "login.suspended": "该账号已{@term.suspension}。",
 

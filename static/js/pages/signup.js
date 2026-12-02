@@ -3,6 +3,7 @@
 import { getMe, listSchools, signup } from "../api.js";
 import { LOGIN_PAGE, authPageUrl, getNextFromUrl, renderHeader } from "../auth.js";
 import { createAutocomplete } from "../school-picker.js";
+import { renderOAuthButtons } from "../oauth-buttons.js";
 import { renderSecurityQuestionFields } from "../security-question.js";
 import { t } from "../i18n.js";
 import { getToken } from "../token.js";
@@ -20,6 +21,7 @@ document.getElementById("login-link").href = authPageUrl(LOGIN_PAGE);
 redirectIfLoggedIn();
 renderHeader(document.getElementById("site-header"));
 setupSchoolPicker();
+renderOAuthButtons(document.getElementById("oauth-section"), getNextFromUrl());
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();

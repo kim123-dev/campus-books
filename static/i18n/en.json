@@ -123,6 +123,11 @@
   "login.no_account": "Don't have an account?",
   "login.joined": "You're signed up. Please log in.",
   "login.reset_done": "Your password has been changed. Please log in with your new password.",
+  "auth.oauth_or": "Or continue with",
+  "auth.oauth_kakao": "Continue with Kakao",
+  "auth.oauth_google": "Continue with Google",
+  "auth.oauth_failed": "Social login failed. Please try again.",
+  "auth.oauth_banned": "This email is not allowed to sign up.",
   "login.failed": "Incorrect email or password.",
   "login.suspended": "This account is suspended.",
 

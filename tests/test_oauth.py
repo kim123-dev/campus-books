@@ -1,0 +1,144 @@
+"""카카오·구글 통합 OAuth 2.0 로그인 테스트."""
+
+from urllib.parse import parse_qs, urlparse
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.core.config import get_settings
+from app.services import email_ban_service, oauth_service
+
+
+@pytest.fixture
+def oauth_enabled(monkeypatch):
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "google-test-id")
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "google-test-secret")
+    monkeypatch.setenv("KAKAO_CLIENT_ID", "kakao-test-id")
+    monkeypatch.setenv("KAKAO_CLIENT_SECRET", "kakao-test-secret")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+def test_providers_empty_when_unconfigured(client: TestClient) -> None:
+    res = client.get("/auth/oauth/providers")
+    assert res.status_code == 200
+    assert res.json() == {"providers": []}
+    assert client.get("/auth/oauth/google/start", follow_redirects=False).status_code == 404
+    assert client.get("/auth/oauth/kakao/start", follow_redirects=False).status_code == 404
+
+
+def test_providers_and_start_redirect_when_configured(client: TestClient, oauth_enabled) -> None:
+    res = client.get("/auth/oauth/providers")
+    assert res.status_code == 200
+    assert res.json() == {"providers": ["kakao", "google"]}
+
+    g_start = client.get(
+        "/auth/oauth/google/start?next=/static/me.html",
+        headers={"Host": "campus-books.example", "X-Forwarded-Proto": "https"},
+        follow_redirects=False,
+    )
+    assert g_start.status_code == 302
+    g_loc = urlparse(g_start.headers["location"])
+    assert g_loc.netloc == "accounts.google.com"
+    g_qs = parse_qs(g_loc.query)
+    assert g_qs["redirect_uri"] == ["https://campus-books.example/auth/oauth/google/callback"]
+    assert oauth_service.verify_state(g_qs["state"][0], "google") == "/static/me.html"
+
+    k_start = client.get(
+        "/auth/oauth/kakao/start?next=https://evil.example",
+        headers={"Host": "campus-books.example", "X-Forwarded-Proto": "https"},
+        follow_redirects=False,
+    )
+    assert k_start.status_code == 302
+    k_loc = urlparse(k_start.headers["location"])
+    assert k_loc.netloc == "kauth.kakao.com"
+    k_qs = parse_qs(k_loc.query)
+    assert k_qs["redirect_uri"] == ["https://campus-books.example/auth/oauth/kakao/callback"]
+    # 오픈 리다이렉트는 기본 홈으로 교정된다.
+    assert oauth_service.verify_state(k_qs["state"][0], "kakao") == "/static/index.html"
+
+
+def test_google_callback_creates_user_and_reuses_on_return(
+    client: TestClient, oauth_enabled, monkeypatch
+) -> None:
+    async def fake_exchange(provider: str, code: str, redirect_uri: str, settings=None):
+        assert provider == "google" and code == "good-code"
+        return oauth_service.OAuthProfile(
+            provider="google",
+            provider_user_id="g-1001",
+            email="student@gmail.com",
+            email_verified=True,
+            nickname="구글학생",
+        )
+
+    monkeypatch.setattr(oauth_service, "exchange_code_for_profile", fake_exchange)
+    state = oauth_service.create_state("google", "/static/post.html?id=5")
+    res = client.get(f"/auth/oauth/google/callback?code=good-code&state={state}", follow_redirects=False)
+    assert res.status_code == 302
+    loc = urlparse(res.headers["location"])
+    assert loc.path == "/static/login.html"
+    frag = parse_qs(loc.fragment)
+    token = frag["oauth_token"][0]
+    assert frag["next"] == ["/static/post.html?id=5"]
+
+    me = client.get("/users/me", headers={"Authorization": f"Bearer {token}"})
+    assert me.status_code == 200
+    first_id = me.json()["id"]
+    assert me.json()["nickname"] == "구글학생"
+
+    # 재로그인 시 같은 계정을 재사용한다.
+    state2 = oauth_service.create_state("google", "/static/index.html")
+    res2 = client.get(f"/auth/oauth/google/callback?code=good-code&state={state2}", follow_redirects=False)
+    token2 = parse_qs(urlparse(res2.headers["location"]).fragment)["oauth_token"][0]
+    assert client.get("/users/me", headers={"Authorization": f"Bearer {token2}"}).json()["id"] == first_id
+
+
+def test_kakao_callback_without_email_uses_internal_fallback(
+    client: TestClient, oauth_enabled, monkeypatch
+) -> None:
+    async def fake_exchange(provider: str, code: str, redirect_uri: str, settings=None):
+        return oauth_service.OAuthProfile(
+            provider="kakao",
+            provider_user_id="987654321",
+            email=None,
+            email_verified=False,
+            nickname="카카오유저",
+        )
+
+    monkeypatch.setattr(oauth_service, "exchange_code_for_profile", fake_exchange)
+    state = oauth_service.create_state("kakao", "/static/index.html")
+    res = client.get(f"/auth/oauth/kakao/callback?code=k-code&state={state}", follow_redirects=False)
+    assert res.status_code == 302
+    token = parse_qs(urlparse(res.headers["location"]).fragment)["oauth_token"][0]
+    me = client.get("/users/me", headers={"Authorization": f"Bearer {token}"}).json()
+    assert me["nickname"] == "카카오유저"
+    assert me["email"] == "kakao_987654321@oauth.campus-books.local"
+
+
+def test_oauth_callback_rejects_tampered_state_and_banned_email(
+    client: TestClient, oauth_enabled, db_session, monkeypatch
+) -> None:
+    bad = client.get("/auth/oauth/google/callback?code=x&state=tampered", follow_redirects=False)
+    assert bad.status_code == 302
+    assert "oauth_error=1" in bad.headers["location"]
+
+    from app.models import BannedEmail
+
+    db_session.add(BannedEmail(email_hash=email_ban_service.hash_email("banned@gmail.com"), reason="test"))
+    db_session.commit()
+
+    async def fake_banned(provider: str, code: str, redirect_uri: str, settings=None):
+        return oauth_service.OAuthProfile(
+            provider="google",
+            provider_user_id="g-banned",
+            email="banned@gmail.com",
+            email_verified=True,
+            nickname="차단유저",
+        )
+
+    monkeypatch.setattr(oauth_service, "exchange_code_for_profile", fake_banned)
+    state = oauth_service.create_state("google", "/static/index.html")
+    res = client.get(f"/auth/oauth/google/callback?code=x&state={state}", follow_redirects=False)
+    assert res.status_code == 302
+    assert "oauth_error=banned" in res.headers["location"]

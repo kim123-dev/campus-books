@@ -43,6 +43,11 @@ class Settings(BaseSettings):
     data_go_kr_key: str | None = None
     # 운영 백업(/internal/backup) 전용 토큰. 비어 있으면 백업 엔드포인트가 비활성(404)된다.
     BACKUP_TOKEN: str | None = None
+    # 간편 로그인(OAuth 2.0): 값이 설정된 제공자만 로그인 화면에 표시되고 동작한다.
+    GOOGLE_CLIENT_ID: str | None = None
+    GOOGLE_CLIENT_SECRET: str | None = None
+    KAKAO_CLIENT_ID: str | None = None
+    KAKAO_CLIENT_SECRET: str | None = None
 
     @property
     def email_hash_key(self) -> bytes:

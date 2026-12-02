@@ -12,6 +12,7 @@ from app.models.block import UserBlock
 from app.models.book_alert import MAX_ALERTS_PER_USER, AlertNotification, BookAlert
 from app.models.conversation import Conversation, ConversationUserState, Message, MessageImage
 from app.models.nickname_change import NicknameChange
+from app.models.oauth import OAuthAccount
 from app.models.pending_image import PendingImage
 from app.models.post import BookCondition, Post, PostStatus
 from app.models.post_image import MAX_IMAGES_PER_POST, PostImage
@@ -57,6 +58,7 @@ __all__ = [
     "MessageImage",
     "MessageReportSnapshot",
     "NicknameChange",
+    "OAuthAccount",
     "Department",
     "PostDepartment",
     "PostSchool",

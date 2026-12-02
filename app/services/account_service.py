@@ -20,6 +20,7 @@ from app.schemas.user import NicknameUpdate, PasswordChange, WithdrawRequest
 from app.services import (
     alert_service,
     image_storage,
+    oauth_service,
     pending_image_service,
     post_service,
     school_service,
@@ -128,6 +129,7 @@ def erase_account(db: Session, user: User) -> list[str]:
     db.execute(delete(NicknameChange).where(NicknameChange.user_id == user.id))
     # 내 학교 설정도 지운다. (내 글의 학교 연결은 위의 글 삭제가 함께 지운다)
     school_service.delete_for_user(db, user.id)
+    oauth_service.delete_for_user(db, user.id)
     # 본인 확인 질문과 재설정 안내도 지운다. (이메일이 바뀌어 어차피 쓸 수 없지만 남겨 둘 이유가 없다)
     security_question_service.delete_for_user(db, user.id)
     alert_service.delete_for_user(db, user.id)
