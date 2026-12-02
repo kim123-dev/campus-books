@@ -106,6 +106,16 @@ const _ko = <String, String>{
   'login.or': '또는',
   'login.kakao': '카카오로 계속하기',
   'login.google': 'Google로 계속하기',
+  // 상세·알림·글쓰기
+  'post.title': '판매글',
+  'post.edit': '수정',
+  'post.bump': '끌올',
+  'post.change_status': '상태 변경',
+  'post.revert_sale': '판매 중으로 되돌리기',
+  'alerts.title': '알림',
+  'alerts.read_all': '모두 읽음',
+  'alerts.manage': '조건 관리',
+  'write.title': '교재 팔기',
 };
 
 const _en = <String, String>{
@@ -166,6 +176,16 @@ const _en = <String, String>{
   'login.or': 'or',
   'login.kakao': 'Continue with Kakao',
   'login.google': 'Continue with Google',
+  // Detail, Alerts, Sell
+  'post.title': 'Listing',
+  'post.edit': 'Edit',
+  'post.bump': 'Bump',
+  'post.change_status': 'Status',
+  'post.revert_sale': 'Mark For Sale',
+  'alerts.title': 'Alerts',
+  'alerts.read_all': 'Read all',
+  'alerts.manage': 'Keywords',
+  'write.title': 'Sell a Book',
 };
 
 const _zh = <String, String>{
@@ -226,4 +246,14 @@ const _zh = <String, String>{
   'login.or': '或',
   'login.kakao': '使用 Kakao 登录',
   'login.google': '使用 Google 登录',
+  // 详情·提醒·发布
+  'post.title': '教材详情',
+  'post.edit': '编辑',
+  'post.bump': '顶帖',
+  'post.change_status': '改状态',
+  'post.revert_sale': '恢复在售',
+  'alerts.title': '通知',
+  'alerts.read_all': '全部已读',
+  'alerts.manage': '关键词管理',
+  'write.title': '发布教材',
 };

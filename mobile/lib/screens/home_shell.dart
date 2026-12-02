@@ -26,9 +26,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(unreadCountProvider).refresh();
+      ref.read(alertUnreadCountProvider).refresh();
       final realtime = ref.read(realtimeClientProvider)..start();
       _sseSub = realtime.events.listen((_) {
-        if (mounted) ref.read(unreadCountProvider).refresh();
+        if (!mounted) return;
+        ref.read(unreadCountProvider).refresh();
+        ref.read(alertUnreadCountProvider).refresh();
       });
     });
   }

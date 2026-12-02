@@ -38,6 +38,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // 다른 화면에서 글을 쓰거나 바꾸거나 지우면 목록에 바로 반영한다.
     _events = ref.read(postEventsProvider)..addListener(_onPostEvent);
     _loadMySchool();
+    if (ref.read(sessionProvider).signedIn) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(alertUnreadCountProvider).refresh();
+      });
+    }
   }
 
   Future<void> _loadMySchool() async {
@@ -141,11 +146,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
         actions: [
           if (ref.watch(sessionProvider).signedIn)
-            IconButton(
-              key: const Key('open-alerts'),
-              tooltip: '알림',
-              onPressed: () => context.push('/alerts'),
-              icon: const Icon(Icons.notifications_none_outlined),
+            ValueListenableBuilder<int>(
+              valueListenable: ref.watch(alertUnreadCountProvider),
+              builder: (context, alertUnread, _) => IconButton(
+                key: const Key('open-alerts'),
+                tooltip: '알림',
+                onPressed: () async {
+                  await context.push('/alerts');
+                  if (mounted) ref.read(alertUnreadCountProvider).refresh();
+                },
+                icon: Badge.count(
+                  count: alertUnread,
+                  isLabelVisible: alertUnread > 0,
+                  maxCount: 99,
+                  child: const Icon(Icons.notifications_none_outlined),
+                ),
+              ),
             ),
           Builder(
             builder: (context) {

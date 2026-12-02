@@ -1025,9 +1025,17 @@ class _ChatPhotoThumb extends ConsumerStatefulWidget {
 }
 
 class _ChatPhotoThumbState extends ConsumerState<_ChatPhotoThumb> {
+  static const _maxCacheEntries = 50;
   static final Map<int, Uint8List> _thumbCache = {};
   Uint8List? _bytes;
   bool _failed = false;
+
+  static void _putCache(int id, Uint8List bytes) {
+    if (_thumbCache.length >= _maxCacheEntries && !_thumbCache.containsKey(id)) {
+      _thumbCache.remove(_thumbCache.keys.first);
+    }
+    _thumbCache[id] = bytes;
+  }
 
   @override
   void initState() {
@@ -1044,7 +1052,7 @@ class _ChatPhotoThumbState extends ConsumerState<_ChatPhotoThumb> {
     try {
       final bytes = await ref.read(chatApiProvider).fetchMessageImage(widget.messageId, size: 'thumb');
       if (bytes.isEmpty) throw StateError('empty');
-      _thumbCache[widget.messageId] = bytes;
+      _putCache(widget.messageId, bytes);
       if (mounted) setState(() => _bytes = bytes);
     } catch (_) {
       if (mounted) setState(() => _failed = true);

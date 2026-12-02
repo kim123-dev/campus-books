@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../api/api_error.dart';
+import '../l10n.dart';
 import '../posts/post_actions.dart';
 import '../posts/post_card.dart';
 import '../posts/post_events.dart';
@@ -174,35 +175,38 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   Widget build(BuildContext context) {
     final post = _post;
     final canReport = post != null && ref.watch(sessionProvider).signedIn && _myId != null && post.sellerId != _myId;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('판매글'),
-        actions: [
-          if (canReport)
-            IconButton(
-              key: const Key('report-post-btn'),
-              tooltip: '판매글 신고',
-              onPressed: () => _reportPost(post),
-              icon: const Icon(Icons.flag_outlined),
-            ),
-        ],
+    return ValueListenableBuilder<AppLang>(
+      valueListenable: ref.watch(localeProvider),
+      builder: (context, lang, _) => Scaffold(
+        appBar: AppBar(
+          title: Text(tr(lang, 'post.title')),
+          actions: [
+            if (canReport)
+              IconButton(
+                key: const Key('report-post-btn'),
+                tooltip: '판매글 신고',
+                onPressed: () => _reportPost(post),
+                icon: const Icon(Icons.flag_outlined),
+              ),
+          ],
+        ),
+        body: post != null
+            ? RefreshIndicator(onRefresh: _load, child: _content(post))
+            : _loading
+                ? const DetailSkeleton()
+                : _error?.status == 404
+                    ? MessageView(
+                        icon: Icons.search_off,
+                        title: '글을 찾을 수 없습니다',
+                        body: _error!.message,
+                        action: FilledButton(
+                          onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
+                          child: const Text('목록으로'),
+                        ),
+                      )
+                    : ErrorView(message: _error?.message ?? '', onRetry: _load),
+        bottomNavigationBar: post == null ? null : _actions(post, lang),
       ),
-      body: post != null
-          ? RefreshIndicator(onRefresh: _load, child: _content(post))
-          : _loading
-              ? const DetailSkeleton()
-              : _error?.status == 404
-                  ? MessageView(
-                      icon: Icons.search_off,
-                      title: '글을 찾을 수 없습니다',
-                      body: _error!.message,
-                      action: FilledButton(
-                        onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
-                        child: const Text('목록으로'),
-                      ),
-                    )
-                  : ErrorView(message: _error?.message ?? '', onRetry: _load),
-      bottomNavigationBar: post == null ? null : _actions(post),
     );
   }
 
@@ -345,8 +349,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     );
   }
 
-  /// 내 글: 수정(판매 완료면 숨기고 안내), 판매 상태 변경, 삭제
-  Widget _ownerActions(PostDetail post) {
+  /// 내 글: 수정(판매 완료면 숨기고 안내), 끌올, 판매 상태 변경, 삭제
+  Widget _ownerActions(PostDetail post, AppLang lang) {
     final sold = post.status == 'SOLD';
     final theme = Theme.of(context);
     return Column(
@@ -365,18 +369,20 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 child: OutlinedButton.icon(
                   key: const Key('edit-post'),
                   onPressed: _busy ? null : () => context.push('/posts/${post.id}/edit'),
-                  icon: const Icon(Icons.edit_outlined),
-                  label: const Text('수정'),
+                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: Text(tr(lang, 'post.edit')),
                 ),
               ),
               const SizedBox(width: 6),
-              IconButton(
+              OutlinedButton.icon(
                 key: const Key('bump-post'),
-                tooltip: '끌올',
                 onPressed: _busy ? null : () => _run(() => _bumpPost(post)),
-                icon: const Icon(Icons.vertical_align_top),
+                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10)),
+                icon: const Icon(Icons.vertical_align_top, size: 18),
+                label: Text(tr(lang, 'post.bump')),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 6),
             ],
             Expanded(
               child: FilledButton.tonalIcon(
@@ -385,11 +391,12 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 onPressed: _busy
                     ? null
                     : () => _run(() => sold ? changePostStatus(context, ref, post, 'ON_SALE') : chooseStatus(context, ref, post)),
-                icon: const Icon(Icons.swap_horiz),
-                label: Text(sold ? '판매 중으로 되돌리기' : '상태 변경'),
+                style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                icon: const Icon(Icons.swap_horiz, size: 18),
+                label: Text(sold ? tr(lang, 'post.revert_sale') : tr(lang, 'post.change_status')),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 4),
             IconButton(
               key: const Key('delete-post'),
               tooltip: '삭제',
@@ -403,12 +410,12 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     );
   }
 
-  /// 아래 버튼: 내 글이면 관리 버튼, 로그인 안 했으면 로그인 안내(웹과 같음), 아니면 찜·쪽지(준비 중)
-  Widget _actions(PostDetail post) {
+  /// 아래 버튼: 내 글이면 관리 버튼, 로그인 안 했으면 로그인 안내(웹과 같음), 아니면 찜·쪽지
+  Widget _actions(PostDetail post, AppLang lang) {
     final signedIn = ref.read(sessionProvider).signedIn;
     final Widget row;
     if (_myId != null && _myId == post.sellerId) {
-      row = _ownerActions(post);
+      row = _ownerActions(post, lang);
     } else if (!signedIn) {
       row = FilledButton(onPressed: () => context.go('/login'), child: const Text('로그인하고 문의하기'));
     } else {

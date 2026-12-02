@@ -99,7 +99,7 @@ class _MeScreenState extends ConsumerState<MeScreen> {
   /// 매너 학점과 좋아요/아쉬워요 통계를 프로필 카드에 표시한다.
   Future<void> _loadPublicProfile(int userId) async {
     try {
-      final res = await ref.read(dioProvider).get<dynamic>('/users/$userId/profile');
+      final res = await ref.read(dioProvider).get<dynamic>('/users/$userId');
       if (mounted && res.data is Map) {
         setState(() => _publicProfile = (res.data as Map).cast<String, dynamic>());
       }
@@ -128,7 +128,22 @@ class _MeScreenState extends ConsumerState<MeScreen> {
       valueListenable: localeCtrl,
       builder: (context, lang, _) => Scaffold(
         appBar: AppBar(
-          title: Text(tr(lang, 'me.title')),
+          title: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Icon(Icons.menu_book_rounded, color: Colors.white, size: 15),
+              ),
+              const SizedBox(width: 8),
+              Text(tr(lang, 'me.title')),
+            ],
+          ),
           actions: [
             TextButton(onPressed: () => ref.read(authServiceProvider).logout(), child: Text(tr(lang, 'me.logout'))),
           ],
@@ -185,10 +200,11 @@ class _MeScreenState extends ConsumerState<MeScreen> {
     }
     String? mannerLine;
     if (profile != null) {
-      final score = (profile['manner_score'] as num?)?.toDouble();
-      final grade = profile['manner_grade'] as String?;
-      final good = (profile['good_reviews'] as int?) ?? 0;
-      final bad = (profile['bad_reviews'] as int?) ?? 0;
+      final manner = profile['manner'] as Map<String, dynamic>?;
+      final score = ((manner?['gpa'] ?? profile['manner_score']) as num?)?.toDouble();
+      final grade = (manner?['grade'] ?? profile['manner_grade']) as String?;
+      final good = ((manner?['good'] ?? profile['good_reviews']) as int?) ?? 0;
+      final bad = ((manner?['bad'] ?? profile['bad_reviews']) as int?) ?? 0;
       if (score != null) {
         mannerLine = '매너 학점: ${score.toStringAsFixed(1)} / 4.5${grade != null ? ' ($grade)' : ''} · 좋아요 $good · 아쉬워요 $bad';
       }
@@ -573,31 +589,22 @@ class _MeScreenState extends ConsumerState<MeScreen> {
       ];
     }
     final imageBase = ref.watch(dioProvider).options.baseUrl;
+    final ordered = [
+      for (final status in _statusOrder) ...posts.where((post) => post.status == status),
+    ];
     return [
-      header,
-      for (final status in _statusOrder) ...[
-        if (posts.any((post) => post.status == status)) ...[
-          Padding(
-            key: Key('section-$status'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Row(
-              children: [
-                StatusBadge(status: status),
-                const SizedBox(width: 8),
-                Text('${posts.where((post) => post.status == status).length}개', style: theme.textTheme.bodySmall),
-              ],
-            ),
-          ),
-          for (final post in posts.where((post) => post.status == status))
-            PostCard(
-              key: Key('my-post-${post.id}'),
-              post: post,
-              imageBase: imageBase,
-              onTap: () => context.push('/posts/${post.id}'),
-              trailing: _menu(post),
-            ),
-        ],
-      ],
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: Text('총 ${posts.length}개', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
+      ),
+      for (final post in ordered)
+        PostCard(
+          key: Key('my-post-${post.id}'),
+          post: post,
+          imageBase: imageBase,
+          onTap: () => context.push('/posts/${post.id}'),
+          trailing: _menu(post),
+        ),
     ];
   }
 

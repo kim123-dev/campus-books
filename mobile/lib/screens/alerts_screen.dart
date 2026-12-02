@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../api/api_error.dart';
+import '../l10n.dart';
 import '../posts/post_card.dart';
 import '../posts/post_format.dart';
 import '../posts/post_models.dart';
@@ -39,13 +40,25 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
       final results = await Future.wait<dynamic>([
         dio.get<dynamic>('/notifications', queryParameters: {'page': 1, 'size': 50}),
         dio.get<dynamic>('/notifications/reviews'),
+        dio.get<dynamic>('/users/me/appointment-reminders').then<dynamic>((r) => r, onError: (_) => null),
       ]);
       if (!mounted) return;
 
       final notifItems = ((results[0].data as Map)['items'] as List).cast<Map<String, dynamic>>();
       final reviewItems = ((results[1].data as Map)['items'] as List).cast<Map<String, dynamic>>();
+      final apptItems = results[2] == null
+          ? const <Map<String, dynamic>>[]
+          : ((results[2].data as Map)['items'] as List).cast<Map<String, dynamic>>();
 
       final rows = <_AlertRow>[
+        for (final a in apptItems)
+          _AlertRow.appointment(
+            createdAt: parseServerTime(a['starts_at'] as String),
+            conversationId: a['conversation_id'] as int,
+            partnerNickname: (a['partner_nickname'] as String?) ?? '',
+            postTitle: (a['post_title'] as String?) ?? '',
+            placeName: (a['place_name'] as String?) ?? '',
+          ),
         for (final item in notifItems)
           _AlertRow.book(
             id: item['id'] as int?,
@@ -69,9 +82,11 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
         _error = null;
       });
 
-      // 안 읽은 찾는 교재 알림이 있으면 읽음 처리한다(실패해도 화면은 유지).
+      // 안 읽은 찾는 교재 알림이 있으면 읽음 처리하고 홈 종 배지도 갱신한다.
       if (notifItems.any((item) => item['read_at'] == null)) {
-        dio.post<dynamic>('/notifications/read-all').catchError((_) => results[0]);
+        dio.post<dynamic>('/notifications/read-all').then((_) {
+          if (mounted) ref.read(alertUnreadCountProvider).refresh();
+        }).catchError((_) {});
       }
     } catch (e) {
       if (!mounted) return;
@@ -88,7 +103,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
       setState(() {
         _rows = [
           for (final r in _rows)
-            r.isReview
+            (r.isReview || r.isAppointment)
                 ? r
                 : _AlertRow.book(
                     id: r.id,
@@ -99,6 +114,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                   ),
         ];
       });
+      ref.read(alertUnreadCountProvider).refresh();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('모든 알림을 읽음 처리했습니다.')),
       );
@@ -111,43 +127,46 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
   @override
   Widget build(BuildContext context) {
     final imageBase = ref.watch(dioProvider).options.baseUrl;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('알림'),
-        actions: [
-          TextButton(
-            key: const Key('alerts-read-all'),
-            onPressed: _markAllRead,
-            child: const Text('모두 읽음'),
-          ),
-          TextButton(
-            key: const Key('open-book-alerts'),
-            onPressed: () => context.push('/book-alerts'),
-            child: const Text('조건 관리'),
-          ),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: _loading
-            ? const PostListSkeleton(count: 4)
-            : _error != null
-                ? ErrorView(message: _error!, onRetry: _load)
-                : _rows.isEmpty
-                    ? const MessageView(
-                        icon: Icons.notifications_none_outlined,
-                        title: '받은 알림이 없습니다',
-                        body: '찾는 교재나 작성할 거래 후기가 생기면 이곳에 표시됩니다.',
-                      )
-                    : ListView.builder(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        itemCount: _rows.length,
-                        itemBuilder: (context, index) => _AlertCard(
-                          row: _rows[index],
-                          imageBase: imageBase,
+    return ValueListenableBuilder<AppLang>(
+      valueListenable: ref.watch(localeProvider),
+      builder: (context, lang, _) => Scaffold(
+        appBar: AppBar(
+          title: Text(tr(lang, 'alerts.title')),
+          actions: [
+            TextButton(
+              key: const Key('alerts-read-all'),
+              onPressed: _markAllRead,
+              child: Text(tr(lang, 'alerts.read_all')),
+            ),
+            TextButton(
+              key: const Key('open-book-alerts'),
+              onPressed: () => context.push('/book-alerts'),
+              child: Text(tr(lang, 'alerts.manage')),
+            ),
+          ],
+        ),
+        body: RefreshIndicator(
+          onRefresh: _load,
+          child: _loading
+              ? const PostListSkeleton(count: 4)
+              : _error != null
+                  ? ErrorView(message: _error!, onRetry: _load)
+                  : _rows.isEmpty
+                      ? const MessageView(
+                          icon: Icons.notifications_none_outlined,
+                          title: '받은 알림이 없습니다',
+                          body: '찾는 교재나 작성할 거래 후기가 생기면 이곳에 표시됩니다.',
+                        )
+                      : ListView.builder(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          itemCount: _rows.length,
+                          itemBuilder: (context, index) => _AlertCard(
+                            row: _rows[index],
+                            imageBase: imageBase,
+                          ),
                         ),
-                      ),
+        ),
       ),
     );
   }
@@ -161,10 +180,12 @@ class _AlertRow {
     required this.keyword,
     required this.post,
   })  : isReview = false,
+        isAppointment = false,
         conversationId = null,
         partnerNickname = null,
         postTitle = null,
-        daysLeft = null;
+        daysLeft = null,
+        placeName = null;
 
   const _AlertRow.review({
     required this.createdAt,
@@ -174,12 +195,29 @@ class _AlertRow {
     required this.daysLeft,
   })  : id = null,
         isReview = true,
+        isAppointment = false,
         unread = true,
         keyword = null,
-        post = null;
+        post = null,
+        placeName = null;
+
+  const _AlertRow.appointment({
+    required this.createdAt,
+    required this.conversationId,
+    required this.partnerNickname,
+    required this.postTitle,
+    required this.placeName,
+  })  : id = null,
+        isReview = false,
+        isAppointment = true,
+        unread = true,
+        keyword = null,
+        post = null,
+        daysLeft = null;
 
   final int? id;
   final bool isReview;
+  final bool isAppointment;
   final DateTime createdAt;
   final bool unread;
   final String? keyword;
@@ -188,6 +226,7 @@ class _AlertRow {
   final String? partnerNickname;
   final String? postTitle;
   final int? daysLeft;
+  final String? placeName;
 }
 
 class _AlertCard extends StatelessWidget {
@@ -201,6 +240,53 @@ class _AlertCard extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final sideColor = row.unread ? cs.primary : cs.outlineVariant;
+
+    if (row.isAppointment) {
+      final dt = row.createdAt;
+      final timeStr = '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+        child: Material(
+          key: Key('alert-appt-${row.conversationId}'),
+          color: cs.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: cs.primary),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: row.conversationId == null ? null : () => context.push('/chat/${row.conversationId}'),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.event_available, size: 15, color: cs.primary),
+                      const SizedBox(width: 5),
+                      Text(
+                        '오늘 직거래 약속 · $timeStr',
+                        style: theme.textTheme.labelMedium?.copyWith(color: cs.primary, fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${row.partnerNickname}님 · ${row.placeName}',
+                    style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  if ((row.postTitle ?? '').isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(row.postTitle!, style: theme.textTheme.bodySmall?.copyWith(color: cs.outline)),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     if (row.isReview) {
       return Padding(

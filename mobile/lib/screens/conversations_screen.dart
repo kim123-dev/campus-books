@@ -153,7 +153,24 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
     return ValueListenableBuilder<AppLang>(
       valueListenable: ref.watch(localeProvider),
       builder: (context, lang, _) => Scaffold(
-        appBar: AppBar(title: Text(tr(lang, 'inbox.title'))),
+        appBar: AppBar(
+          title: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Icon(Icons.menu_book_rounded, color: Colors.white, size: 15),
+              ),
+              const SizedBox(width: 8),
+              Text(tr(lang, 'inbox.title')),
+            ],
+          ),
+        ),
         body: RefreshIndicator(
           onRefresh: () => _load(reset: true),
           child: _buildBody(lang),

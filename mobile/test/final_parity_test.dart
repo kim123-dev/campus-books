@@ -213,4 +213,56 @@ void main() {
     await settle(tester);
     expect(api.sent('/notifications/read-all').length, 1);
   });
+
+  testWidgets('내 정보에 매너 학점이 표시되고 알림 화면에 오늘의 약속 알림이 표시된다', (tester) async {
+    final api = FakeApi({
+      '/users/me': (_) => jsonBody(200, {
+            'id': 1,
+            'email': 'u@campus.ac.kr',
+            'nickname': '김철홍',
+            'created_at': '2026-11-10T00:00:00',
+            'campus_verified': true,
+          }),
+      '/users/1': (_) => jsonBody(200, {
+            'id': 1,
+            'nickname': '김철홍',
+            'manner': {'gpa': 3.7, 'grade': 'B+', 'good': 2, 'bad': 0, 'total': 2},
+          }),
+      '/users/me/posts': (_) => jsonBody(200, {'items': [], 'total': 0, 'page': 1, 'size': 20}),
+      '/notifications': (_) => jsonBody(200, {'items': [], 'total': 0, 'page': 1, 'size': 50}),
+      '/notifications/reviews': (_) => jsonBody(200, {'items': [], 'total': 0}),
+      '/users/me/appointment-reminders': (_) => jsonBody(200, {
+            'items': [
+              {
+                'appointment_id': 7,
+                'conversation_id': 10,
+                'partner_nickname': '판매자',
+                'post_title': '자료구조',
+                'starts_at': '2026-12-03T14:00:00',
+                'place_name': '중앙도서관 1층',
+              },
+            ],
+            'total': 1,
+          }),
+    });
+
+    await tester.pumpWidget(appWith(
+      api,
+      const MeScreen(),
+      session: Session(signedIn: true),
+      storage: MemoryTokenStorage(const TokenPair(accessToken: 'a', refreshToken: 'r')),
+    ));
+    await settle(tester);
+    expect(find.textContaining('매너 학점: 3.7 / 4.5 (B+) · 좋아요 2 · 아쉬워요 0'), findsOneWidget);
+
+    await tester.pumpWidget(appWith(
+      api,
+      const AlertsScreen(),
+      session: Session(signedIn: true),
+      storage: MemoryTokenStorage(const TokenPair(accessToken: 'a', refreshToken: 'r')),
+    ));
+    await settle(tester);
+    expect(find.byKey(const Key('alert-appt-10')), findsOneWidget);
+    expect(find.textContaining('중앙도서관 1층'), findsOneWidget);
+  });
 }

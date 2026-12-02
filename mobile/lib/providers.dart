@@ -108,6 +108,52 @@ final unreadCountProvider = Provider<UnreadCountController>((ref) {
   return controller;
 });
 
+/// 홈 상단 종(알림) 아이콘에 보여줄 안 읽은 알림 수.
+class AlertUnreadController extends ValueNotifier<int> {
+  AlertUnreadController({required this.dio, required this.session}) : super(0) {
+    session.addListener(_onSessionChanged);
+  }
+
+  final Dio dio;
+  final Session session;
+  bool _disposed = false;
+
+  void _onSessionChanged() {
+    if (!session.signedIn) {
+      if (!_disposed) value = 0;
+    } else {
+      refresh();
+    }
+  }
+
+  Future<void> refresh() async {
+    if (!session.signedIn || _disposed) return;
+    try {
+      final res = await dio.get<dynamic>('/notifications/unread-count');
+      final count = ((res.data as Map)['unread_count'] as int?) ?? 0;
+      if (!_disposed && session.signedIn) value = count;
+    } catch (_) {
+      // 배지 조회 실패는 조용히 무시한다.
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    session.removeListener(_onSessionChanged);
+    super.dispose();
+  }
+}
+
+final alertUnreadCountProvider = Provider<AlertUnreadController>((ref) {
+  final controller = AlertUnreadController(
+    dio: ref.watch(dioProvider),
+    session: ref.watch(sessionProvider),
+  );
+  ref.onDispose(controller.dispose);
+  return controller;
+});
+
 final photoServiceProvider = Provider<PhotoService>((ref) => ApiPhotoService(ref.watch(dioProvider)));
 final imagePickerProvider = Provider<ImagePicker>((ref) => ImagePicker());
 
