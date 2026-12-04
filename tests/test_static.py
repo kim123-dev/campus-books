@@ -598,5 +598,5 @@ def test_my_school_toggle_markup_and_storage_guard() -> None:
     for match in re.finditer(r"localStorage\.", js):
         before = js[: match.start()]
         assert before.rfind("try {") > before.rfind("catch")
-    assert re.search(r"\.my-school-toggle\s*\{[^}]*min-height:\s*44px;", css)
+    assert re.search(r"\.my-school-toggle\s*\{[^}]*min-height:\s*34px;", css)
     assert re.search(r'\.my-school-toggle\[aria-pressed="true"\]\s*\{[^}]*#5b3fd6', css)

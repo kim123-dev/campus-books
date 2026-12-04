@@ -4557,48 +4557,52 @@ a.button {
   line-height: 1;
 }
 
-/* 홈 검색창 아래 빠른 필터 토글("우리 학교만 보기" · "무료 나눔만") */
+/* 홈 검색창 아래 빠른 필터 토글("우리 학교만 보기" · "판매 중만" · "무료 나눔만") */
 .quick-toggles {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   margin-top: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.quick-toggles::-webkit-scrollbar {
+  display: none;
 }
 
 .my-school-bar {
   display: inline-flex;
+  flex: none;
   align-items: center;
   max-width: 100%;
 }
 
 .my-school-toggle {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   max-width: 100%;
-  min-height: 44px;
-  padding: 0 14px;
+  min-height: 34px;
+  padding: 0 12px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-pill);
-  background: var(--color-surface);
+  background: var(--color-fill);
   color: var(--color-sub);
   font: inherit;
-  font-size: var(--text-sm);
+  font-size: 13px;
   font-weight: var(--weight-medium);
+  line-height: 1;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
 .my-school-toggle__dot {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--color-muted);
-  border-radius: 50%;
-  background: transparent;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  display: none;
 }
 
 .my-school-toggle__label {
@@ -4630,11 +4634,12 @@ a.button {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin: var(--space-4) 0 var(--space-2);
+  margin: 10px 0 8px;
 }
 
 .list-toolbar .result-summary {
   margin: 0;
+  font-size: 13px;
 }
 
 .list-toolbar:has(.empty-state__image) {
@@ -4646,14 +4651,14 @@ a.button {
 }
 
 .sort-select {
-  min-height: 44px;
-  padding: 0 12px;
+  min-height: 34px;
+  padding: 0 10px;
   border: 1px solid var(--color-line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
-  font-size: var(--text-sm);
+  font-size: 13px;
   font-weight: var(--weight-medium);
   cursor: pointer;
 }
@@ -5935,5 +5940,10 @@ a.button {
 @media (max-width: 767px) {
   .contact-bar {
     box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.08), 0 -1px 0 var(--color-line);
+  }
+
+  .page-title {
+    font-size: 1.15rem;
+    margin: 2px 0 10px;
   }
 }
