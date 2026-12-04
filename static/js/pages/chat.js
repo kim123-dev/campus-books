@@ -89,12 +89,15 @@ const blockedNotice = document.getElementById("chat-blocked");
 const reviewBox = document.getElementById("chat-review");
 const offerBox = document.getElementById("chat-offer");
 const quickReplies = document.getElementById("quick-replies");
+const quickToggle = document.getElementById("quick-toggle");
 const autoOpenOffer = new URLSearchParams(window.location.search).get("offer") === "1";
 let offerFormOpen = autoOpenOffer;
 // 사용자가 X로 닫은 가격 제안 상태 키("id:status"). 새 제안이나 상태 변화가 오면 다시 표시된다.
 let offerDismissedKey = null;
-// 빈 대화에서 구매자가 첫 쪽지를 쉽게 시작하도록 보여주는 문장(사전 키).
-const QUICK_REPLY_KEYS = ["chat.quick_available", "chat.quick_price", "chat.quick_meet"];
+// 역할별 빠른 답변 문장(사전 키). 빈 대화에서 구매자에게 자동 표시되고, 대화 중에도 '빠른 답변' 버튼으로 켜고 끌 수 있다.
+const BUYER_QUICK_REPLY_KEYS = ["chat.quick_available", "chat.quick_price", "chat.quick_meet"];
+const SELLER_QUICK_REPLY_KEYS = ["chat.quick_seller_available", "chat.quick_seller_meet", "chat.quick_seller_thanks"];
+let quickRepliesManualOpen = false;
 
 // 차단 관계면 false. 서버도 전송을 400으로 막지만, 화면은 입력창을 미리 잠근다.
 let canSend = true;
@@ -302,6 +305,12 @@ function bindMobileKeyboard() {
   // 빠른 문장 칩도 같다. 입력 중에 누르면 포커스가 빠지며 칩 줄이 다시 펼쳐져(한 줄 → 여러 줄) 누른 자리가 어긋난다.
   quickReplies.addEventListener("pointerdown", keepTextareaFocus);
   quickReplies.addEventListener("mousedown", keepTextareaFocus);
+  quickToggle?.addEventListener("pointerdown", keepTextareaFocus);
+  quickToggle?.addEventListener("mousedown", keepTextareaFocus);
+  quickToggle?.addEventListener("click", () => {
+    quickRepliesManualOpen = !quickRepliesManualOpen;
+    updateQuickReplies();
+  });
 }
 
 function renderChatHeader(conversation) {
@@ -518,12 +527,19 @@ function addMessages(messages) {
 
 // ---------- 빠른 문장 ----------
 
-/** 칩 3개를 만든다. 누르면 보내지 않고 입력칸에 채운 뒤 포커스만 옮긴다(내용을 고쳐 보낼 수 있게). */
+/** 역할별 빠른 답변 칩 3개를 만든다. 누르면 보내지 않고 입력칸에 채운 뒤 포커스만 옮긴다(내용을 고쳐 보낼 수 있게). */
 function renderQuickReplies() {
+  const keys = myRole === "SELLER" ? SELLER_QUICK_REPLY_KEYS : BUYER_QUICK_REPLY_KEYS;
   quickReplies.replaceChildren(
-    ...QUICK_REPLY_KEYS.map((key) => {
+    ...keys.map((key) => {
       const chip = el("button", { type: "button", className: "chat__quick-chip", text: t(key) });
-      chip.addEventListener("click", () => fillQuickReply(t(key)));
+      chip.addEventListener("click", () => {
+        fillQuickReply(t(key));
+        if (quickRepliesManualOpen) {
+          quickRepliesManualOpen = false;
+          updateQuickReplies();
+        }
+      });
       return chip;
     }),
   );
@@ -540,9 +556,15 @@ function fillQuickReply(text) {
   textarea.setSelectionRange(textarea.value.length, textarea.value.length);
 }
 
-/** 빈 대화 + 구매자 + 보낼 수 있는 상태일 때만 보인다. 메시지가 하나라도 생기면 사라진다. */
+/** 빈 대화 + 구매자면 자동 표시, 그 외에는 '빠른 답변' 토글 버튼으로 구매자·판매자 모두 켜고 끌 수 있다. */
 function updateQuickReplies() {
-  quickReplies.hidden = !(myRole === "BUYER" && shownIds.size === 0 && canSend);
+  const autoOpen = myRole === "BUYER" && shownIds.size === 0 && canSend;
+  const visible = canSend && (autoOpen || quickRepliesManualOpen);
+  quickReplies.hidden = !visible;
+  if (quickToggle) {
+    quickToggle.hidden = !canSend || autoOpen;
+    quickToggle.setAttribute("aria-expanded", String(visible));
+  }
 }
 
 function renderMessage(message) {

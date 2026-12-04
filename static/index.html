@@ -64,6 +64,10 @@
             <span id="my-school-bar" class="my-school-bar" hidden>
               <button type="button" id="my-school-toggle" class="my-school-toggle" aria-pressed="false"></button>
             </span>
+            <button type="button" id="on-sale-only-toggle" class="my-school-toggle" aria-pressed="false">
+              <span class="my-school-toggle__dot" aria-hidden="true"></span>
+              <span class="my-school-toggle__label" data-i18n="home.on_sale_only">판매 중만</span>
+            </button>
             <button type="button" id="free-only-toggle" class="my-school-toggle" aria-pressed="false">
               <span class="my-school-toggle__dot" aria-hidden="true"></span>
               <span class="my-school-toggle__label" data-i18n="home.free_only">무료 나눔만</span>
@@ -217,6 +221,11 @@
       </p>
       <ul id="post-list" class="post-list"></ul>
       <nav id="pagination" class="pagination" aria-label="페이지 이동" data-i18n-attr="aria-label:common.pagination_aria"></nav>
+      <footer class="site-footer">
+        <a href="/static/terms.html" data-i18n="footer.terms">이용약관</a>
+        <span aria-hidden="true">·</span>
+        <a href="/static/privacy.html" data-i18n="footer.privacy">개인정보처리방침</a>
+      </footer>
     </main>
   </body>
 </html>

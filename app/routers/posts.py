@@ -15,6 +15,7 @@ from app.schemas.post import (
     PostSearchParams,
     PostStatusUpdate,
     PostUpdate,
+    PriceStatsResponse,
     SizeQuery,
 )
 from app.schemas.trade import BuyerUpdate, PostBuyerResponse
@@ -65,6 +66,19 @@ def list_posts(
 def lookup_book_by_isbn(isbn: str, _: CurrentUser) -> IsbnBookResponse:
     book = isbn_service.lookup_isbn(isbn)
     return IsbnBookResponse(isbn=book.isbn, title=book.title, authors=book.authors, publisher=book.publisher)
+
+
+@router.get(
+    "/price-stats",
+    response_model=PriceStatsResponse,
+    summary="비슷한 교재 시세(평균·최저·최고가) 조회",
+)
+def read_price_stats(
+    db: Annotated[Session, Depends(get_db)],
+    book_title: Annotated[str, Query(min_length=2, max_length=200, description="교재명")],
+    exclude_post_id: Annotated[int | None, Query(ge=1, description="제외할 게시글 ID")] = None,
+) -> PriceStatsResponse:
+    return PriceStatsResponse(**post_service.get_price_stats(db, book_title, exclude_post_id=exclude_post_id))
 
 
 # 상세는 로그인 없이도 볼 수 있지만, 연락 방법(오픈채팅 링크)은 로그인한 사용자에게만 준다.

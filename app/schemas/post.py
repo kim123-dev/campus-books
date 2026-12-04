@@ -378,3 +378,14 @@ class IsbnBookResponse(BaseModel):
     title: str
     authors: str | None = None
     publisher: str | None = None
+
+
+class PriceStatsResponse(BaseModel):
+    """비슷한 교재(유료 글)의 시세 통계. 상세·글쓰기 화면의 시세 안내용."""
+
+    count: int = 0
+    avg_price: int | None = None
+    min_price: int | None = None
+    max_price: int | None = None
+    sold_count: int = 0
+    sold_avg_price: int | None = None

@@ -8,6 +8,7 @@ import {
   deletePost,
   getPost,
   getPostBuyer,
+  getPriceStats,
   listProfilePosts,
   reportPost,
   startConversation,
@@ -213,6 +214,7 @@ function renderDetail(post) {
       ),
       el("h1", { className: "post-detail__title", text: post.title }),
       el("p", { className: "post-detail__price", text: formatPrice(post.price) }),
+      renderPriceStatsBox(post),
       info,
       contact,
       el("h2", { className: "post-detail__subtitle", text: t("post.description") }),
@@ -222,6 +224,49 @@ function renderDetail(post) {
     ].filter(Boolean),
   );
   setupContactBar(post, heart, contact);
+}
+
+/** 비슷한 교재의 평균·최저·최고가 시세를 비동기로 불러와 가격 아래에 보여준다. */
+function renderPriceStatsBox(post) {
+  const title = (post.book_title ?? "").trim();
+  if (title.length < 2) return null;
+  const box = el("aside", { className: "price-stats-box", hidden: true });
+  getPriceStats(title, post.id)
+    .then((stats) => {
+      if (!stats || stats.count < 1 || stats.avg_price === null) return;
+      const isCheaper = post.price > 0 && post.price < stats.avg_price;
+      const head = el(
+        "div",
+        { className: "price-stats-box__head" },
+        el("span", { className: "price-stats-box__title", text: t("post.price_stats_title") }),
+        isCheaper && el("span", { className: "price-stats-box__badge", text: t("post.price_stats_cheaper") }),
+      );
+      const summary = el("p", {
+        className: "price-stats-box__summary",
+        text: t("post.price_stats_summary", {
+          avg: formatPrice(stats.avg_price),
+          min: formatPrice(stats.min_price),
+          max: formatPrice(stats.max_price),
+          count: stats.count,
+        }),
+      });
+      const sold =
+        stats.sold_count > 0 && stats.sold_avg_price !== null
+          ? el("p", {
+              className: "price-stats-box__sold",
+              text: t("post.price_stats_sold", {
+                avg: formatPrice(stats.sold_avg_price),
+                count: stats.sold_count,
+              }),
+            })
+          : null;
+      box.replaceChildren(...[head, summary, sold].filter(Boolean));
+      box.hidden = false;
+    })
+    .catch(() => {
+      // 보조 정보이므로 실패해도 상세 화면을 방해하지 않는다.
+    });
+  return box;
 }
 
 /** 같은 판매자의 다른 판매 중 교재를 비동기로 불러와 상세 하단에 최대 3건 보여준다. */

@@ -582,5 +582,19 @@
   "form.department_search_placeholder": "搜索专业名称（2个字以上）",
   "form.department_need_school": "请先选择学校",
   "form.autocomplete_empty": "没有搜索结果",
-  "form.autocomplete_clear": "清除选择"
+  "form.autocomplete_clear": "清除选择",
+  "post.price_stats_title": "同类教材参考价",
+  "post.price_stats_summary": "均价 {avg}（{min} ~ {max} · {count}条）",
+  "post.price_stats_sold": "已售均价 {avg}（{count}条）",
+  "post.price_stats_cheaper": "低于均价",
+  "form.price_stats_hint": "同类均价 {avg}（{min} ~ {max} · {count}条）",
+  "form.price_stats_apply": "套用均价",
+  "home.on_sale_only": "仅看在售",
+  "chat.quick_toggle": "快捷回复",
+  "chat.quick_seller_available": "是的，还可以购买！",
+  "chat.quick_seller_meet": "您方便什么时间地点交易？",
+  "chat.quick_seller_thanks": "谢谢！到时候见。",
+  "pwa.offline_banner": "网络已断开，恢复连接后将自动重连。",
+  "footer.terms": "使用条款",
+  "footer.privacy": "隐私政策"
 }

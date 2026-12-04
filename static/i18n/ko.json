@@ -582,5 +582,19 @@
   "form.department_search_placeholder": "학과 이름 검색 (2글자 이상)",
   "form.department_need_school": "먼저 학교를 선택해 주세요",
   "form.autocomplete_empty": "검색 결과가 없습니다",
-  "form.autocomplete_clear": "선택 지우기"
+  "form.autocomplete_clear": "선택 지우기",
+  "post.price_stats_title": "비슷한 교재 시세",
+  "post.price_stats_summary": "평균 {avg} ({min} ~ {max} · {count}건)",
+  "post.price_stats_sold": "거래 완료 평균 {avg} ({count}건)",
+  "post.price_stats_cheaper": "평균보다 저렴해요",
+  "form.price_stats_hint": "비슷한 교재 평균 {avg} ({min} ~ {max} · {count}건)",
+  "form.price_stats_apply": "평균가 적용",
+  "home.on_sale_only": "판매 중만",
+  "chat.quick_toggle": "빠른 답변",
+  "chat.quick_seller_available": "네, 아직 구매 가능합니다!",
+  "chat.quick_seller_meet": "어느 시간·장소가 편하세요?",
+  "chat.quick_seller_thanks": "감사합니다! 그때 뵙겠습니다.",
+  "pwa.offline_banner": "인터넷 연결이 끊어졌어요. 연결되면 자동으로 복구됩니다.",
+  "footer.terms": "이용약관",
+  "footer.privacy": "개인정보처리방침"
 }

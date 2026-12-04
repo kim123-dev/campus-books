@@ -621,5 +621,19 @@
   "form.department_search_placeholder": "Search department (2+ characters)",
   "form.department_need_school": "Select a school first",
   "form.autocomplete_empty": "No results found",
-  "form.autocomplete_clear": "Clear selection"
+  "form.autocomplete_clear": "Clear selection",
+  "post.price_stats_title": "Similar book prices",
+  "post.price_stats_summary": "Avg {avg} ({min} – {max} · {count})",
+  "post.price_stats_sold": "Sold avg {avg} ({count})",
+  "post.price_stats_cheaper": "Below average",
+  "form.price_stats_hint": "Similar avg {avg} ({min} – {max} · {count})",
+  "form.price_stats_apply": "Use avg",
+  "home.on_sale_only": "On sale only",
+  "chat.quick_toggle": "Quick replies",
+  "chat.quick_seller_available": "Yes, it's still available!",
+  "chat.quick_seller_meet": "When and where works for you?",
+  "chat.quick_seller_thanks": "Thanks! See you then.",
+  "pwa.offline_banner": "You are offline. It will reconnect automatically.",
+  "footer.terms": "Terms of Service",
+  "footer.privacy": "Privacy Policy"
 }

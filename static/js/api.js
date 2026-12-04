@@ -151,6 +151,15 @@ export function getPost(postId) {
   return request(`/posts/${encodeURIComponent(postId)}`);
 }
 
+/** 비슷한 교재 시세(평균·최저·최고가) 조회. */
+export function getPriceStats(bookTitle, excludePostId = null) {
+  const params = new URLSearchParams({ book_title: bookTitle });
+  if (excludePostId !== null && excludePostId !== undefined) {
+    params.set("exclude_post_id", String(excludePostId));
+  }
+  return request(`/posts/price-stats?${params.toString()}`);
+}
+
 /** 판매글 작성. data: {title, book_title, course_name, condition, price, description} */
 export function createPost(data) {
   return request("/posts", { method: "POST", json: data });

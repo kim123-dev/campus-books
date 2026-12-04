@@ -2,14 +2,14 @@
 // 입력 규칙 검사는 서버가 하고, 화면은 서버 메시지를 칸 아래(422)나 폼 아래(400·403·404)에 보여준다.
 // 사진은 고르는 즉시 "임시 사진"으로 올려 두고, 저장할 때 글(JSON)과 함께 사진 번호만 보낸다.
 // 글을 쓰는 동안 업로드가 끝나므로 저장 버튼을 누른 뒤 기다리는 시간이 거의 없다.
-import { createPost, deletePendingImage, getMySchool, getPost, listDepartments, listSchools, lookupBookByIsbn, updatePost, uploadPendingImage } from "../api.js";
+import { createPost, deletePendingImage, getMySchool, getPost, getPriceStats, listDepartments, listSchools, lookupBookByIsbn, updatePost, uploadPendingImage } from "../api.js";
 import { redirectToLogin, renderHeader } from "../auth.js";
 import { decodeIsbnFromCanvas } from "../barcode-ean13.js";
 import { t } from "../i18n.js";
 import { preparePhoto } from "../photo-resize.js";
 import { createAutocomplete } from "../school-picker.js";
 import { getToken } from "../token.js";
-import { clearFormErrors, el, readPostIdFromUrl, safeImageUrl, setErrorText, showFormErrors } from "../ui.js";
+import { clearFormErrors, el, formatPrice, readPostIdFromUrl, safeImageUrl, setErrorText, showFormErrors } from "../ui.js";
 
 const HOME_PAGE = "/static/index.html";
 // 새 글 작성 중 입력 내용을 자동 보관하는 localStorage 키 (수정 모드에서는 쓰지 않는다)
@@ -62,6 +62,58 @@ const photoList = document.getElementById("photo-list");
 const photoCount = document.getElementById("photo-count");
 const photosError = document.getElementById("photos-error");
 const photoStatus = document.getElementById("photo-status");
+const priceStatsHint = document.getElementById("price-stats-hint");
+let priceStatsTimer = null;
+let priceStatsSeq = 0;
+
+function schedulePriceStatsHint() {
+  if (!priceStatsHint || !form.elements.book_title) return;
+  if (priceStatsTimer) clearTimeout(priceStatsTimer);
+  const title = form.elements.book_title.value.trim();
+  if (title.length < 2) {
+    priceStatsHint.hidden = true;
+    priceStatsHint.replaceChildren();
+    return;
+  }
+  const seq = ++priceStatsSeq;
+  priceStatsTimer = setTimeout(async () => {
+    try {
+      const stats = await getPriceStats(title, postId);
+      if (seq !== priceStatsSeq) return;
+      if (!stats || stats.count < 1 || stats.avg_price === null) {
+        priceStatsHint.hidden = true;
+        priceStatsHint.replaceChildren();
+        return;
+      }
+      const applyBtn = el("button", {
+        type: "button",
+        className: "price-stats-hint__apply",
+        text: t("form.price_stats_apply"),
+      });
+      applyBtn.addEventListener("click", () => {
+        if (form.elements.price) {
+          form.elements.price.value = String(stats.avg_price);
+          form.elements.price.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      });
+      priceStatsHint.replaceChildren(
+        el("span", {
+          className: "price-stats-hint__text",
+          text: t("form.price_stats_hint", {
+            avg: formatPrice(stats.avg_price),
+            min: formatPrice(stats.min_price),
+            max: formatPrice(stats.max_price),
+            count: stats.count,
+          }),
+        }),
+        applyBtn,
+      );
+      priceStatsHint.hidden = false;
+    } catch {
+      // 보조 시세 안내이므로 실패해도 폼 입력을 방해하지 않는다.
+    }
+  }, 350);
+}
 
 form.addEventListener("submit", onSubmit);
 photoInput.addEventListener("change", onPhotosSelected);
@@ -70,6 +122,7 @@ photoInput.addEventListener("change", onPhotosSelected);
 let bookTitleTouched = isEdit;
 form.elements.book_title?.addEventListener("input", () => {
   bookTitleTouched = true;
+  schedulePriceStatsHint();
 });
 form.elements.title?.addEventListener("input", () => {
   if (bookTitleTouched || !form.elements.book_title) return;
@@ -78,6 +131,7 @@ form.elements.title?.addEventListener("input", () => {
     .replace(/\s*(팝니다|팔아요|판매합니다|판매|무료\s*나눔|나눔)\.?$/u, "")
     .trim();
   form.elements.book_title.value = cleaned || form.elements.title.value.trim();
+  schedulePriceStatsHint();
 });
 setupIsbnLookup();
 setupDraftAutosave();
@@ -254,6 +308,7 @@ function setupIsbnLookup() {
       if (form.elements.book_title) {
         form.elements.book_title.value = book.title;
         bookTitleTouched = true;
+        schedulePriceStatsHint();
       }
       if (form.elements.title && !form.elements.title.value.trim()) {
         form.elements.title.value = book.title;

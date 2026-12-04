@@ -108,8 +108,9 @@
           <!-- 보내기: 종이비행기 아이콘(chat.js가 그림). 보이는 원은 32px, 누르는 영역은 투명 여백까지 44px -->
           <button type="submit" class="chat__send" aria-label="보내기" data-i18n-attr="aria-label:chat.send"></button>
           <p class="field-error" data-error-for="content" hidden></p>
-          <!-- 입력 줄 아래 오른쪽: 사진 보내는 중(준비 중·%) 표시와 글자 수 -->
+          <!-- 입력 줄 아래: 왼쪽에 빠른 답변 토글, 오른쪽에 사진 진행률·글자 수 -->
           <div class="chat__form-bottom">
+            <button id="quick-toggle" type="button" class="chat__quick-toggle" aria-expanded="false" aria-controls="quick-replies" data-i18n="chat.quick_toggle" hidden>빠른 답변</button>
             <span id="photo-progress" class="chat__count chat__photo-progress" aria-live="polite" hidden></span>
             <!-- 글자 수는 800자 이상일 때만 보인다 -->
             <span id="content-count" class="chat__count" hidden>0 / 1000</span>

@@ -54,6 +54,7 @@ const mySchoolEmptyActions = document.getElementById("my-school-empty-actions");
 const showAllSchoolsBtn = document.getElementById("show-all-schools");
 const mySchoolBar = document.getElementById("my-school-bar");
 const mySchoolToggle = document.getElementById("my-school-toggle");
+const onSaleOnlyToggle = document.getElementById("on-sale-only-toggle");
 const freeOnlyToggle = document.getElementById("free-only-toggle");
 const list = document.getElementById("post-list");
 const pagination = document.getElementById("pagination");
@@ -249,6 +250,17 @@ sortSelect?.addEventListener("change", () => {
   const val = sortSelect.value;
   if (SORT_VALUES.has(val) && val !== "latest") next[SORT_KEY] = val;
   else delete next[SORT_KEY];
+  navigate(next, 1);
+});
+
+onSaleOnlyToggle?.addEventListener("click", () => {
+  const next = { ...readUrl().filters };
+  if (next.status === "ON_SALE") {
+    delete next.status;
+  } else {
+    next.status = "ON_SALE";
+    delete next[SHOW_SOLD_KEY];
+  }
   navigate(next, 1);
 });
 
@@ -499,6 +511,7 @@ function fillForm(filters) {
   const showSold = form.elements.namedItem(SHOW_SOLD_KEY);
   if (showSold) showSold.checked = filters[SHOW_SOLD_KEY] === "1";
   if (sortSelect) sortSelect.value = filters[SORT_KEY] ?? "latest";
+  if (onSaleOnlyToggle) onSaleOnlyToggle.setAttribute("aria-pressed", String(filters.status === "ON_SALE"));
   if (freeOnlyToggle) freeOnlyToggle.setAttribute("aria-pressed", String(filters[FREE_ONLY_KEY] === "1"));
   syncPickersFromUrl(filters);
 }

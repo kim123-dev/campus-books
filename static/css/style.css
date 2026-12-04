@@ -5788,3 +5788,152 @@ a.button {
     color: var(--color-text);
   }
 }
+
+/* ---------- 교재 시세 안내 (상세 · 글쓰기) ---------- */
+
+.price-stats-box {
+  margin: 4px 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-fill);
+}
+
+.price-stats-box__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.price-stats-box__title {
+  font-size: var(--text-sub);
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+}
+
+.price-stats-box__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-tint, #eef2ff);
+  color: var(--color-accent, #5b3fd6);
+  font-size: 12px;
+  font-weight: var(--weight-bold);
+}
+
+.price-stats-box__summary,
+.price-stats-box__sold {
+  margin: 0;
+  font-size: var(--text-sub);
+  color: var(--color-muted);
+  line-height: 1.45;
+}
+
+.price-stats-box__sold {
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+.price-stats-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-fill);
+  font-size: var(--text-sub);
+  color: var(--color-text);
+}
+
+.price-stats-hint__text {
+  line-height: 1.4;
+}
+
+.price-stats-hint__apply {
+  flex: none;
+  padding: 4px 10px;
+  border: 1px solid var(--color-accent, #5b3fd6);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-accent, #5b3fd6);
+  font: inherit;
+  font-size: 12px;
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.price-stats-hint__apply:hover,
+.price-stats-hint__apply:focus-visible {
+  background: var(--color-accent-tint, #eef2ff);
+}
+
+/* ---------- 채팅 빠른 답변 토글 ---------- */
+
+.chat__quick-toggle {
+  margin-right: auto;
+  padding: 4px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-fill);
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.chat__quick-toggle[aria-expanded="true"] {
+  border-color: var(--color-accent, #5b3fd6);
+  background: var(--color-accent-tint, #eef2ff);
+  color: var(--color-accent, #5b3fd6);
+}
+
+/* ---------- 오프라인 상태 배너 & 웹 푸터 ---------- */
+
+.offline-banner {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  padding: 8px 16px;
+  background: #b45309;
+  color: #ffffff;
+  font-size: var(--text-sub);
+  font-weight: var(--weight-medium);
+  text-align: center;
+}
+
+.site-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 28px;
+  padding: 16px 0 8px;
+  border-top: 1px solid var(--color-line);
+  font-size: var(--text-sub);
+  color: var(--color-muted);
+}
+
+.site-footer a {
+  color: var(--color-muted);
+  text-decoration: none;
+}
+
+.site-footer a:hover,
+.site-footer a:focus-visible {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+@media (max-width: 767px) {
+  .contact-bar {
+    box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.08), 0 -1px 0 var(--color-line);
+  }
+}

@@ -421,6 +421,54 @@ def escape_like(text: str) -> str:
     )
 
 
+def get_price_stats(
+    db: Session,
+    book_title: str,
+    exclude_post_id: int | None = None,
+) -> dict[str, int | None]:
+    """교재명이 부분 일치하는 유료 글(price > 0)의 평균·최저·최고가와 판매 완료 평균가를 계산한다."""
+    query = book_title.strip()
+    if len(query) < 2:
+        return {
+            "count": 0,
+            "avg_price": None,
+            "min_price": None,
+            "max_price": None,
+            "sold_count": 0,
+            "sold_avg_price": None,
+        }
+
+    pattern = f"%{escape_like(query)}%"
+    conditions: list[ColumnElement[bool]] = [
+        Post.price > 0,
+        Post.book_title.ilike(pattern, escape=LIKE_ESCAPE),
+    ]
+    if exclude_post_id is not None:
+        conditions.append(Post.id != exclude_post_id)
+
+    rows = db.execute(select(Post.price, Post.status).where(*conditions)).all()
+    if not rows:
+        return {
+            "count": 0,
+            "avg_price": None,
+            "min_price": None,
+            "max_price": None,
+            "sold_count": 0,
+            "sold_avg_price": None,
+        }
+
+    prices = [int(price) for price, _ in rows]
+    sold_prices = [int(price) for price, st in rows if st == PostStatus.SOLD]
+    return {
+        "count": len(prices),
+        "avg_price": round(sum(prices) / len(prices)),
+        "min_price": min(prices),
+        "max_price": max(prices),
+        "sold_count": len(sold_prices),
+        "sold_avg_price": round(sum(sold_prices) / len(sold_prices)) if sold_prices else None,
+    }
+
+
 def bump_post(db: Session, post_id: int, user: User) -> Post:
     """판매 중인 글을 목록 최상단으로 끌어올린다. 작성자 본인만, 72시간(3일)마다 1회 가능."""
     post = _get_own_post(db, post_id, user)

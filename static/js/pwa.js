@@ -8,6 +8,34 @@ import { el, icon } from "./ui.js";
 export const INSTALL_GUIDE_KEY = "campus-books.install-guide-dismissed";
 
 registerServiceWorker();
+setupOfflineBanner();
+
+function setupOfflineBanner() {
+  try {
+    const mount = () => {
+      if (!document.body || document.getElementById("offline-banner")) return;
+      const banner = el("div", {
+        className: "offline-banner",
+        attrs: { id: "offline-banner", role: "status", "aria-live": "polite" },
+        text: t("pwa.offline_banner"),
+        hidden: navigator.onLine !== false,
+      });
+      document.body.prepend(banner);
+      const sync = () => {
+        banner.hidden = navigator.onLine !== false;
+      };
+      window.addEventListener("offline", sync);
+      window.addEventListener("online", sync);
+    };
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", mount, { once: true });
+    } else {
+      mount();
+    }
+  } catch {
+    // 보조 안내이므로 실패해도 화면 동작에 영향을 주지 않는다.
+  }
+}
 
 function registerServiceWorker() {
   // 서비스 워커는 https(또는 localhost)에서만 동작한다. 휴대폰에서 http://PC-IP로 열면 비보안 컨텍스트라 건너뛴다.
