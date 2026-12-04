@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="사진 없음">
-  <!-- 사진이 없는 글의 기본 그림. 배경은 카드의 var(--color-fill)을 따라 라이트·다크 모드 모두 자연스럽게 어울린다 -->
+  <!-- 사진이 없는 글의 기본 그림. 투명 배경이라 라이트·다크 모드 카드 배경에 자연스럽게 어울린다 -->
   <g fill="none" stroke="#8b93a3" stroke-width="8" stroke-linejoin="round" stroke-linecap="round" opacity="0.72">
     <path d="M200 112c-22-14-48-18-72-16v100c24-2 50 2 72 16 22-14 48-18 72-16V96c-24-2-50 2-72 16z"/>
     <path d="M200 112v100"/>
