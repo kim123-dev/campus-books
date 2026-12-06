@@ -1,19 +1,32 @@
 from collections.abc import Generator
 
-from sqlalchemy import create_engine
+from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import get_settings
 
 settings = get_settings()
 
-# SQLite는 기본적으로 생성한 스레드에서만 연결을 허용하는데,
-# FastAPI는 요청을 여러 스레드에서 처리하므로 이 검사를 끈다.
-connect_args = (
-    {"check_same_thread": False} if settings.DATABASE_URL.startswith("sqlite") else {}
-)
 
-engine = create_engine(settings.DATABASE_URL, connect_args=connect_args)
+def build_engine(database_url: str) -> Engine:
+    """DB 종류에 맞는 커넥션 풀 옵션을 적용해 엔진을 생성한다.
+
+    - SQLite: 멀티스레드 요청 처리를 위해 check_same_thread를 끈다.
+    - PostgreSQL 등 서버형 DB: 유휴 연결 끊김(500 오류) 방지를 위해 pool_pre_ping과 pool_recycle을 켠다.
+    """
+    if database_url.startswith("sqlite"):
+        return create_engine(database_url, connect_args={"check_same_thread": False})
+    return create_engine(
+        database_url,
+        pool_pre_ping=True,
+        pool_recycle=1800,
+        pool_size=5,
+        max_overflow=10,
+        pool_timeout=30,
+    )
+
+
+engine = build_engine(settings.DATABASE_URL)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 

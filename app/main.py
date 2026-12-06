@@ -1,6 +1,9 @@
 import html
 import logging
 import mimetypes
+import re
+import time
+import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -8,6 +11,8 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 import app.models  # noqa: F401  모델을 등록해야 create_all이 테이블을 만든다.
@@ -135,6 +140,59 @@ SECURITY_CSP = (
     "base-uri 'self'; "
     "form-action 'self'"
 )
+SAFE_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+SLOW_REQUEST_THRESHOLD_MS = 500.0
+
+
+def _resolve_request_id(request: Request) -> str:
+    """외부 X-Request-ID는 안전한 영숫자 형식일 때만 이어받고(로그 인젝션 방어), 아니면 새로 만든다."""
+    incoming = (request.headers.get("x-request-id") or "").strip()
+    if incoming and SAFE_REQUEST_ID_RE.match(incoming):
+        return incoming
+    return uuid.uuid4().hex[:16]
+
+
+@app.middleware("http")
+async def trace_and_log_requests(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    req_id = _resolve_request_id(request)
+    request.state.request_id = req_id
+    started = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        duration_ms = (time.perf_counter() - started) * 1000.0
+        logger.exception(
+            "Unhandled error [request_id=%s] %s %s (%.1fms)",
+            req_id,
+            request.method,
+            request.url.path,
+            duration_ms,
+        )
+        raise
+
+    duration_ms = (time.perf_counter() - started) * 1000.0
+    response.headers["X-Request-ID"] = req_id
+    if response.status_code >= 500:
+        logger.error(
+            "HTTP %d [request_id=%s] %s %s (%.1fms)",
+            response.status_code,
+            req_id,
+            request.method,
+            request.url.path,
+            duration_ms,
+        )
+    elif duration_ms >= SLOW_REQUEST_THRESHOLD_MS and request.url.path != "/events/stream":
+        logger.warning(
+            "Slow request [request_id=%s] %s %s -> %d (%.1fms)",
+            req_id,
+            request.method,
+            request.url.path,
+            response.status_code,
+            duration_ms,
+        )
+    return response
 
 
 @app.middleware("http")
@@ -292,3 +350,17 @@ async def service_unavailable_error_handler(_: Request, exc: ServiceUnavailableE
 @app.get("/health", tags=["system"])
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+# 실제 DB 연결까지 정상인지 점검하는 Readiness 엔드포인트 (DB 장애 시 503)
+@app.get("/health/ready", tags=["system"])
+def health_ready(db: Annotated[Session, Depends(get_db)]) -> Response:
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        logger.exception("Database readiness check failed")
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"status": "error", "database": "unavailable"},
+        )
+    return JSONResponse(content={"status": "ok", "database": "ok"})
