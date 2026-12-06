@@ -10,10 +10,12 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Request, status
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 import app.models  # noqa: F401  모델을 등록해야 create_all이 테이블을 만든다.
 from app.core.config import get_settings
@@ -128,6 +130,26 @@ app.include_router(price_offers.router)
 
 # multipart 본문에는 파일 말고도 경계 문자열·헤더가 붙으므로 그만큼 여유를 둔다.
 MAX_UPLOAD_REQUEST_BYTES = MAX_IMAGE_BYTES + 64 * 1024
+
+# 실시간 SSE 스트림(버퍼링 금지)과 이미 압축된 바이너리(이미지·백업 아카이브)는 GZip을 건너뛴다.
+GZIP_SKIP_PREFIXES = ("/events/", "/images/", "/internal/backup")
+
+
+class SelectiveGZipMiddleware:
+    """텍스트·JSON·정적 자산(CSS/JS/HTML)은 GZip 압축하고, SSE·바이너리 경로는 그대로 통과시킨다."""
+
+    def __init__(self, app: ASGIApp, minimum_size: int = 500, compresslevel: int = 5) -> None:
+        self.raw_app = app
+        self.gzip_app = GZipMiddleware(app, minimum_size=minimum_size, compresslevel=compresslevel)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope.get("path", "").startswith(GZIP_SKIP_PREFIXES):
+            await self.raw_app(scope, receive, send)
+            return
+        await self.gzip_app(scope, receive, send)
+
+
+app.add_middleware(SelectiveGZipMiddleware, minimum_size=500, compresslevel=5)
 
 
 SECURITY_CSP = (
