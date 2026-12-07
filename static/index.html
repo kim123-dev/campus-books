@@ -63,10 +63,13 @@
             </div>
             <div id="recent-searches-list" class="recent-searches__list"></div>
           </div>
-          <!-- 빠른 필터 토글: 로그인+내 학교 설정 시 "우리 학교만 보기" + 공통 "무료 나눔만" -->
+          <!-- 빠른 필터 토글: 로그인+내 학교·학과 설정 시 "우리 학교만/우리 학과만 보기" + 공통 "판매 중만·무료 나눔만" -->
           <div class="quick-toggles">
             <span id="my-school-bar" class="my-school-bar" hidden>
               <button type="button" id="my-school-toggle" class="my-school-toggle" aria-pressed="false"></button>
+            </span>
+            <span id="my-department-bar" class="my-school-bar" hidden>
+              <button type="button" id="my-department-toggle" class="my-school-toggle" aria-pressed="false"></button>
             </span>
             <button type="button" id="on-sale-only-toggle" class="my-school-toggle" aria-pressed="false">
               <span class="my-school-toggle__dot" aria-hidden="true"></span>

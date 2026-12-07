@@ -592,8 +592,10 @@ def test_my_school_toggle_markup_and_storage_guard() -> None:
     js = (STATIC_DIR / "js" / "pages" / "index.js").read_text(encoding="utf-8")
     css = STYLE_CSS.read_text(encoding="utf-8")
     assert 'id="my-school-toggle"' in html and 'id="show-all-schools"' in html
+    assert 'id="my-department-toggle"' in html and 'id="my-department-bar"' in html
     assert "innerHTML" not in js
     assert 'const MY_SCHOOL_ONLY_KEY = "campus-books.my-school-only";' in js
+    assert 'const MY_DEPARTMENT_ONLY_KEY = "campus-books.my-department-only";' in js
     # localStorage 접근은 모두 try 블록 안에 있어야 한다.
     for match in re.finditer(r"localStorage\.", js):
         before = js[: match.start()]

@@ -34,8 +34,9 @@ const PAGE_SIZE = 10;
 const FILTER_KEYS = ["q", "school_id", "department_id", "status", "course_name", "min_price", "max_price"];
 // 홈의 학교 안내를 닫았는지(이 브라우저에만 기록).
 const SCHOOL_HINT_KEY = "campus-books.school-hint-dismissed";
-// "우리 학교만 보기" 토글 상태(기본 꺼짐, 켜면 다음 방문에도 유지).
+// "우리 학교만 보기" / "우리 학과만 보기" 토글 상태(기본 꺼짐, 켜면 다음 방문에도 유지).
 const MY_SCHOOL_ONLY_KEY = "campus-books.my-school-only";
+const MY_DEPARTMENT_ONLY_KEY = "campus-books.my-department-only";
 // "필터" 버튼 안에 접어 두는 조건. 검색어(q)는 항상 보이는 한 줄 검색창에 있다.
 const FOLDED_KEYS = FILTER_KEYS.filter((key) => key !== "q");
 // "판매 완료 글도 보기" 체크(주소에는 켰을 때만 show_sold=1). 기본은 꺼짐이라 필터 개수에는 세지 않는다.
@@ -55,6 +56,8 @@ const mySchoolEmptyActions = document.getElementById("my-school-empty-actions");
 const showAllSchoolsBtn = document.getElementById("show-all-schools");
 const mySchoolBar = document.getElementById("my-school-bar");
 const mySchoolToggle = document.getElementById("my-school-toggle");
+const myDepartmentBar = document.getElementById("my-department-bar");
+const myDepartmentToggle = document.getElementById("my-department-toggle");
 const onSaleOnlyToggle = document.getElementById("on-sale-only-toggle");
 const freeOnlyToggle = document.getElementById("free-only-toggle");
 const list = document.getElementById("post-list");
@@ -70,8 +73,9 @@ const recentPostsClearBtn = document.getElementById("recent-posts-clear");
 
 // 응답이 늦게 도착한 이전 요청이 최신 결과를 덮어쓰지 않도록 요청마다 번호를 붙인다.
 let latestRequestId = 0;
-// 로그인 사용자의 내 학교(user_schools). 없거나 비로그인이면 null.
+// 로그인 사용자의 내 학교·학과(user_schools, user_departments). 없거나 비로그인이면 null.
 let mySchool = null;
+let myDepartment = null;
 // 마지막으로 그린 목록 결과(내 학교 정보가 조금 늦게 도착했을 때 빈 상태 문구를 즉시 맞추는 데 쓴다).
 let lastRendered = null;
 
@@ -105,9 +109,12 @@ form.addEventListener("submit", (event) => {
   if (next.q) {
     safely("최근 검색어 저장", () => addRecentSearch(next.q));
   }
-  // 필터에서 다른 학교를 고르거나 학교를 비웠으면 "우리 학교만 보기" 토글은 자동으로 끈다.
+  // 필터에서 다른 학교·학과를 고르거나 비웠으면 "우리 학교만/우리 학과만 보기" 토글은 자동으로 끈다.
   if (mySchool && String(next.school_id ?? "") !== String(mySchool.id)) {
     saveMySchoolOnly(false);
+    saveMyDepartmentOnly(false);
+  } else if (myDepartment && String(next.department_id ?? "") !== String(myDepartment.id)) {
+    saveMyDepartmentOnly(false);
   }
   navigate(next, 1); // 조건이 바뀌면 첫 페이지부터 본다.
 });
@@ -246,6 +253,7 @@ safely("최근 본 교재", renderRecentPosts);
 
 document.getElementById("filter-reset").addEventListener("click", () => {
   saveMySchoolOnly(false);
+  saveMyDepartmentOnly(false);
   form.reset();
   schoolPicker.clear({ notify: false });
   deptPicker.setDisabled(true, t("form.department_need_school"));
@@ -260,12 +268,14 @@ mySchoolToggle?.addEventListener("click", () => {
   const next = { ...current };
   if (isOn) {
     saveMySchoolOnly(false);
+    saveMyDepartmentOnly(false);
     delete next.school_id;
     delete next.department_id;
     schoolPicker.clear({ notify: false });
     deptPicker.setDisabled(true, t("form.department_need_school"));
   } else {
     saveMySchoolOnly(true);
+    saveMyDepartmentOnly(false);
     next.school_id = String(mySchool.id);
     delete next.department_id;
     schoolPicker.select(mySchool, { notify: false });
@@ -274,8 +284,29 @@ mySchoolToggle?.addEventListener("click", () => {
   navigate(next, 1);
 });
 
+myDepartmentToggle?.addEventListener("click", () => {
+  if (!mySchool || !myDepartment) return;
+  const current = readUrl().filters;
+  const isOn = isMyDepartmentFilter(current);
+  const next = { ...current };
+  if (isOn) {
+    saveMyDepartmentOnly(false);
+    delete next.department_id;
+    deptPicker.clear({ notify: false });
+  } else {
+    saveMyDepartmentOnly(true);
+    next.school_id = String(mySchool.id);
+    next.department_id = String(myDepartment.id);
+    schoolPicker.select(mySchool, { notify: false });
+    deptPicker.setDisabled(false, t("form.department_search_placeholder"));
+    deptPicker.select(myDepartment, { notify: false });
+  }
+  navigate(next, 1);
+});
+
 showAllSchoolsBtn?.addEventListener("click", () => {
   saveMySchoolOnly(false);
+  saveMyDepartmentOnly(false);
   const next = { ...readUrl().filters };
   delete next.school_id;
   delete next.department_id;
@@ -419,6 +450,7 @@ function renderActiveChips(filters) {
     );
     chip.addEventListener("click", () => {
       saveMySchoolOnly(false);
+      saveMyDepartmentOnly(false);
       const next = { ...readUrl().filters };
       delete next.school_id;
       delete next.department_id;
@@ -441,6 +473,7 @@ function renderActiveChips(filters) {
       el("span", { className: "active-chip__x", text: "×", attrs: { "aria-hidden": "true" } }),
     );
     chip.addEventListener("click", () => {
+      saveMyDepartmentOnly(false);
       const next = { ...readUrl().filters };
       delete next.department_id;
       deptPicker.clear({ notify: false });
@@ -582,9 +615,22 @@ function isMySchoolFilter(filters) {
   return Boolean(mySchool && filters.school_id && String(filters.school_id) === String(mySchool.id));
 }
 
+function isMyDepartmentFilter(filters) {
+  return Boolean(
+    isMySchoolFilter(filters) &&
+      myDepartment &&
+      filters.department_id &&
+      String(filters.department_id) === String(myDepartment.id),
+  );
+}
+
 function syncMySchoolToggle(filters) {
-  if (!mySchool || !mySchoolToggle) return;
-  mySchoolToggle.setAttribute("aria-pressed", String(isMySchoolFilter(filters)));
+  if (mySchool && mySchoolToggle) {
+    mySchoolToggle.setAttribute("aria-pressed", String(isMySchoolFilter(filters)));
+  }
+  if (myDepartment && myDepartmentToggle) {
+    myDepartmentToggle.setAttribute("aria-pressed", String(isMyDepartmentFilter(filters)));
+  }
 }
 
 function readMySchoolOnly() {
@@ -604,12 +650,32 @@ function saveMySchoolOnly(on) {
   }
 }
 
+function readMyDepartmentOnly() {
+  try {
+    return window.localStorage.getItem(MY_DEPARTMENT_ONLY_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function saveMyDepartmentOnly(on) {
+  try {
+    if (on) window.localStorage.setItem(MY_DEPARTMENT_ONLY_KEY, "1");
+    else window.localStorage.removeItem(MY_DEPARTMENT_ONLY_KEY);
+  } catch {
+    // 사생활 보호 모드 등에서 저장이 막혀도 이번 화면에서는 정상 동작한다.
+  }
+}
+
 async function initMySchool() {
   const me = await mePromise;
   if (me === null) return;
   let school = null;
+  let department = null;
   try {
-    school = (await getMySchool()).school ?? null;
+    const res = await getMySchool();
+    school = res.school ?? null;
+    department = res.department ?? null;
   } catch {
     return;
   }
@@ -618,6 +684,7 @@ async function initMySchool() {
     return;
   }
   mySchool = school;
+  myDepartment = department;
   if (mySchoolToggle && mySchoolBar) {
     mySchoolToggle.replaceChildren(
       el("span", { className: "my-school-toggle__dot", attrs: { "aria-hidden": "true" } }),
@@ -625,7 +692,21 @@ async function initMySchool() {
     );
     mySchoolBar.hidden = false;
   }
+  if (myDepartment && myDepartmentToggle && myDepartmentBar) {
+    myDepartmentToggle.replaceChildren(
+      el("span", { className: "my-school-toggle__dot", attrs: { "aria-hidden": "true" } }),
+      el("span", { className: "my-school-toggle__label", text: t("home.my_department_only", { department: myDepartment.name }) }),
+    );
+    myDepartmentBar.hidden = false;
+  }
   const { filters, page } = readUrl();
+  if (myDepartment && readMyDepartmentOnly() && !filters.school_id && !filters.department_id) {
+    schoolPicker.select(mySchool, { notify: false });
+    deptPicker.setDisabled(false, t("form.department_search_placeholder"));
+    deptPicker.select(myDepartment, { notify: false });
+    navigate({ ...filters, school_id: String(mySchool.id), department_id: String(myDepartment.id) }, 1, { replace: true });
+    return;
+  }
   if (readMySchoolOnly() && !filters.school_id) {
     schoolPicker.select(mySchool, { notify: false });
     deptPicker.setDisabled(false, t("form.department_search_placeholder"));
@@ -634,9 +715,12 @@ async function initMySchool() {
   }
   if (filters.school_id && String(filters.school_id) !== String(mySchool.id)) {
     saveMySchoolOnly(false);
+    saveMyDepartmentOnly(false);
+  } else if (myDepartment && filters.department_id && String(filters.department_id) !== String(myDepartment.id)) {
+    saveMyDepartmentOnly(false);
   }
   syncMySchoolToggle(filters);
-  // ?school_id=내학교 로 직접 열렸고 글이 0개였던 경우 "우리 학교 글이 없어요" 문구로 즉시 맞춘다.
+  // ?school_id=내학교(&department_id=내학과)로 직접 열렸고 글이 0개였던 경우 전용 문구로 즉시 맞춘다.
   if (lastRendered && lastRendered.data.total === 0 && isMySchoolFilter(lastRendered.filters)) {
     render(lastRendered.data, lastRendered.filters, lastRendered.me);
   }
@@ -746,8 +830,11 @@ function render(data, filters, me) {
 
   if (total === 0) {
     list.replaceChildren();
-    // 우리 학교만 보기 결과가 0건이면 전용 문구 + "전체 보기" 버튼을 보여준다.
-    if (isMySchoolFilter(filters)) {
+    // 우리 학과만 / 우리 학교만 보기 결과가 0건이면 전용 문구 + "전체 보기" 버튼을 보여준다.
+    if (isMyDepartmentFilter(filters)) {
+      renderEmptyState(summary, t("home.empty_my_department"), { image: EMPTY_SEARCH_IMAGE });
+      if (mySchoolEmptyActions) mySchoolEmptyActions.hidden = false;
+    } else if (isMySchoolFilter(filters)) {
       renderEmptyState(summary, t("home.empty_my_school"), { image: EMPTY_SEARCH_IMAGE });
       if (mySchoolEmptyActions) mySchoolEmptyActions.hidden = false;
     } else if (hasFilters) {
