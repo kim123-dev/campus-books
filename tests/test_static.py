@@ -600,3 +600,8 @@ def test_my_school_toggle_markup_and_storage_guard() -> None:
         assert before.rfind("try {") > before.rfind("catch")
     assert re.search(r"\.my-school-toggle\s*\{[^}]*min-height:\s*34px;", css)
     assert re.search(r'\.my-school-toggle\[aria-pressed="true"\]\s*\{[^}]*#5b3fd6', css)
+
+
+def test_mobile_double_tap_zoom_is_disabled() -> None:
+    css = STYLE_CSS.read_text(encoding="utf-8")
+    assert re.search(r"html,\s*body,[^{]*\{[^}]*touch-action:\s*manipulation;", css)

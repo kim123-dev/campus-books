@@ -190,6 +190,19 @@
   box-sizing: border-box;
 }
 
+/* 모바일에서 화면·버튼을 빠르게 두 번 터치할 때 자동 확대(더블탭 줌)가 되지 않게 한다.
+   두 손가락 확대(핀치 줌)는 그대로 동작하고, 사진 크게 보기 등 touch-action: none 영역은 자체 규칙이 우선한다. */
+html,
+body,
+a,
+button,
+input,
+select,
+textarea,
+label {
+  touch-action: manipulation;
+}
+
 body {
   margin: 0;
   background: var(--color-bg);
