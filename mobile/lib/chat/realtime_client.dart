@@ -49,10 +49,14 @@ class RealtimeClient {
   Timer? _reconnectTimer;
   bool _started = false;
   bool _connecting = false;
+  bool _connected = false;
   bool _disposed = false;
   int _backoffSeconds = 2;
 
   Stream<Map<String, dynamic>> get events => _controller.stream;
+
+  /// SSE 스트림이 현재 연결되어 수신 중인지 여부.
+  bool get isConnected => _connected;
 
   /// 첫 구독자가 생겼을 때 연결을 시작한다.
   void start() {
@@ -90,6 +94,7 @@ class RealtimeClient {
       );
       final stream = response.data?.stream;
       if (stream == null) return;
+      _connected = true;
       _backoffSeconds = 2;
       final parser = SseEventParser();
       await for (final bytes in stream) {
@@ -102,6 +107,7 @@ class RealtimeClient {
     } catch (_) {
       // 네트워크 끊김·오프라인·테스트 환경에서는 아래 재연결 로직(또는 기존 폴링)에 맡긴다.
     } finally {
+      _connected = false;
       _connecting = false;
       if (!_disposed && _started && session.signedIn && !cancelToken.isCancelled) {
         _scheduleReconnect();
@@ -121,6 +127,7 @@ class RealtimeClient {
     _reconnectTimer = null;
     _cancelToken?.cancel('signed_out');
     _cancelToken = null;
+    _connected = false;
     _connecting = false;
   }
 

@@ -52,10 +52,12 @@ class AuthService {
   // 내 사용자 번호. 상세에서 내 글인지 볼 때마다 /users/me를 부르지 않도록 한 번만 받아 둔다.
   int? _myId;
 
+  static String get _deviceName => defaultTargetPlatform == TargetPlatform.iOS ? 'iOS' : 'Android';
+
   Future<void> login(String email, String password) async {
     final response = await dio.post<dynamic>(
       '/auth/token',
-      data: {'username': email.trim(), 'password': password, 'device_name': 'Android'},
+      data: {'username': email.trim(), 'password': password, 'device_name': _deviceName},
       options: Options(contentType: Headers.formUrlEncodedContentType, extra: {skipAuth: true}),
     );
     await storage.save(TokenPair.fromJson(response.data as Map<String, dynamic>));
@@ -113,7 +115,7 @@ class AuthService {
       }
       final response = await dio.post<dynamic>(
         '/auth/oauth/exchange',
-        data: {'code': code, 'code_verifier': codeVerifier, 'device_name': 'Android'},
+        data: {'code': code, 'code_verifier': codeVerifier, 'device_name': _deviceName},
         options: Options(extra: {skipAuth: true}),
       );
       await storage.save(TokenPair.fromJson(response.data as Map<String, dynamic>));

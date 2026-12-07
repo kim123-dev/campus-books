@@ -78,10 +78,7 @@ class PostFeed extends ChangeNotifier {
 
   void _replaceQuery(PostQuery query) {
     _query = query;
-    // 이전 조건의 결과는 지우고 로딩 화면을 보여준다(다른 조건의 글이 잠깐이라도 섞여 보이지 않게).
-    _items = const [];
-    _page = 0;
-    _total = 0;
+    // 이전 목록을 바로 비우지 않고 새 응답이 올 때까지 유지해 스켈레톤 깜빡임을 줄인다.
     refresh();
   }
 

@@ -158,7 +158,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   void _startPolling() {
     _pollTimer?.cancel();
-    _pollTimer = Timer.periodic(_pollInterval, (_) => _pollNew());
+    _pollTimer = Timer.periodic(_pollInterval, (_) {
+      // SSE 스트림이 살아 있으면 불필요한 4초 폴링을 건너뛴다(끊겼을 때만 폴백).
+      if (!ref.read(realtimeClientProvider).isConnected) {
+        _pollNew();
+      }
+    });
   }
 
   Future<void> _pollNew() async {

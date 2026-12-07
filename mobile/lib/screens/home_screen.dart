@@ -41,11 +41,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // 다른 화면에서 글을 쓰거나 바꾸거나 지우면 목록에 바로 반영한다.
     _events = ref.read(postEventsProvider)..addListener(_onPostEvent);
     _loadMySchool();
-    if (_session.signedIn) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) ref.read(alertUnreadCountProvider).refresh();
-      });
-    }
   }
 
   void _onSessionChanged() {
@@ -319,32 +314,43 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             : null,
       );
     }
-    return ListView.builder(
-      key: const Key('post-list'),
-      controller: _scroll,
-      physics: const AlwaysScrollableScrollPhysics(),
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.only(top: 6, bottom: 16),
-      itemCount: feed.items.length + 2,
-      itemBuilder: (context, index) {
-        if (index == 0) return _listHeader(lang);
-        if (index == feed.items.length + 1) return _footer();
-        final post = feed.items[index - 1];
-        return PostCard(
-          post: post,
-          imageBase: imageBase,
-          lang: lang,
-          onTap: () {
-            _prefs.recordViewedPost(RecentPost(
-              id: post.id,
-              title: post.title,
-              price: post.price,
-              thumbnailUrl: post.thumbnailUrl,
-            ));
-            context.push('/posts/${post.id}');
+    return Stack(
+      children: [
+        ListView.builder(
+          key: const Key('post-list'),
+          controller: _scroll,
+          physics: const AlwaysScrollableScrollPhysics(),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.only(top: 6, bottom: 16),
+          itemCount: feed.items.length + 2,
+          itemBuilder: (context, index) {
+            if (index == 0) return _listHeader(lang);
+            if (index == feed.items.length + 1) return _footer();
+            final post = feed.items[index - 1];
+            return PostCard(
+              post: post,
+              imageBase: imageBase,
+              lang: lang,
+              onTap: () {
+                _prefs.recordViewedPost(RecentPost(
+                  id: post.id,
+                  title: post.title,
+                  price: post.price,
+                  thumbnailUrl: post.thumbnailUrl,
+                ));
+                context.push('/posts/${post.id}', extra: post);
+              },
+            );
           },
-        );
-      },
+        ),
+        if (feed.loading && feed.items.isNotEmpty)
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: LinearProgressIndicator(minHeight: 2),
+          ),
+      ],
     );
   }
 

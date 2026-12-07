@@ -28,10 +28,15 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       ref.read(unreadCountProvider).refresh();
       ref.read(alertUnreadCountProvider).refresh();
       final realtime = ref.read(realtimeClientProvider)..start();
-      _sseSub = realtime.events.listen((_) {
+      _sseSub = realtime.events.listen((event) {
         if (!mounted) return;
-        ref.read(unreadCountProvider).refresh();
-        ref.read(alertUnreadCountProvider).refresh();
+        final type = event['type'] as String?;
+        if (type == null || type.contains('message') || type.contains('offer')) {
+          ref.read(unreadCountProvider).refresh();
+        }
+        if (type == null || type.contains('notification') || type.contains('alert')) {
+          ref.read(alertUnreadCountProvider).refresh();
+        }
       });
     });
   }
@@ -116,7 +121,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                 selectedIndex: widget.shell.currentIndex,
                 onDestinationSelected: (index) {
                   widget.shell.goBranch(index, initialLocation: index == widget.shell.currentIndex);
-                  unreadController.refresh();
+                  if (index == 2) unreadController.refresh();
                 },
                 destinations: [
                   NavigationDestination(

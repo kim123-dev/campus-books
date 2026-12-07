@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 
 import 'auth/auth_service.dart';
+import 'posts/post_models.dart';
 import 'screens/admin_screen.dart';
 import 'screens/alerts_screen.dart';
 import 'screens/blocks_screen.dart';
@@ -45,7 +46,10 @@ GoRouter buildRouter(Session session) {
       GoRoute(path: '/reset-password', builder: (context, state) => const ResetPasswordScreen()),
       GoRoute(
         path: '/posts/:id',
-        builder: (context, state) => PostDetailScreen(postId: int.parse(state.pathParameters['id']!)),
+        builder: (context, state) => PostDetailScreen(
+          postId: int.parse(state.pathParameters['id']!),
+          initialPost: state.extra is PostSummary ? state.extra as PostSummary : null,
+        ),
       ),
       // 상세 아래가 아닌 따로 둔 경로: 내 글 목록에서 열어도 수정 화면 하나만 쌓이고, 저장하면 연 곳으로 돌아간다.
       GoRoute(

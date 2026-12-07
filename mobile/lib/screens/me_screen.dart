@@ -211,6 +211,7 @@ class _MeScreenState extends ConsumerState<MeScreen> {
   }
 
   Widget _profile() {
+    if (!_session.signedIn) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final me = _me;
@@ -597,6 +598,7 @@ class _MeScreenState extends ConsumerState<MeScreen> {
   }
 
   List<Widget> _myPosts() {
+    if (!_session.signedIn) return const [];
     final theme = Theme.of(context);
     final posts = _posts;
     final header = Padding(
@@ -655,6 +657,7 @@ class _MeScreenState extends ConsumerState<MeScreen> {
   }
 
   List<Widget> _myWishlist() {
+    if (!_session.signedIn) return const [];
     final theme = Theme.of(context);
     final items = _wishlist;
     final header = Padding(

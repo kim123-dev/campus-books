@@ -20,9 +20,10 @@ import 'photo_viewer_screen.dart';
 /// 판매글 상세. 로그인하지 않아도 볼 수 있다(웹과 같음). 쪽지·찜은 2차 범위라 "준비 중".
 /// 내 글이면 수정·판매 상태 변경·삭제를 바로 할 수 있다.
 class PostDetailScreen extends ConsumerStatefulWidget {
-  const PostDetailScreen({super.key, required this.postId});
+  const PostDetailScreen({super.key, required this.postId, this.initialPost});
 
   final int postId;
+  final PostSummary? initialPost;
 
   @override
   ConsumerState<PostDetailScreen> createState() => _PostDetailScreenState();
@@ -41,6 +42,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   @override
   void initState() {
     super.initState();
+    // 목록에서 전달받은 요약 정보가 있으면 서버 응답 전에 즉시 렌더링한다.
+    if (widget.initialPost != null) {
+      _post = PostDetail.fromSummary(widget.initialPost!);
+    }
     _load();
     // 수정 화면이나 내 글 목록에서 바꾼 내용을 다시 열지 않아도 보여준다.
     _events = ref.read(postEventsProvider)..addListener(_onPostEvent);
@@ -91,7 +96,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     } catch (e) {
       if (!mounted) return;
       final error = ApiError.from(e);
-      setState(() => _error = error);
+      setState(() {
+        _error = error;
+        if (error.status == 404) _post = null;
+      });
       // 이미 지워진 글이면 목록에 남아 있지 않게 알린다.
       if (error.status == 404) ref.read(postEventsProvider).emit(PostEvent.deleted(widget.postId));
     } finally {
@@ -99,9 +107,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     }
   }
 
-  /// 찜 추가·해제 토글.
+  /// 찜 추가·해제 토글(낙관적 UI: 즉시 반영하고 실패 시 롤백).
   Future<void> _toggleWishlist(PostDetail post) async {
     final next = !post.isWishlisted;
+    setState(() => _post = post.withWishlisted(next));
     try {
       final api = ref.read(postApiProvider);
       if (next) {
@@ -109,10 +118,9 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       } else {
         await api.removeWishlist(post.id);
       }
-      if (!mounted) return;
-      setState(() => _post = post.withWishlisted(next));
     } catch (e) {
       if (!mounted) return;
+      setState(() => _post = post);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(ApiError.from(e).message)));

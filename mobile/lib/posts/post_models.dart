@@ -96,6 +96,30 @@ class PostDetail extends PostSummary {
   final String? description;
   final List<PostImage> images;
 
+  /// 목록에서 상세로 진입할 때 서버 응답 전 즉시 보여줄 미리보기용 객체.
+  factory PostDetail.fromSummary(PostSummary s) => PostDetail(
+        id: s.id,
+        title: s.title,
+        bookTitle: s.bookTitle,
+        courseName: s.courseName,
+        condition: s.condition,
+        price: s.price,
+        status: s.status,
+        sellerId: s.sellerId,
+        sellerNickname: s.sellerNickname,
+        sellerCampusVerified: s.sellerCampusVerified,
+        thumbnailUrl: s.thumbnailUrl,
+        schoolId: s.schoolId,
+        schoolName: s.schoolName,
+        createdAt: s.createdAt,
+        bumpedAt: s.bumpedAt,
+        isWishlisted: s.isWishlisted,
+        description: null,
+        images: s.thumbnailUrl == null
+            ? const []
+            : [PostImage(id: -1, url: s.thumbnailUrl!, thumbnailUrl: s.thumbnailUrl!)],
+      );
+
   PostDetail withWishlisted(bool wishlisted) => PostDetail(
         id: id,
         title: title,

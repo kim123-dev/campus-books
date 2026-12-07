@@ -2,12 +2,48 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// 기기 로컬 저장소 추상화(테스트에서는 메모리 구현체로 교체 가능).
 abstract class KeyValueStore {
   Future<String?> read(String key);
   Future<void> write(String key, String value);
   Future<void> delete(String key);
+}
+
+/// 비민감 UI 설정·최근 검색·최근 본 글·임시저장용 경량 로컬 저장소.
+/// Keystore/Keychain 복호화 비용을 없애 콜드 스타트와 화면 반응을 빠르게 한다.
+class SharedPrefsKeyValueStore implements KeyValueStore {
+  SharedPrefsKeyValueStore(this._prefs);
+
+  final SharedPreferences _prefs;
+
+  @override
+  Future<String?> read(String key) async {
+    try {
+      return _prefs.getString(key);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> write(String key, String value) async {
+    try {
+      await _prefs.setString(key, value);
+    } catch (_) {
+      // 무시
+    }
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    try {
+      await _prefs.remove(key);
+    } catch (_) {
+      // 무시
+    }
+  }
 }
 
 class SecureKeyValueStore implements KeyValueStore {
