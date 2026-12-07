@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hmac
 import logging
+import os
+import re
 import shutil
 import subprocess
 import tarfile
@@ -12,6 +14,7 @@ import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import unquote, urlsplit, urlunsplit
 
 from app.core.config import Settings
 from app.core.exceptions import AuthenticationError, ConflictError, NotFoundError
@@ -103,6 +106,10 @@ def get_download_path(kind: Literal["db", "uploads"]) -> tuple[Path, str]:
         return path, path.name
 
 
+# URL 안의 비밀번호(scheme://user:password@host)를 에러·로그에서 가리기 위한 패턴.
+_URL_PASSWORD_RE = re.compile(r"([a-zA-Z][a-zA-Z0-9+.-]*://[^/\s@:]+:)([^/\s@]+)(@)")
+
+
 def _pg_dump_url(database_url: str) -> str:
     """SQLAlchemy 전용 드라이버 접두사(postgresql+psycopg://)를 pg_dump가 이해하는 postgresql://로 바꾼다."""
     if database_url.startswith("postgresql+psycopg://"):
@@ -110,11 +117,46 @@ def _pg_dump_url(database_url: str) -> str:
     return database_url
 
 
-def run_pg_dump(database_url: str, output_path: Path) -> int:
-    """운영 PostgreSQL을 custom 포맷으로 덤프하고 생성된 파일 크기(바이트)를 돌려준다."""
+def _split_pg_dump_connection(database_url: str) -> tuple[str, str | None]:
+    """pg_dump CLI 인자에서 비밀번호를 떼어내고, 별도 PGPASSWORD 환경변수로 넘길 값을 분리한다."""
     url = _pg_dump_url(database_url)
     if not url.startswith(("postgresql://", "postgres://")):
         raise RuntimeError("PostgreSQL DATABASE_URL이 아닙니다.")
+    parts = urlsplit(url)
+    if parts.password is None:
+        return url, None
+    # 호스트·포트·사용자·쿼리(sslmode 등)는 유지하되 비밀번호만 URL에서 제거한다.
+    host = parts.hostname or ""
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"
+    netloc = host
+    if parts.port is not None:
+        netloc = f"{netloc}:{parts.port}"
+    if parts.username is not None:
+        netloc = f"{parts.username}@{netloc}"
+    sanitized_url = urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
+    return sanitized_url, unquote(parts.password)
+
+
+def _redact_secrets(message: str, database_url: str | None = None) -> str:
+    """에러 메시지와 상태 응답에 DB 접속 URL·비밀번호가 그대로 남지 않도록 마스킹한다."""
+    cleaned = message
+    if database_url:
+        for candidate in (database_url, _pg_dump_url(database_url)):
+            if candidate and candidate in cleaned:
+                cleaned = cleaned.replace(candidate, "<DATABASE_URL>")
+        parts = urlsplit(_pg_dump_url(database_url))
+        if parts.password:
+            for secret in {parts.password, unquote(parts.password)}:
+                # 1~3글자 테스트용 짧은 비밀번호가 일반 영문 단어를 망가뜨리지 않도록 4자 이상만 직접 치환한다.
+                if len(secret) >= 4 and secret in cleaned:
+                    cleaned = cleaned.replace(secret, "***")
+    return _URL_PASSWORD_RE.sub(r"\1***\3", cleaned)
+
+
+def run_pg_dump(database_url: str, output_path: Path) -> int:
+    """운영 PostgreSQL을 custom 포맷으로 덤프하고 생성된 파일 크기(바이트)를 돌려준다."""
+    sanitized_url, password = _split_pg_dump_connection(database_url)
     cmd = [
         "pg_dump",
         "--format=custom",
@@ -122,11 +164,22 @@ def run_pg_dump(database_url: str, output_path: Path) -> int:
         "--no-owner",
         "--no-privileges",
         f"--file={output_path}",
-        url,
+        sanitized_url,
     ]
-    result = subprocess.run(cmd, capture_output=True, text=True, timeout=PG_DUMP_TIMEOUT_SECONDS, check=False)
+    env = os.environ.copy()
+    if password is not None:
+        # 비밀번호를 CLI 인자(/proc/cmdline) 대신 자식 프로세스 환경변수로만 전달한다.
+        env["PGPASSWORD"] = password
+    result = subprocess.run(
+        cmd,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=PG_DUMP_TIMEOUT_SECONDS,
+        check=False,
+    )
     if result.returncode != 0:
-        stderr = (result.stderr or "").strip()
+        stderr = _redact_secrets((result.stderr or "").strip(), database_url)
         raise RuntimeError(f"pg_dump 실패(exit={result.returncode}): {stderr[:300]}")
     return output_path.stat().st_size
 
@@ -180,10 +233,8 @@ def _execute_backup(settings: Settings, include_uploads: bool) -> None:
         )
     except Exception as exc:
         shutil.rmtree(tmp_dir, ignore_errors=True)
-        logger.exception("백업 실패")
-        msg = str(exc)
-        if settings.DATABASE_URL and settings.DATABASE_URL in msg:
-            msg = msg.replace(settings.DATABASE_URL, "<DATABASE_URL>")
+        msg = _redact_secrets(str(exc), settings.DATABASE_URL)
+        logger.error("백업 실패: %s", msg[:500])
         with _lock:
             _state.update(
                 {

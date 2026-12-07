@@ -159,3 +159,60 @@ def test_backup_records_failure_status(
     done = _wait_done(client, headers)
     assert done["status"] == "failed"
     assert "pg_dump 실패" in (done["error"] or "")
+
+
+def test_run_pg_dump_passes_password_via_env_and_redacts_stderr(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    captured: dict[str, object] = {}
+
+    class _FakeCompleted:
+        returncode = 1
+        stderr = "pg_dump: error: connection to postgresql://u:super_secret_pw@db.internal:5432/campus failed"
+
+    def fake_run(cmd: list[str], **kwargs: object) -> _FakeCompleted:
+        captured["cmd"] = cmd
+        captured["env"] = kwargs.get("env")
+        return _FakeCompleted()
+
+    monkeypatch.setattr(backup_service.subprocess, "run", fake_run)
+
+    with pytest.raises(RuntimeError) as exc_info:
+        backup_service.run_pg_dump(
+            "postgresql+psycopg://u:super_secret_pw@db.internal:5432/campus?sslmode=require",
+            tmp_path / "out.dump",
+        )
+
+    cmd = captured["cmd"]
+    assert isinstance(cmd, list)
+    # 비밀번호는 CLI 인자에 절대 들어가지 않고 PGPASSWORD 환경변수로만 전달돼야 한다.
+    assert all("super_secret_pw" not in arg for arg in cmd)
+    assert "postgresql://u@db.internal:5432/campus?sslmode=require" in cmd
+    env = captured["env"]
+    assert isinstance(env, dict) and env.get("PGPASSWORD") == "super_secret_pw"
+    # 에러 메시지에서도 비밀번호와 원문 URL이 노출되지 않아야 한다.
+    assert "super_secret_pw" not in str(exc_info.value)
+
+
+def test_backup_failure_status_redacts_pg_url_without_psycopg_prefix(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = _fake_settings(
+        tmp_path,
+        DATABASE_URL="postgresql+psycopg://dbuser:MyS3cret!Pass@pg.railway.internal:5432/railway",
+    )
+    monkeypatch.setattr(internal_backup, "get_settings", lambda: settings)
+
+    def failing_dump(_url: str, _output_path: Path) -> int:
+        raise RuntimeError(
+            "pg_dump 실패: postgresql://dbuser:MyS3cret!Pass@pg.railway.internal:5432/railway timeout"
+        )
+
+    monkeypatch.setattr(backup_service, "run_pg_dump", failing_dump)
+
+    headers = {"X-Backup-Token": settings.BACKUP_TOKEN}
+    assert client.post("/internal/backup", headers=headers).status_code == 202
+    done = _wait_done(client, headers)
+    assert done["status"] == "failed"
+    assert "MyS3cret!Pass" not in (done["error"] or "")
+    assert "postgresql://dbuser:MyS3cret!Pass" not in (done["error"] or "")
