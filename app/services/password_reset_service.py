@@ -32,8 +32,10 @@ from app.core.exceptions import (
     InvalidSecurityAnswerError,
     PasswordResetLockedError,
     PasswordResetRateLimitError,
+    ServiceUnavailableError,
     UserNotFoundError,
 )
+from app.core.rate_limiter import SlidingWindowLimiter
 from app.core.security import (
     RESET_TOKEN_MINUTES,
     create_password_reset_token,
@@ -59,10 +61,22 @@ from app.services import (
     email_service,
     security_question_service,
     token_service,
+    usage_counter_service,
     user_service,
 )
 
 LOCK_WINDOW = timedelta(hours=24)
+# 이메일 발송 전용 속도 제한: IP당 1시간 15회, 수신 이메일 주소당 1시간 3회
+EMAIL_SEND_IP_HOUR_LIMIT = 15
+EMAIL_SEND_ADDR_HOUR_LIMIT = 3
+_email_send_ip_limiter = SlidingWindowLimiter()
+_email_send_addr_limiter = SlidingWindowLimiter()
+
+
+def reset_rate_limits() -> None:
+    """테스트용: 비밀번호 재설정 메일 발송 속도 제한 기록을 초기화한다."""
+    _email_send_ip_limiter.reset()
+    _email_send_addr_limiter.reset()
 MAX_FAILURES_PER_EMAIL = 5
 IP_WINDOW = timedelta(hours=1)
 MAX_REQUESTS_PER_IP = 300
@@ -160,9 +174,26 @@ def send_email_code(db: Session, email: str, ip: str) -> None:
         raise EmailResetDisabledError()
 
     _check_ip_limit(db, ip)
-    db.add(PasswordResetAttempt(email_hash=LOOKUP_EMAIL_HASH, ip=ip, success=False))
+    retry_ip = _email_send_ip_limiter.check_and_record(
+        ip, max_requests=EMAIL_SEND_IP_HOUR_LIMIT, window_seconds=3600
+    )
+    if retry_ip is not None:
+        raise PasswordResetRateLimitError(
+            retry_after=retry_ip,
+            message="같은 네트워크에서 인증 메일 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.",
+        )
 
     email_hash = email_ban_service.hash_email(email)
+    retry_addr = _email_send_addr_limiter.check_and_record(
+        email_hash, max_requests=EMAIL_SEND_ADDR_HOUR_LIMIT, window_seconds=3600
+    )
+    if retry_addr is not None:
+        raise PasswordResetRateLimitError(
+            retry_after=retry_addr,
+            message="해당 이메일로 인증 코드를 너무 자주 요청했습니다. 잠시 후 다시 시도해 주세요.",
+        )
+
+    db.add(PasswordResetAttempt(email_hash=LOOKUP_EMAIL_HASH, ip=ip, success=False))
     now = _db_now(db)
     now_utc = user_service.as_utc(now)
 
@@ -214,8 +245,22 @@ def send_email_code(db: Session, email: str, ip: str) -> None:
 
     user = _find_user(db, email)
     if _can_use_question(user):
-        # 실제 발송 실패 시 DB를 커밋하지 않아 쿨다운·발송 한도를 낭비하지 않는다.
-        email_service.send_password_reset_code(user.email, code, expires_minutes=EMAIL_CODE_MINUTES)
+        # 전역 일일 이메일 발송 상한을 원자적으로 확인·차감한다(Brevo 할당량·비용 폭탄 방지).
+        allowed = usage_counter_service.consume_quota(
+            db,
+            usage_counter_service.utc_day_key("email"),
+            delta=1,
+            limit=usage_counter_service.email_daily_send_limit(),
+        )
+        if not allowed:
+            db.rollback()
+            raise ServiceUnavailableError("오늘 이메일 발송 한도를 초과했습니다. 내일 다시 시도해 주세요.")
+        # 실제 발송 실패 시 DB를 롤백해 쿨다운·발송 한도를 낭비하지 않는다.
+        try:
+            email_service.send_password_reset_code(user.email, code, expires_minutes=EMAIL_CODE_MINUTES)
+        except Exception:
+            db.rollback()
+            raise
 
     db.commit()
 

@@ -1,8 +1,9 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.orm import Session
 
+from app.core.client_ip import client_ip
 from app.core.database import get_db
 from app.core.deps import ActiveUser, CurrentUser
 from app.models import User
@@ -191,10 +192,11 @@ def dismiss_password_reset_notice(current_user: CurrentUser, db: Annotated[Sessi
 )
 def send_campus_verification_code(
     data: CampusEmailSendRequest,
+    request: Request,
     current_user: ActiveUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> CampusEmailSendResponse:
-    campus_verification_service.send_code(db, current_user, data.campus_email)
+    campus_verification_service.send_code(db, current_user, data.campus_email, ip=client_ip(request))
     return CampusEmailSendResponse(
         message="대학 이메일로 6자리 인증 코드를 보냈어요. 메일함(스팸함 포함)을 확인해 주세요.",
         expires_in=campus_verification_service.CODE_MINUTES * 60,

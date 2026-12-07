@@ -20,9 +20,11 @@ from app.core.exceptions import (
     EmailResetDisabledError,
     InvalidCampusCodeError,
     InvalidCampusEmailError,
+    ServiceUnavailableError,
 )
+from app.core.rate_limiter import SlidingWindowLimiter
 from app.models import CampusEmailVerification, User, UserCampusVerification
-from app.services import email_ban_service, email_service, user_service
+from app.services import email_ban_service, email_service, usage_counter_service, user_service
 
 CODE_MINUTES = 10
 CODE_TTL = timedelta(minutes=CODE_MINUTES)
@@ -31,6 +33,18 @@ DAY_WINDOW = timedelta(hours=24)
 MAX_SENDS_PER_DAY = 5
 MAX_CODE_ATTEMPTS = 5
 CODE_RETENTION = timedelta(days=2)
+
+# 타인 대학 이메일 폭탄·Brevo 일일 할당량 소진을 막기 위한 수신 주소별·IP별 시간당 제한.
+EMAIL_HOUR_LIMIT = 3
+IP_HOUR_LIMIT = 15
+_email_hour_limiter = SlidingWindowLimiter()
+_ip_hour_limiter = SlidingWindowLimiter()
+
+
+def reset_rate_limits() -> None:
+    """테스트용: 대학 이메일 인증 발송 속도 제한 기록을 초기화한다."""
+    _email_hour_limiter.reset()
+    _ip_hour_limiter.reset()
 
 
 def is_enabled() -> bool:
@@ -60,7 +74,7 @@ def is_verified(db: Session, user_id: int) -> bool:
     return get_verification(db, user_id) is not None
 
 
-def send_code(db: Session, user: User, campus_email: str) -> None:
+def send_code(db: Session, user: User, campus_email: str, *, ip: str | None = None) -> None:
     """로그인한 사용자의 대학 이메일로 6자리 인증 코드를 발송한다."""
     if not is_enabled():
         raise EmailResetDisabledError()
@@ -76,6 +90,23 @@ def send_code(db: Session, user: User, campus_email: str) -> None:
     existing = db.scalar(select(UserCampusVerification).where(UserCampusVerification.email_hash == email_hash))
     if existing is not None:
         raise CampusEmailAlreadyUsedError()
+
+    if ip:
+        retry_ip = _ip_hour_limiter.check_and_record(ip, max_requests=IP_HOUR_LIMIT, window_seconds=3600)
+        if retry_ip is not None:
+            raise CampusVerificationRateLimitError(
+                retry_after=retry_ip,
+                message="같은 네트워크에서 인증 메일 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.",
+            )
+
+    retry_email = _email_hour_limiter.check_and_record(
+        email_hash, max_requests=EMAIL_HOUR_LIMIT, window_seconds=3600
+    )
+    if retry_email is not None:
+        raise CampusVerificationRateLimitError(
+            retry_after=retry_email,
+            message="해당 이메일로 인증 코드를 너무 자주 요청했습니다. 잠시 후 다시 시도해 주세요.",
+        )
 
     now = _db_now(db)
     now_utc = user_service.as_utc(now)
@@ -123,8 +154,23 @@ def send_code(db: Session, user: User, campus_email: str) -> None:
     )
     db.execute(delete(CampusEmailVerification).where(CampusEmailVerification.created_at < now - CODE_RETENTION))
 
-    # 실제 메일 발송이 실패하면 커밋하지 않아 쿨다운·발송 한도를 소모하지 않는다.
-    email_service.send_campus_verification_code(normalized, code, expires_minutes=CODE_MINUTES)
+    # 전역 일일 이메일 발송 상한을 원자적으로 확인·차감한다(Brevo 할당량·비용 폭탄 방지).
+    allowed = usage_counter_service.consume_quota(
+        db,
+        usage_counter_service.utc_day_key("email"),
+        delta=1,
+        limit=usage_counter_service.email_daily_send_limit(),
+    )
+    if not allowed:
+        db.rollback()
+        raise ServiceUnavailableError("오늘 이메일 발송 한도를 초과했습니다. 내일 다시 시도해 주세요.")
+
+    # 실제 메일 발송이 실패하면 롤백해 쿨다운·발송 한도를 소모하지 않는다.
+    try:
+        email_service.send_campus_verification_code(normalized, code, expires_minutes=CODE_MINUTES)
+    except Exception:
+        db.rollback()
+        raise
     db.commit()
 
 

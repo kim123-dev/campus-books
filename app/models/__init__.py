@@ -1,5 +1,6 @@
 # 모델을 여기서 import해야 Base.metadata에 등록되어 create_all 대상이 된다.
 from app.models.admin_action import AdminAction, AdminActionType, AdminTargetType
+from app.models.api_usage_counter import ApiUsageCounter
 from app.models.appointment import (
     Appointment,
     AppointmentEvent,
@@ -12,6 +13,7 @@ from app.models.block import UserBlock
 from app.models.book_alert import MAX_ALERTS_PER_USER, AlertNotification, BookAlert
 from app.models.campus_verification import CampusEmailVerification, UserCampusVerification
 from app.models.conversation import Conversation, ConversationUserState, Message, MessageImage
+from app.models.isbn_cache import IsbnCache
 from app.models.nickname_change import NicknameChange
 from app.models.oauth import OAuthAccount
 from app.models.pending_image import PendingImage
@@ -41,6 +43,7 @@ __all__ = [
     "AdminAction",
     "AdminActionType",
     "AdminTargetType",
+    "ApiUsageCounter",
     "Appointment",
     "AppointmentEvent",
     "AppointmentMessage",
@@ -61,6 +64,7 @@ __all__ = [
     "PriceOffer",
     "PriceOfferStatus",
     "Conversation",
+    "IsbnCache",
     "ConversationUserState",
     "Message",
     "MessageImage",

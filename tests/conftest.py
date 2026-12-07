@@ -20,7 +20,15 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 from app.core.database import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import User, UserRole  # noqa: E402
-from app.services import image_storage, login_rate_limit, signup_rate_limit  # noqa: E402
+from app.services import (  # noqa: E402
+    campus_verification_service,
+    image_storage,
+    isbn_service,
+    login_rate_limit,
+    password_reset_service,
+    signup_rate_limit,
+    translate_service,
+)
 
 # 인메모리 SQLite는 연결마다 DB가 따로 생기므로, StaticPool로 연결 하나를 공유한다.
 test_engine = create_engine(
@@ -47,9 +55,17 @@ def image_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def clear_login_failures() -> Iterator[None]:
     login_rate_limit.reset()
     signup_rate_limit.reset()
+    campus_verification_service.reset_rate_limits()
+    password_reset_service.reset_rate_limits()
+    isbn_service.reset_rate_limits()
+    translate_service.reset_rate_limits()
     yield
     login_rate_limit.reset()
     signup_rate_limit.reset()
+    campus_verification_service.reset_rate_limits()
+    password_reset_service.reset_rate_limits()
+    isbn_service.reset_rate_limits()
+    translate_service.reset_rate_limits()
 
 
 # 테스트마다 빈 테이블에서 시작해, 테스트끼리 데이터가 섞이지 않게 한다.

@@ -61,10 +61,15 @@ def list_posts(
         400: {"description": "ISBN 10·13자리 형식 오류"},
         401: {"description": "로그인 필요"},
         404: {"description": "교재 정보 없음"},
+        429: {"description": "ISBN 조회 속도 제한 초과"},
     },
 )
-def lookup_book_by_isbn(isbn: str, _: CurrentUser) -> IsbnBookResponse:
-    book = isbn_service.lookup_isbn(isbn)
+def lookup_book_by_isbn(
+    isbn: str,
+    current_user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> IsbnBookResponse:
+    book = isbn_service.lookup_isbn(isbn, db=db, limiter_key=f"user:{current_user.id}")
     return IsbnBookResponse(isbn=book.isbn, title=book.title, authors=book.authors, publisher=book.publisher)
 
 
