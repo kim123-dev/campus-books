@@ -194,6 +194,34 @@ class BuyerCandidate {
   final String nickname;
 }
 
+/// 비슷한 교재의 시세 통계 (GET /posts/price-stats).
+class PriceStats {
+  const PriceStats({
+    required this.count,
+    this.avgPrice,
+    this.minPrice,
+    this.maxPrice,
+    this.soldCount = 0,
+    this.soldAvgPrice,
+  });
+
+  final int count;
+  final int? avgPrice;
+  final int? minPrice;
+  final int? maxPrice;
+  final int soldCount;
+  final int? soldAvgPrice;
+
+  factory PriceStats.fromJson(Map<String, dynamic> json) => PriceStats(
+        count: (json['count'] as int?) ?? 0,
+        avgPrice: json['avg_price'] as int?,
+        minPrice: json['min_price'] as int?,
+        maxPrice: json['max_price'] as int?,
+        soldCount: (json['sold_count'] as int?) ?? 0,
+        soldAvgPrice: json['sold_avg_price'] as int?,
+      );
+}
+
 /// 서버 시간은 UTC다. SQLite(개발)는 시간대 표시 없이 오므로 그때도 UTC로 본다. (웹 parseServerDate와 같음)
 DateTime parseServerTime(String text) {
   final hasZone = RegExp(r'(Z|[+-]\d{2}:?\d{2})$').hasMatch(text);

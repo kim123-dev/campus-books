@@ -11,6 +11,7 @@ import '../photos/photo_list.dart';
 import '../providers.dart';
 import '../screens/barcode_scanner_screen.dart';
 import 'post_format.dart';
+import 'post_models.dart';
 import 'post_rules.dart';
 
 /// 저장할 때 화면이 넘겨받는 값. 수정은 removedImageIds도 쓴다.
@@ -82,6 +83,9 @@ class PostFormState extends ConsumerState<PostForm> {
   // 저장을 마쳐 화면을 닫는 중(수정): 뒤로 가기 확인을 띄우지 않는다.
   bool _saved = false;
   Timer? _draftTimer;
+  Timer? _priceStatsTimer;
+  PriceStats? _priceStats;
+  String _lastPriceStatsQuery = '';
   Map<String, dynamic>? _pendingDraft;
 
   List<TextEditingController> get _texts => [_title, _bookTitle, _courseName, _price, _description];
@@ -117,14 +121,18 @@ class PostFormState extends ConsumerState<PostForm> {
       c.addListener(_rebuild);
     }
     _photos.addListener(_rebuild);
+    _bookTitle.addListener(_schedulePriceStats);
     _loadSchools();
     _restoreLostPhotos();
     if (widget.resetAfterSubmit) _loadDraft();
+    if (_bookTitle.text.trim().length >= 2) _schedulePriceStats();
   }
 
   @override
   void dispose() {
     _draftTimer?.cancel();
+    _priceStatsTimer?.cancel();
+    _bookTitle.removeListener(_schedulePriceStats);
     for (final c in _texts) {
       c.dispose();
     }
@@ -136,6 +144,25 @@ class PostFormState extends ConsumerState<PostForm> {
   void _rebuild() {
     if (mounted) setState(() {});
     if (widget.resetAfterSubmit) _scheduleDraftSave();
+  }
+
+  void _schedulePriceStats() {
+    _priceStatsTimer?.cancel();
+    final q = _bookTitle.text.trim();
+    if (q.length < 2) {
+      if (_priceStats != null || _lastPriceStatsQuery.isNotEmpty) {
+        _lastPriceStatsQuery = '';
+        if (mounted) setState(() => _priceStats = null);
+      }
+      return;
+    }
+    if (q == _lastPriceStatsQuery) return;
+    _priceStatsTimer = Timer(const Duration(milliseconds: 350), () async {
+      _lastPriceStatsQuery = q;
+      final stats = await ref.read(postApiProvider).priceStats(q);
+      if (!mounted || _bookTitle.text.trim() != q) return;
+      setState(() => _priceStats = stats);
+    });
   }
 
   Future<void> _loadDraft() async {
@@ -513,6 +540,43 @@ class PostFormState extends ConsumerState<PostForm> {
             formatters: [FilteringTextInputFormatter.digitsOnly],
             maxLength: 8,
           ),
+          if (_priceStats != null && _priceStats!.avgPrice != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Container(
+                key: const Key('form-price-stats'),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.insights_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '비슷한 교재 평균 ${formatPrice(_priceStats!.avgPrice!)} '
+                        '(${formatPrice(_priceStats!.minPrice ?? _priceStats!.avgPrice!)} ~ '
+                        '${formatPrice(_priceStats!.maxPrice ?? _priceStats!.avgPrice!)} · ${_priceStats!.count}건)',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                    TextButton(
+                      key: const Key('apply-avg-price-btn'),
+                      onPressed: _submitting
+                          ? null
+                          : () => _price.text = '${_priceStats!.avgPrice!}',
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        minimumSize: const Size(44, 32),
+                      ),
+                      child: const Text('평균가 적용'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           _text('description', _description, '설명 (선택)', maxLength: descriptionMax, lines: 6, showCounter: true),
           if (_generalError != null) ...[
             Text(_generalError!, key: const Key('form-error'), style: TextStyle(color: errorColor)),

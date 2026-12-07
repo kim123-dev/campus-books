@@ -13,6 +13,7 @@ import '../posts/post_format.dart';
 import '../providers.dart';
 import '../widgets/skeletons.dart';
 import '../widgets/state_views.dart';
+import 'barcode_scanner_screen.dart';
 
 /// 홈: 검색, 판매 완료 보기, 글 목록(무한 스크롤, 당겨서 새로고침). 로그인하지 않아도 볼 수 있다(웹과 같음).
 class HomeScreen extends ConsumerStatefulWidget {
@@ -29,6 +30,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _search = TextEditingController();
   final _scroll = ScrollController();
   int? _mySchoolId;
+  String? _myDepartmentName;
 
   @override
   void initState() {
@@ -49,9 +51,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _loadMySchool();
       ref.read(alertUnreadCountProvider).refresh();
     } else {
-      setState(() => _mySchoolId = null);
-      if (_feed.query.schoolId != null) {
-        _feed.setQuery(_feed.query.copyWith(clearSchoolId: true));
+      setState(() {
+        _mySchoolId = null;
+        _myDepartmentName = null;
+      });
+      if (_feed.query.schoolId != null || _feed.query.departmentName != null) {
+        _feed.setQuery(_feed.query.copyWith(clearSchoolId: true, clearDepartmentName: true));
       }
     }
   }
@@ -59,11 +64,44 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _loadMySchool() async {
     if (!ref.read(sessionProvider).signedIn) return;
     try {
-      final id = await ref.read(postApiProvider).mySchool();
-      if (mounted && id != null) setState(() => _mySchoolId = id);
+      final info = await ref.read(postApiProvider).mySchoolInfo();
+      if (!mounted) return;
+      if (info.schoolId != null || info.departmentName != null) {
+        setState(() {
+          _mySchoolId = info.schoolId;
+          _myDepartmentName = info.departmentName;
+        });
+      }
     } catch (_) {
-      // 학교 조회 실패는 퀵 칩만 숨기고 무시
+      // 학교·학과 조회 실패는 퀵 칩만 숨기고 무시
     }
+  }
+
+  Future<void> _scanBarcodeToSearch() async {
+    final code = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const BarcodeScannerScreen()),
+    );
+    if (code == null || code.trim().isEmpty || !mounted) return;
+    var keyword = code.trim();
+    if (_session.signedIn) {
+      try {
+        final info = await ref.read(postApiProvider).lookupIsbn(keyword);
+        final title = (info['book_title'] as String?)?.trim();
+        if (title != null && title.isNotEmpty) keyword = title;
+      } catch (_) {
+        // ISBN 조회 실패 시 스캔한 번호 그대로 검색
+      }
+    }
+    if (!mounted) return;
+    _search.text = keyword;
+    _runSearch(keyword);
+  }
+
+  void _toggleMyDepartment() {
+    final name = _myDepartmentName;
+    if (name == null || name.isEmpty) return;
+    final active = _feed.query.departmentName == name;
+    _feed.setQuery(_feed.query.copyWith(departmentName: active ? null : name, clearDepartmentName: active));
   }
 
   void _runSearch(String text) {
@@ -225,7 +263,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           suffixIcon: ListenableBuilder(
                             listenable: _search,
                             builder: (context, _) => _search.text.isEmpty
-                                ? const SizedBox.shrink()
+                                ? IconButton(
+                                    key: const Key('home-barcode-scan-btn'),
+                                    tooltip: 'ISBN 바코드 스캔 검색',
+                                    icon: const Icon(Icons.qr_code_scanner, size: 19),
+                                    onPressed: _scanBarcodeToSearch,
+                                  )
                                 : IconButton(
                                     tooltip: '지우기',
                                     icon: const Icon(Icons.clear, size: 18),
@@ -331,6 +374,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               post: post,
               imageBase: imageBase,
               lang: lang,
+              enableHero: true,
               onTap: () {
                 _prefs.recordViewedPost(RecentPost(
                   id: post.id,
@@ -358,6 +402,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget _listHeader(AppLang lang) {
     final cs = Theme.of(context).colorScheme;
     final mySchoolActive = _mySchoolId != null && _feed.query.schoolId == _mySchoolId;
+    final myDeptActive = _myDepartmentName != null && _feed.query.departmentName == _myDepartmentName;
     final freeOnlyActive = _feed.query.maxPrice == 0 && _feed.query.minPrice == null;
 
     return ListenableBuilder(
@@ -380,6 +425,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       label: Text(tr(lang, 'home.my_school')),
                       selected: mySchoolActive,
                       onSelected: (_) => _toggleMySchool(),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  if (_myDepartmentName != null) ...[
+                    FilterChip(
+                      key: const Key('chip-my-department'),
+                      label: const Text('우리 학과만'),
+                      selected: myDeptActive,
+                      onSelected: (_) => _toggleMyDepartment(),
                     ),
                     const SizedBox(width: 8),
                   ],

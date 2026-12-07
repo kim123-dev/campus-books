@@ -19,9 +19,13 @@ abstract class TokenStorage {
   Future<void> clear();
 }
 
-/// 안드로이드 Keystore로 암호화해 저장한다. 요청마다 Keystore를 읽지 않도록 메모리에도 둔다.
+/// 안드로이드 Keystore / iOS Keychain(현재 기기 한정)으로 암호화해 저장한다. 요청마다 읽지 않도록 메모리에도 둔다.
 class SecureTokenStorage implements TokenStorage {
-  SecureTokenStorage([FlutterSecureStorage? storage]) : _storage = storage ?? const FlutterSecureStorage();
+  SecureTokenStorage([FlutterSecureStorage? storage])
+      : _storage = storage ??
+            const FlutterSecureStorage(
+              iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
+            );
 
   static const _accessKey = 'access_token';
   static const _refreshKey = 'refresh_token';

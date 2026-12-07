@@ -15,6 +15,7 @@ class PostQuery {
     this.maxPrice,
     this.sort,
     this.schoolId,
+    this.departmentName,
   });
 
   final String q;
@@ -27,6 +28,7 @@ class PostQuery {
   final int? maxPrice;
   final String? sort;
   final int? schoolId;
+  final String? departmentName;
 
   bool get hasAdvancedFilters =>
       (status != null && status!.isNotEmpty) ||
@@ -34,6 +36,7 @@ class PostQuery {
       minPrice != null ||
       maxPrice != null ||
       schoolId != null ||
+      (departmentName != null && departmentName!.trim().isNotEmpty) ||
       (sort != null && sort!.isNotEmpty && sort != 'latest');
 
   PostQuery copyWith({
@@ -51,6 +54,8 @@ class PostQuery {
     bool clearSort = false,
     int? schoolId,
     bool clearSchoolId = false,
+    String? departmentName,
+    bool clearDepartmentName = false,
   }) =>
       PostQuery(
         q: q ?? this.q,
@@ -61,6 +66,7 @@ class PostQuery {
         maxPrice: clearMaxPrice ? null : (maxPrice ?? this.maxPrice),
         sort: clearSort ? null : (sort ?? this.sort),
         schoolId: clearSchoolId ? null : (schoolId ?? this.schoolId),
+        departmentName: clearDepartmentName ? null : (departmentName ?? this.departmentName),
       );
 }
 
@@ -79,6 +85,8 @@ class PostApi {
       if (query.minPrice != null) 'min_price': query.minPrice,
       if (query.maxPrice != null) 'max_price': query.maxPrice,
       if (query.schoolId != null) 'school_id': query.schoolId,
+      if (query.departmentName != null && query.departmentName!.trim().isNotEmpty)
+        'department_name': query.departmentName!.trim(),
       if (query.sort != null && query.sort!.isNotEmpty) 'sort': query.sort,
       'page': page,
       'size': postPageSize,
@@ -93,10 +101,18 @@ class PostApi {
   }
 
   /// 내 학교 번호(없으면 null). 글쓰기에서 학교를 미리 고르는 데 쓴다.
-  Future<int?> mySchool() async {
+  Future<int?> mySchool() async => (await mySchoolInfo()).schoolId;
+
+  /// 내 학교 번호와 학과명(유사 학과 필터용).
+  Future<({int? schoolId, String? departmentName})> mySchoolInfo() async {
     final response = await dio.get<dynamic>('/users/me/school');
-    final school = (response.data as Map)['school'] as Map?;
-    return school?['id'] as int?;
+    final data = response.data as Map;
+    final school = data['school'] as Map?;
+    final dept = data['department'] as Map?;
+    return (
+      schoolId: school?['id'] as int?,
+      departmentName: dept?['name'] as String?,
+    );
   }
 
   /// GET /posts/{id}. 로그인하지 않아도 볼 수 있다.
@@ -176,5 +192,39 @@ class PostApi {
     final cleaned = isbn.replaceAll(RegExp(r'[\s-]+'), '').trim();
     final response = await dio.get<dynamic>('/posts/isbn/$cleaned');
     return (response.data as Map).cast<String, dynamic>();
+  }
+
+  /// GET /posts/price-stats. 비슷한 교재의 평균·최저·최고가 시세 통계.
+  Future<PriceStats?> priceStats(String bookTitle, {int? excludePostId}) async {
+    final trimmed = bookTitle.trim();
+    if (trimmed.length < 2) return null;
+    try {
+      final response = await dio.get<dynamic>(
+        '/posts/price-stats',
+        queryParameters: {
+          'book_title': trimmed,
+          'exclude_post_id': ?excludePostId,
+        },
+      );
+      final stats = PriceStats.fromJson((response.data as Map).cast<String, dynamic>());
+      return stats.count > 0 && stats.avgPrice != null ? stats : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// POST /translate. 게시글·채팅 텍스트 실시간 번역(ko / en / zh-CN).
+  Future<List<String>?> translate(List<String> texts, String targetLang) async {
+    if (texts.isEmpty) return const [];
+    try {
+      final response = await dio.post<dynamic>(
+        '/translate',
+        data: {'texts': texts, 'target_lang': targetLang},
+      );
+      final list = ((response.data as Map)['translations'] as List?) ?? const [];
+      return [for (final item in list.cast<Map<String, dynamic>>()) (item['text'] as String?) ?? ''];
+    } catch (_) {
+      return null;
+    }
   }
 }

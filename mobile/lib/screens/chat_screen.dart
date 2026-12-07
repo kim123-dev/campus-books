@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import '../api/api_error.dart';
 import '../chat/chat_api.dart';
 import '../chat/chat_models.dart';
+import '../l10n.dart';
 import '../posts/post_format.dart';
 import '../providers.dart';
 import '../widgets/report_dialog.dart';
@@ -37,6 +38,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   bool _offerFormOpen = false;
   bool _offerBusy = false;
   List<ChatMessage> _messages = [];
+  final Map<int, String> _translations = {};
+  bool _showTranslations = false;
+  bool _translating = false;
   bool _loading = true;
   bool _hasOlder = false;
   bool _loadingOlder = false;
@@ -170,7 +174,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (!mounted || _polling || _detail == null) return;
     _polling = true;
     try {
-      final afterId = _messages.isNotEmpty ? _messages.last.id : null;
+      final serverMessages = _messages.where((m) => m.id > 0).toList();
+      final afterId = serverMessages.isNotEmpty ? serverMessages.last.id : null;
       final page = await ref.read(chatApiProvider).listMessages(
             widget.conversationId,
             afterId: afterId,
@@ -220,24 +225,85 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Future<void> _send() async {
     final text = _input.text.trim();
     if (text.isEmpty || _sending || !(_detail?.canSend ?? false)) return;
-    setState(() => _sending = true);
+    // 낙관적 전송: 서버 응답 전에 말풍선을 즉시 띄우고, 성공 시 확정·실패 시 되돌린다.
+    final tempId = -DateTime.now().microsecondsSinceEpoch;
+    final optimistic = ChatMessage(
+      id: tempId,
+      senderId: -1,
+      isMine: true,
+      content: text,
+      createdAt: DateTime.now().toUtc(),
+    );
+    _input.clear();
+    setState(() {
+      _sending = true;
+      _messages = [..._messages, optimistic];
+    });
+    _scrollToBottom(animate: true);
     try {
       final created = await ref.read(chatApiProvider).sendMessage(widget.conversationId, text);
       if (!mounted) return;
-      _input.clear();
       setState(() {
-        if (!_messages.any((m) => m.id == created.id)) {
-          _messages = [..._messages, created];
+        final withoutTemp = _messages.where((m) => m.id != tempId).toList();
+        if (!withoutTemp.any((m) => m.id == created.id)) {
+          withoutTemp.add(created);
         }
+        _messages = withoutTemp;
       });
       _scrollToBottom(animate: true);
     } catch (e) {
       if (!mounted) return;
+      setState(() {
+        _messages = _messages.where((m) => m.id != tempId).toList();
+      });
+      if (_input.text.isEmpty) _input.text = text;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(ApiError.from(e).message)));
     } finally {
       if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _toggleChatTranslations() async {
+    if (_showTranslations) {
+      setState(() => _showTranslations = false);
+      return;
+    }
+    final lang = ref.read(localeProvider).value;
+    final target = switch (lang) {
+      AppLang.en => 'en',
+      AppLang.zh => 'zh-CN',
+      AppLang.ko => 'ko',
+    };
+    final toTranslate = _messages
+        .where((m) => m.id > 0 && !m.isMine && m.content.trim().isNotEmpty && !_translations.containsKey(m.id))
+        .take(30)
+        .toList();
+    if (toTranslate.isEmpty) {
+      setState(() => _showTranslations = true);
+      return;
+    }
+    if (_translating) return;
+    setState(() => _translating = true);
+    final results = await ref.read(postApiProvider).translate(
+      [for (final m in toTranslate) m.content],
+      target,
+    );
+    if (!mounted) return;
+    setState(() {
+      _translating = false;
+      if (results != null) {
+        for (var i = 0; i < toTranslate.length && i < results.length; i++) {
+          _translations[toTranslate[i].id] = results[i];
+        }
+        _showTranslations = true;
+      }
+    });
+    if (results == null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('번역에 실패했습니다. 잠시 후 다시 시도해 주세요.')));
     }
   }
 
@@ -424,6 +490,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       appBar: AppBar(
         title: Text(detail?.partner.nickname ?? '쪽지'),
         actions: [
+          if (detail != null)
+            IconButton(
+              key: const Key('chat-translate-btn'),
+              tooltip: _showTranslations ? '번역 숨기기' : '상대 메시지 번역',
+              onPressed: _translating ? null : _toggleChatTranslations,
+              icon: _translating
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(
+                      Icons.translate,
+                      color: _showTranslations ? Theme.of(context).colorScheme.primary : null,
+                    ),
+            ),
           if (detail != null)
             PopupMenuButton<String>(
               key: const Key('chat-more-menu'),
@@ -686,6 +768,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         final msg = _messages[_hasOlder ? index - 1 : index];
         return _MessageBubble(
           message: msg,
+          translatedText: _showTranslations && !msg.isMine ? _translations[msg.id] : null,
           onAppointmentAction: _handleAppointmentAction,
           onReportMessage: msg.isMine ? null : () => _openMessageReportDialog(msg.id),
         );
@@ -875,11 +958,13 @@ class _PostBanner extends StatelessWidget {
 class _MessageBubble extends StatelessWidget {
   const _MessageBubble({
     required this.message,
+    this.translatedText,
     this.onAppointmentAction,
     this.onReportMessage,
   });
 
   final ChatMessage message;
+  final String? translatedText;
   final void Function(int appointmentId, String action)? onAppointmentAction;
   final VoidCallback? onReportMessage;
 
@@ -930,13 +1015,26 @@ class _MessageBubble extends StatelessWidget {
               ],
               if (appt != null) ...[
                 _buildAppointmentCard(context, appt, mine),
-              ] else if (message.content.isNotEmpty)
+              ] else if (message.content.isNotEmpty) ...[
                 Text(
                   message.content,
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: mine ? cs.onPrimary : cs.onSurface,
+                    color: mine
+                        ? cs.onPrimary.withValues(alpha: message.id < 0 ? 0.7 : 1.0)
+                        : cs.onSurface,
                   ),
                 ),
+                if (translatedText != null && translatedText!.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    translatedText!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: cs.primary,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+              ],
             ],
           ),
         ),

@@ -6,7 +6,7 @@
 
 ## 기술 스택
 - 백엔드: Python, FastAPI, SQLAlchemy, Pydantic
-- DB: MySQL (개발 중에는 SQLite 사용 가능)
+- DB: PostgreSQL (개발·테스트에서는 SQLite 사용 가능)
 - 인증: JWT (비밀번호는 bcrypt 해시)
 - 프론트: 순수 HTML/CSS/JS (fetch로 API 호출)
 

@@ -16,6 +16,7 @@ class PostCard extends StatelessWidget {
     this.now,
     this.trailing,
     this.lang = AppLang.ko,
+    this.enableHero = false,
   });
 
   final PostSummary post;
@@ -30,6 +31,7 @@ class PostCard extends StatelessWidget {
   /// 카드 오른쪽 끝(내 글 목록의 관리 메뉴)
   final Widget? trailing;
   final AppLang lang;
+  final bool enableHero;
 
   @override
   Widget build(BuildContext context) {
@@ -54,10 +56,18 @@ class PostCard extends StatelessWidget {
               children: [
                 Opacity(
                   opacity: sold ? 0.5 : 1,
-                  child: PostThumbnail(
-                    url: post.thumbnailUrl == null ? null : '$imageBase${post.thumbnailUrl}',
-                    size: 88,
-                  ),
+                  child: enableHero && post.thumbnailUrl != null
+                      ? Hero(
+                          tag: 'post-thumb-${post.id}',
+                          child: PostThumbnail(
+                            url: '$imageBase${post.thumbnailUrl}',
+                            size: 88,
+                          ),
+                        )
+                      : PostThumbnail(
+                          url: post.thumbnailUrl == null ? null : '$imageBase${post.thumbnailUrl}',
+                          size: 88,
+                        ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(

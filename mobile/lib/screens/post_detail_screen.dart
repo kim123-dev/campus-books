@@ -31,6 +31,11 @@ class PostDetailScreen extends ConsumerStatefulWidget {
 
 class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   PostDetail? _post;
+  PriceStats? _priceStats;
+  String? _translatedTitle;
+  String? _translatedDescription;
+  bool _showTranslated = false;
+  bool _translating = false;
   int? _myId;
   ApiError? _error;
   bool _loading = true;
@@ -89,10 +94,12 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
         ref.read(authServiceProvider).myId(),
       ]);
       if (!mounted) return;
+      final loadedPost = results[0] as PostDetail;
       setState(() {
-        _post = results[0] as PostDetail;
+        _post = loadedPost;
         _myId = results[1] as int?;
       });
+      _loadPriceStats(loadedPost);
     } catch (e) {
       if (!mounted) return;
       final error = ApiError.from(e);
@@ -104,6 +111,46 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       if (error.status == 404) ref.read(postEventsProvider).emit(PostEvent.deleted(widget.postId));
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loadPriceStats(PostDetail post) async {
+    final stats = await ref.read(postApiProvider).priceStats(post.bookTitle, excludePostId: post.id);
+    if (mounted) setState(() => _priceStats = stats);
+  }
+
+  Future<void> _toggleTranslate(PostDetail post, AppLang lang) async {
+    if (_showTranslated) {
+      setState(() => _showTranslated = false);
+      return;
+    }
+    if (_translatedTitle != null) {
+      setState(() => _showTranslated = true);
+      return;
+    }
+    if (_translating) return;
+    setState(() => _translating = true);
+    final target = switch (lang) {
+      AppLang.en => 'en',
+      AppLang.zh => 'zh-CN',
+      AppLang.ko => 'ko',
+    };
+    final desc = (post.description ?? '').trim();
+    final texts = [post.title, if (desc.isNotEmpty) desc];
+    final translated = await ref.read(postApiProvider).translate(texts, target);
+    if (!mounted) return;
+    setState(() {
+      _translating = false;
+      if (translated != null && translated.isNotEmpty) {
+        _translatedTitle = translated[0];
+        _translatedDescription = translated.length > 1 ? translated[1] : null;
+        _showTranslated = true;
+      }
+    });
+    if (translated == null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('번역에 실패했습니다. 잠시 후 다시 시도해 주세요.')));
     }
   }
 
@@ -190,6 +237,22 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
         appBar: AppBar(
           title: Text(tr(lang, 'post.title')),
           actions: [
+            if (post != null)
+              IconButton(
+                key: const Key('translate-post-btn'),
+                tooltip: _showTranslated ? '원문 보기' : '번역하기',
+                onPressed: _translating ? null : () => _toggleTranslate(post, lang),
+                icon: _translating
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        Icons.translate,
+                        color: _showTranslated ? Theme.of(context).colorScheme.primary : null,
+                      ),
+              ),
             if (post != null)
               IconButton(
                 key: const Key('share-post-btn'),
@@ -290,9 +353,52 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
               const Divider(height: 24),
               StatusBadge(status: post.status),
               const SizedBox(height: 8),
-              Text(post.title, style: theme.textTheme.titleLarge),
+              Text(
+                _showTranslated && _translatedTitle != null ? _translatedTitle! : post.title,
+                style: theme.textTheme.titleLarge,
+              ),
               const SizedBox(height: 4),
               Text(formatPrice(post.price), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+              if (_priceStats != null && _priceStats!.avgPrice != null) ...[
+                const SizedBox(height: 10),
+                Container(
+                  key: const Key('detail-price-stats'),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Icon(Icons.insights_outlined, size: 16, color: theme.colorScheme.primary),
+                      Text(
+                        '비슷한 교재 평균 ${formatPrice(_priceStats!.avgPrice!)} '
+                        '(${formatPrice(_priceStats!.minPrice ?? _priceStats!.avgPrice!)}~'
+                        '${formatPrice(_priceStats!.maxPrice ?? _priceStats!.avgPrice!)} · ${_priceStats!.count}건)',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      if (post.price > 0 && post.price < _priceStats!.avgPrice!)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.green.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '평균보다 저렴해요',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: Colors.green.shade700,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               for (final (label, value) in info)
                 Padding(
@@ -308,9 +414,31 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                     ],
                   ),
                 ),
-              if ((post.description ?? '').trim().isNotEmpty) ...[
+              if (_loading && post.description == null) ...[
                 const Divider(height: 24),
-                Text(post.description!, style: theme.textTheme.bodyLarge),
+                Container(
+                  height: 14,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  height: 14,
+                  width: 200,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                ),
+              ] else if ((post.description ?? '').trim().isNotEmpty) ...[
+                const Divider(height: 24),
+                Text(
+                  _showTranslated && _translatedDescription != null ? _translatedDescription! : post.description!,
+                  style: theme.textTheme.bodyLarge,
+                ),
               ],
             ],
           ),
@@ -346,12 +474,22 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
               )),
               child: Semantics(
                 label: '사진 ${index + 1}/${urls.length}, 눌러서 크게 보기',
-                child: CachedNetworkImage(
-                  imageUrl: urls[index],
-                  fit: BoxFit.cover,
-                  placeholder: (_, _) => const ColoredBox(color: Colors.black12),
-                  errorWidget: (_, _, _) => const Center(child: Icon(Icons.broken_image_outlined)),
-                ),
+                child: index == 0
+                    ? Hero(
+                        tag: 'post-thumb-${post.id}',
+                        child: CachedNetworkImage(
+                          imageUrl: urls[index],
+                          fit: BoxFit.cover,
+                          placeholder: (_, _) => const ColoredBox(color: Colors.black12),
+                          errorWidget: (_, _, _) => const Center(child: Icon(Icons.broken_image_outlined)),
+                        ),
+                      )
+                    : CachedNetworkImage(
+                        imageUrl: urls[index],
+                        fit: BoxFit.cover,
+                        placeholder: (_, _) => const ColoredBox(color: Colors.black12),
+                        errorWidget: (_, _, _) => const Center(child: Icon(Icons.broken_image_outlined)),
+                      ),
               ),
             ),
           ),
