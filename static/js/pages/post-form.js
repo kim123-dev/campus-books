@@ -4,8 +4,8 @@
 // 글을 쓰는 동안 업로드가 끝나므로 저장 버튼을 누른 뒤 기다리는 시간이 거의 없다.
 import { createPost, deletePendingImage, getMySchool, getPost, getPriceStats, listDepartments, listSchools, lookupBookByIsbn, updatePost, uploadPendingImage } from "../api.js";
 import { redirectToLogin, renderHeader } from "../auth.js";
-import { decodeIsbnFromCanvas } from "../barcode-ean13.js";
 import { t } from "../i18n.js";
+import { openIsbnScanner } from "../isbn-scanner.js";
 import { preparePhoto } from "../photo-resize.js";
 import { createAutocomplete } from "../school-picker.js";
 import { getToken } from "../token.js";
@@ -268,28 +268,9 @@ function setupIsbnLookup() {
   const input = document.getElementById("isbn-input");
   const lookupBtn = document.getElementById("isbn-lookup-btn");
   const scanBtn = document.getElementById("isbn-scan-btn");
-  const scannerBox = document.getElementById("isbn-scanner");
-  const video = document.getElementById("isbn-video");
-  const closeScanBtn = document.getElementById("isbn-scan-close");
   const statusEl = document.getElementById("isbn-status");
   const errorEl = document.getElementById("isbn-error");
   if (!input || !lookupBtn) return;
-
-  let scanStream = null;
-  let scanFrameId = null;
-
-  const stopScanner = () => {
-    if (scanFrameId !== null) {
-      window.cancelAnimationFrame(scanFrameId);
-      scanFrameId = null;
-    }
-    if (scanStream) {
-      for (const track of scanStream.getTracks()) track.stop();
-      scanStream = null;
-    }
-    if (video) video.srcObject = null;
-    if (scannerBox) scannerBox.hidden = true;
-  };
 
   const runLookup = async (rawValue) => {
     statusEl.hidden = true;
@@ -335,72 +316,15 @@ function setupIsbnLookup() {
     }
   });
 
-  // 카메라 접근이 가능한 모든 브라우저(아이폰 Safari·안드로이드 Chrome·PC)에서 바코드 스캔을 지원한다.
-  if (scanBtn && navigator.mediaDevices?.getUserMedia) {
-    scanBtn.hidden = false;
-    closeScanBtn?.addEventListener("click", stopScanner);
-    window.addEventListener("pagehide", stopScanner);
-
-    scanBtn.addEventListener("click", async () => {
-      errorEl.hidden = true;
-      statusEl.hidden = true;
-      try {
-        const nativeDetector =
-          typeof window.BarcodeDetector === "function"
-            ? new window.BarcodeDetector({ formats: ["ean_13", "ean_8"] })
-            : null;
-        const canvas = document.createElement("canvas");
-        const ctx = canvas.getContext("2d", { willReadFrequently: true });
-        scanStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } },
-          audio: false,
-        });
-        video.srcObject = scanStream;
-        await video.play();
-        scannerBox.hidden = false;
-
-        let lastScanAt = 0;
-        const tick = async (ts) => {
-          if (!scanStream) return;
-          if (ts - lastScanAt >= 150 && video.readyState >= 2 && video.videoWidth > 0) {
-            lastScanAt = ts;
-            let detected = null;
-            if (nativeDetector) {
-              try {
-                const codes = await nativeDetector.detect(video);
-                detected = codes.find((item) => item?.rawValue)?.rawValue ?? null;
-              } catch {
-                detected = null;
-              }
-            }
-            // 아이폰 Safari 등 BarcodeDetector 미지원 브라우저는 순수 JS EAN-13 디코더로 읽는다.
-            if (!detected && ctx) {
-              const targetW = Math.min(960, video.videoWidth);
-              const targetH = Math.round((video.videoHeight / video.videoWidth) * targetW);
-              if (canvas.width !== targetW || canvas.height !== targetH) {
-                canvas.width = targetW;
-                canvas.height = targetH;
-              }
-              ctx.drawImage(video, 0, 0, targetW, targetH);
-              detected = decodeIsbnFromCanvas(canvas);
-            }
-            if (detected) {
-              stopScanner();
-              input.value = detected;
-              runLookup(detected);
-              return;
-            }
-          }
-          scanFrameId = window.requestAnimationFrame(tick);
-        };
-        scanFrameId = window.requestAnimationFrame(tick);
-      } catch {
-        stopScanner();
-        errorEl.textContent = t("form.isbn_camera_error");
-        errorEl.hidden = false;
-      }
-    });
-  }
+  // 카메라 또는 바코드 사진으로 스캔한다. 카메라가 없는 PC에서도 "사진으로 스캔"이 있어 버튼을 항상 보여준다.
+  scanBtn?.addEventListener("click", async () => {
+    errorEl.hidden = true;
+    statusEl.hidden = true;
+    const isbn = await openIsbnScanner();
+    if (!isbn) return;
+    input.value = isbn;
+    runLookup(isbn);
+  });
 }
 
 // ---------- 화면 준비 ----------

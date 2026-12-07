@@ -41,6 +41,8 @@
           <!-- 검색창 한 줄 + 검색·필터 버튼. 필터 버튼을 누르면 아래 칸이 펼쳐진다. (PC·모바일 같은 구조) -->
           <div class="filter-form__search-row">
             <input id="q" name="q" type="search" maxlength="100" placeholder="교재명, 과목명" enterkeyhint="search" data-i18n-attr="placeholder:home.search_placeholder" />
+            <!-- 책 뒷면 바코드로 검색(로그인 시에만 보임). ISBN → 교재명으로 바꿔 검색어에 넣는다. (static/js/isbn-scanner.js) -->
+            <button type="button" id="barcode-search-button" class="button filter-form__icon-button" aria-label="바코드로 교재 검색" data-i18n-attr="aria-label:home.barcode_search" hidden><svg class="icon icon--barcode" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg></button>
             <button type="submit" id="search-button" class="button button--primary filter-form__icon-button" aria-label="검색" data-i18n-attr="aria-label:common.search"><svg class="icon icon--search" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg></button>
             <button
               type="button"
@@ -51,6 +53,8 @@
             ><svg class="icon icon--filter" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span data-i18n="term.filter">필터</span></button>
           </div>
           <p class="field-error" data-error-for="q" hidden></p>
+          <!-- 바코드 검색 진행·오류 안내 (교재 조회 중…, 못 찾음 등) -->
+          <p id="barcode-search-status" class="barcode-search-status" role="status" aria-live="polite" hidden></p>
           <!-- 최근 검색어: 검색창을 눌렀을 때 이 브라우저의 최근 검색어(최대 8개)를 칩으로 보여준다. -->
           <div id="recent-searches" class="recent-searches" hidden>
             <div class="recent-searches__head">

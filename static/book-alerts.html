@@ -33,7 +33,12 @@
         <form id="alert-form" class="alert-form" novalidate>
           <div class="field">
             <label for="alert-keyword" data-i18n="alerts.keyword">키워드</label>
-            <input id="alert-keyword" name="keyword" type="text" minlength="2" maxlength="100" placeholder="예: 자료구조" data-i18n-attr="placeholder:home.course_placeholder" required />
+            <div class="isbn-row">
+              <input id="alert-keyword" name="keyword" type="text" minlength="2" maxlength="100" placeholder="예: 자료구조" data-i18n-attr="placeholder:home.course_placeholder" required />
+              <!-- 책 뒷면 바코드를 찍으면 교재명을 키워드로 채운다. (static/js/isbn-scanner.js) -->
+              <button type="button" id="alert-scan-btn" class="button" data-i18n="form.isbn_scan">바코드 스캔</button>
+            </div>
+            <p id="alert-scan-status" class="field-success" role="status" hidden></p>
             <p class="field-error" data-error-for="keyword" hidden></p>
           </div>
           <div class="field">

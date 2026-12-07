@@ -1,8 +1,9 @@
 // 목록 화면: 필터 → API 호출 → 카드 그리기 → 페이지 이동.
 // 필터와 페이지는 주소창(?q=...&page=2)에 저장한다. 새로고침, 뒤로 가기, 링크 공유에도 같은 결과가 나오게 하기 위해서다.
-import { getDepartment, getMySchool, getSchool, listDepartments, listPosts, listSchools } from "../api.js";
+import { getDepartment, getMySchool, getSchool, listDepartments, listPosts, listSchools, lookupBookByIsbn } from "../api.js";
 import { renderHeader } from "../auth.js";
 import { t } from "../i18n.js";
+import { openIsbnScanner, searchTermFromBookTitle } from "../isbn-scanner.js";
 import { showInstallGuide } from "../pwa.js";
 import {
   addRecentSearch,
@@ -110,6 +111,44 @@ form.addEventListener("submit", (event) => {
   }
   navigate(next, 1); // 조건이 바뀌면 첫 페이지부터 본다.
 });
+
+// ---------- 바코드로 검색 ----------
+
+const barcodeButton = document.getElementById("barcode-search-button");
+const barcodeStatus = document.getElementById("barcode-search-status");
+
+function setBarcodeStatus(text, isError = false) {
+  if (!barcodeStatus) return;
+  barcodeStatus.textContent = text || "";
+  barcodeStatus.hidden = !text;
+  barcodeStatus.classList.toggle("barcode-search-status--error", isError);
+}
+
+// ISBN 조회 API는 로그인 사용자만 쓸 수 있으므로(익명 프록시 악용 방지) 로그인했을 때만 버튼을 보인다.
+mePromise.then((me) => {
+  if (!me || !barcodeButton) return;
+  barcodeButton.hidden = false;
+  barcodeButton.addEventListener("click", onBarcodeSearch);
+});
+
+async function onBarcodeSearch() {
+  setBarcodeStatus("");
+  const isbn = await openIsbnScanner();
+  if (!isbn) return;
+  barcodeButton.disabled = true;
+  setBarcodeStatus(t("home.barcode_looking_up", { isbn }));
+  try {
+    const book = await lookupBookByIsbn(isbn);
+    const term = searchTermFromBookTitle(book.title);
+    form.elements.q.value = term;
+    setBarcodeStatus(t("home.barcode_found", { title: book.title }));
+    form.requestSubmit();
+  } catch (error) {
+    setBarcodeStatus(error.status === 404 ? t("home.barcode_not_found") : error.message, true);
+  } finally {
+    barcodeButton.disabled = false;
+  }
+}
 
 // ---------- 최근 검색어·최근 본 교재 ----------
 

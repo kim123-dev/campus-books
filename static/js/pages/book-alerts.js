@@ -1,8 +1,9 @@
 // 찾는 교재 화면: 조건(키워드·최대 가격)을 등록·삭제한다. 로그인이 필요하다. ("찾는 교재 n/10")
 // 조건에 맞는 판매 중인 새 글이 올라오면 알림 화면(alerts.html)에 쌓이고 헤더 종 배지에 더해진다.
-import { createAlert, deleteAlert, listAlerts } from "../api.js";
+import { createAlert, deleteAlert, listAlerts, lookupBookByIsbn } from "../api.js";
 import { redirectToLogin, renderHeader } from "../auth.js";
 import { t } from "../i18n.js";
+import { openIsbnScanner, searchTermFromBookTitle } from "../isbn-scanner.js";
 import { getToken } from "../token.js";
 import { clearFormErrors, el, formatPrice, showFormErrors, withContextMessage } from "../ui.js";
 
@@ -10,6 +11,8 @@ const alertForm = document.getElementById("alert-form");
 const alertFormError = document.getElementById("alert-form-error");
 const alertList = document.getElementById("alert-list");
 const alertCount = document.getElementById("alert-count");
+const scanButton = document.getElementById("alert-scan-btn");
+const scanStatus = document.getElementById("alert-scan-status");
 
 init();
 
@@ -25,7 +28,29 @@ async function init() {
     return;
   }
   alertForm.addEventListener("submit", onSubmitAlert);
+  scanButton?.addEventListener("click", onScanKeyword);
   loadAlerts();
+}
+
+// 책 뒷면 바코드 → ISBN 조회 → 교재명을 키워드 칸에 채운다. 등록은 사용자가 최대 가격을 정한 뒤 직접 누른다.
+async function onScanKeyword() {
+  clearFormErrors(alertForm, alertFormError);
+  scanStatus.hidden = true;
+  const isbn = await openIsbnScanner();
+  if (!isbn) return;
+  scanButton.disabled = true;
+  try {
+    const book = await lookupBookByIsbn(isbn);
+    alertForm.elements.keyword.value = searchTermFromBookTitle(book.title);
+    scanStatus.textContent = t("form.isbn_found", { title: book.title });
+    scanStatus.hidden = false;
+    alertForm.elements.max_price.focus();
+  } catch (error) {
+    if (handleAuthError(error)) return;
+    showFormErrors(alertForm, alertFormError, { fieldErrors: { keyword: error.message }, fieldOriginals: { keyword: error.original } });
+  } finally {
+    scanButton.disabled = false;
+  }
 }
 
 // 401(토큰 만료)이면 로그인 화면으로 보낸다. 처리했으면 true.
@@ -98,6 +123,7 @@ async function onSubmitAlert(event) {
   try {
     await createAlert(data);
     alertForm.reset();
+    scanStatus.hidden = true;
     keyword.focus();
   } catch (error) {
     if (handleAuthError(error)) return;

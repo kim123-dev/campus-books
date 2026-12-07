@@ -156,16 +156,48 @@ export function decodeEan13Scanline(bits) {
   return tryDirection(runs, colors) || tryDirection([...runs].reverse(), [...colors].reverse());
 }
 
-/** Canvas의 RGBA 픽셀에서 중앙 여러 가로줄을 샘플링해 ISBN-13(978/979) 바코드를 읽는다. */
-export function decodeIsbnFromCanvas(canvas) {
+/** ISBN-10 체크섬 검사 (마지막 자리는 X 가능). */
+export function isValidIsbn10(code) {
+  if (!/^\d{9}[\dX]$/.test(code)) return false;
+  let sum = 0;
+  for (let i = 0; i < 10; i += 1) {
+    const value = code[i] === "X" ? 10 : Number(code[i]);
+    sum += value * (10 - i);
+  }
+  return sum % 11 === 0;
+}
+
+/**
+ * 스캐너가 읽은 값을 책 ISBN으로 정리한다. 책이 아닌 상품 바코드(880… 등)나 체크섬이 틀린 값은 null.
+ * BarcodeDetector는 과자·음료 바코드도 읽으므로, 서버에 보내기 전에 여기서 걸러 헛된 조회를 막는다.
+ */
+export function toIsbn(raw) {
+  const cleaned = String(raw ?? "").replace(/[\s-]+/g, "").toUpperCase();
+  if (/^\d{13}$/.test(cleaned)) {
+    return isValidEan13(cleaned) && (cleaned.startsWith("978") || cleaned.startsWith("979")) ? cleaned : null;
+  }
+  return isValidIsbn10(cleaned) ? cleaned : null;
+}
+
+// 카메라 프레임용: 가이드 선 근처(가운데) 가로줄 몇 개만 본다. (150ms마다 돌므로 가볍게)
+export const CENTER_ROWS = [0.5, 0.44, 0.56, 0.38, 0.62, 0.32, 0.68];
+// 사진 파일용: 바코드가 사진 어디에 있든 찾도록 위에서 아래까지 촘촘히 본다. (한 번만 돌므로 넉넉히)
+export const DENSE_ROWS = Array.from({ length: 31 }, (_, i) => 0.05 + i * 0.03);
+// 국소 평균 대비 이 비율보다 어두우면 검은 막대로 본다. 흐린 사진을 위해 두 번째 값으로 한 번 더 본다.
+const THRESHOLDS = [0.92, 0.85];
+
+/**
+ * Canvas의 RGBA 픽셀에서 여러 가로줄을 샘플링해 ISBN-13(978/979) 바코드를 읽는다.
+ * rows는 높이 대비 위치(0~1) 목록. 기본은 카메라용 가운데 줄들.
+ */
+export function decodeIsbnFromCanvas(canvas, { rows = CENTER_ROWS } = {}) {
   const width = canvas.width;
   const height = canvas.height;
   if (width < 120 || height < 40) return null;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return null;
 
-  const rowRatios = [0.5, 0.44, 0.56, 0.38, 0.62, 0.32, 0.68];
-  for (const ratio of rowRatios) {
+  for (const ratio of rows) {
     const y = Math.floor(height * ratio);
     const data = ctx.getImageData(0, y, width, 1).data;
     const gray = new Uint8Array(width);
@@ -185,15 +217,17 @@ export function decodeIsbnFromCanvas(canvas) {
     const prefix = new Uint32Array(width + 1);
     for (let x = 0; x < width; x += 1) prefix[x + 1] = prefix[x] + gray[x];
     const bits = new Uint8Array(width);
-    for (let x = 0; x < width; x += 1) {
-      const left = Math.max(0, x - win);
-      const right = Math.min(width, x + win + 1);
-      const localAvg = (prefix[right] - prefix[left]) / (right - left);
-      bits[x] = gray[x] < localAvg * 0.92 ? 1 : 0;
-    }
-    const code = decodeEan13Scanline(bits);
-    if (code && (code.startsWith("978") || code.startsWith("979"))) {
-      return code;
+    for (const threshold of THRESHOLDS) {
+      for (let x = 0; x < width; x += 1) {
+        const left = Math.max(0, x - win);
+        const right = Math.min(width, x + win + 1);
+        const localAvg = (prefix[right] - prefix[left]) / (right - left);
+        bits[x] = gray[x] < localAvg * threshold ? 1 : 0;
+      }
+      const code = decodeEan13Scanline(bits);
+      if (code && (code.startsWith("978") || code.startsWith("979"))) {
+        return code;
+      }
     }
   }
   return null;
