@@ -354,3 +354,43 @@ def set_post_department(db: Session, post: Post, department_id: int | None) -> N
 def department_search_condition(department_id: int) -> ColumnElement[bool]:
     """목록 필터: 그 학과로 등록된 글만."""
     return Post.id.in_(select(PostDepartment.post_id).where(PostDepartment.department_id == department_id))
+
+
+_DEPT_SUFFIXES = (
+    "공학전공",
+    "공학과",
+    "공학부",
+    "학전공",
+    "학과군",
+    "학부",
+    "학과",
+    "전공",
+    "계열",
+    "과",
+)
+
+
+def department_core_keyword(name: str) -> str:
+    """학과명에서 학교마다 다르게 붙는 접미사(공학과·학부·전공 등)를 떼어 핵심 전공어를 추출한다.
+
+    예: '컴퓨터공학과' → '컴퓨터' (타 대학의 '컴퓨터학부', '정보컴퓨터학부'도 함께 검색됨)
+        '법학과' → '법학' (1글자로 줄어드는 경우 최소 2글자 유지)
+    """
+    cleaned = re.sub(r"\s*\([^)]*\)\s*", "", name).strip()
+    for suffix in _DEPT_SUFFIXES:
+        if cleaned.endswith(suffix):
+            stem = cleaned[: -len(suffix)].strip()
+            if len(stem) >= 2:
+                return stem
+    return cleaned
+
+
+def department_name_search_condition(department_name: str) -> ColumnElement[bool]:
+    """목록 필터: 학교와 무관하게 같은 계열(핵심 전공어 포함)의 학과로 등록된 글."""
+    core = department_core_keyword(department_name)
+    escaped = core.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return Post.id.in_(
+        select(PostDepartment.post_id)
+        .join(Department, Department.id == PostDepartment.department_id)
+        .where(Department.name.ilike(f"%{escaped}%", escape="\\"))
+    )

@@ -245,3 +245,39 @@ def test_post_update_filter_and_delete_department(
     # 글 삭제 시 post_departments 행도 함께 정리된다.
     assert client.delete(f"/posts/{p2}", headers=seller).status_code == 204
     assert db_session.scalar(select(func.count()).select_from(PostDepartment)) == 0
+
+
+def test_department_name_filter_matches_similar_departments_across_schools(
+    client: TestClient, seller: dict[str, str], db_session: Session
+) -> None:
+    s1 = School(name="울산과학대학교", sort_order=1, is_active=True)
+    s2 = School(name="부산대학교", sort_order=2, is_active=True)
+    s3 = School(name="경북대학교", sort_order=3, is_active=True)
+    db_session.add_all([s1, s2, s3])
+    db_session.flush()
+
+    d_cs = Department(school_id=s1.id, name="컴퓨터공학과", is_active=True)
+    d_info_cs = Department(school_id=s2.id, name="정보컴퓨터학부", is_active=True)
+    d_comp_fac = Department(school_id=s3.id, name="컴퓨터학부", is_active=True)
+    d_biz = Department(school_id=s2.id, name="경영학과", is_active=True)
+    db_session.add_all([d_cs, d_info_cs, d_comp_fac, d_biz])
+    db_session.commit()
+
+    p1 = client.post("/posts", json=_post_payload(school_id=s1.id, department_id=d_cs.id), headers=seller).json()["id"]
+    p2 = client.post("/posts", json=_post_payload(school_id=s2.id, department_id=d_info_cs.id), headers=seller).json()["id"]
+    p3 = client.post("/posts", json=_post_payload(school_id=s3.id, department_id=d_comp_fac.id), headers=seller).json()["id"]
+    client.post("/posts", json=_post_payload(school_id=s2.id, department_id=d_biz.id), headers=seller)
+
+    assert school_service.department_core_keyword("컴퓨터공학과") == "컴퓨터"
+    assert school_service.department_core_keyword("컴퓨터공학과(야간)") == "컴퓨터"
+    assert school_service.department_core_keyword("법학과") == "법학"
+
+    # 학교 필터 없이 department_name=컴퓨터공학과로 조회하면 타 대학 컴퓨터학부·정보컴퓨터학부까지 모두 나온다.
+    res = client.get("/posts", params={"department_name": "컴퓨터공학과"})
+    assert res.status_code == 200
+    assert {item["id"] for item in res.json()["items"]} == {p1, p2, p3}
+
+    # 학교 필터와 함께 쓰면 해당 학교의 컴퓨터 계열 글만 좁혀진다.
+    narrowed = client.get("/posts", params={"school_id": s1.id, "department_name": "컴퓨터공학과"})
+    assert narrowed.status_code == 200
+    assert [item["id"] for item in narrowed.json()["items"]] == [p1]

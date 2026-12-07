@@ -32,7 +32,7 @@ import {
 import { createWishlistButton } from "../wishlist-button.js";
 
 const PAGE_SIZE = 10;
-const FILTER_KEYS = ["q", "school_id", "department_id", "status", "course_name", "min_price", "max_price"];
+const FILTER_KEYS = ["q", "school_id", "department_id", "department_name", "status", "course_name", "min_price", "max_price"];
 // 홈의 학교 안내를 닫았는지(이 브라우저에만 기록).
 const SCHOOL_HINT_KEY = "campus-books.school-hint-dismissed";
 // "우리 학교만 보기" / "우리 학과만 보기" 토글 상태(기본 꺼짐, 켜면 다음 방문에도 유지).
@@ -110,12 +110,14 @@ form.addEventListener("submit", (event) => {
   if (next.q) {
     safely("최근 검색어 저장", () => addRecentSearch(next.q));
   }
-  // 필터에서 다른 학교·학과를 고르거나 비웠으면 "우리 학교만/우리 학과만 보기" 토글은 자동으로 끈다.
+  // 필터에서 다른 학교를 고르거나 비웠으면 "우리 학교만 보기" 토글은 자동으로 끈다.
   if (mySchool && String(next.school_id ?? "") !== String(mySchool.id)) {
     saveMySchoolOnly(false);
+  }
+  // 필터에서 특정 학과(department_id)를 직접 골랐으면 계열 학과 토글은 끈다.
+  if (next.department_id) {
     saveMyDepartmentOnly(false);
-  } else if (myDepartment && String(next.department_id ?? "") !== String(myDepartment.id)) {
-    saveMyDepartmentOnly(false);
+    delete next.department_name;
   }
   navigate(next, 1); // 조건이 바뀌면 첫 페이지부터 본다.
 });
@@ -269,14 +271,12 @@ mySchoolToggle?.addEventListener("click", () => {
   const next = { ...current };
   if (isOn) {
     saveMySchoolOnly(false);
-    saveMyDepartmentOnly(false);
     delete next.school_id;
     delete next.department_id;
     schoolPicker.clear({ notify: false });
     deptPicker.setDisabled(true, t("form.department_need_school"));
   } else {
     saveMySchoolOnly(true);
-    saveMyDepartmentOnly(false);
     next.school_id = String(mySchool.id);
     delete next.department_id;
     schoolPicker.select(mySchool, { notify: false });
@@ -286,25 +286,19 @@ mySchoolToggle?.addEventListener("click", () => {
 });
 
 myDepartmentToggle?.addEventListener("click", () => {
-  if (!mySchool || !myDepartment) return;
+  if (!myDepartment) return;
   const current = readUrl().filters;
   const isOn = isMyDepartmentFilter(current);
   const next = { ...current };
   if (isOn) {
     saveMyDepartmentOnly(false);
-    saveMySchoolOnly(false);
-    delete next.school_id;
-    delete next.department_id;
-    schoolPicker.clear({ notify: false });
-    deptPicker.setDisabled(true, t("form.department_need_school"));
+    delete next.department_name;
   } else {
     saveMyDepartmentOnly(true);
-    saveMySchoolOnly(false);
-    next.school_id = String(mySchool.id);
-    next.department_id = String(myDepartment.id);
-    schoolPicker.select(mySchool, { notify: false });
-    deptPicker.setDisabled(false, t("form.department_search_placeholder"));
-    deptPicker.select(myDepartment, { notify: false });
+    // 학교와 무관하게 전국 타 대학의 유사 학과(컴퓨터학부·정보컴퓨터학부 등)까지 함께 보여준다.
+    next.department_name = myDepartment.name;
+    delete next.department_id;
+    deptPicker.clear({ notify: false });
   }
   navigate(next, 1);
 });
@@ -315,6 +309,7 @@ showAllSchoolsBtn?.addEventListener("click", () => {
   const next = { ...readUrl().filters };
   delete next.school_id;
   delete next.department_id;
+  delete next.department_name;
   schoolPicker.clear({ notify: false });
   deptPicker.setDisabled(true, t("form.department_need_school"));
   navigate(next, 1);
@@ -478,10 +473,27 @@ function renderActiveChips(filters) {
       el("span", { className: "active-chip__x", text: "×", attrs: { "aria-hidden": "true" } }),
     );
     chip.addEventListener("click", () => {
-      saveMyDepartmentOnly(false);
       const next = { ...readUrl().filters };
       delete next.department_id;
       deptPicker.clear({ notify: false });
+      navigate(next, 1);
+    });
+    chips.push(chip);
+  } else if (filters.department_name) {
+    const chip = el(
+      "button",
+      {
+        type: "button",
+        className: "active-chip",
+        attrs: { "aria-label": `${filters.department_name} ${t("form.autocomplete_clear")}` },
+      },
+      el("span", { text: filters.department_name }),
+      el("span", { className: "active-chip__x", text: "×", attrs: { "aria-hidden": "true" } }),
+    );
+    chip.addEventListener("click", () => {
+      saveMyDepartmentOnly(false);
+      const next = { ...readUrl().filters };
+      delete next.department_name;
       navigate(next, 1);
     });
     chips.push(chip);
@@ -575,6 +587,11 @@ function readForm() {
   if (freeOnlyToggle?.getAttribute("aria-pressed") === "true" && !filters.min_price && !filters.max_price) {
     filters[FREE_ONLY_KEY] = "1";
   }
+  // 특정 학과(department_id)를 직접 고르지 않았으면 계열 학과 필터(department_name)를 유지한다.
+  const currentDeptName = readUrl().filters.department_name;
+  if (currentDeptName && !filters.department_id) {
+    filters.department_name = currentDeptName;
+  }
   const sort = sortSelect?.value;
   if (sort && SORT_VALUES.has(sort) && sort !== "latest") filters[SORT_KEY] = sort;
   return filters;
@@ -617,24 +634,11 @@ function navigate(filters, page, { replace = false } = {}) {
 // ---------- 내 학교 토글 · 학교 안내 ----------
 
 function isMyDepartmentFilter(filters) {
-  return Boolean(
-    mySchool &&
-      myDepartment &&
-      filters.school_id &&
-      String(filters.school_id) === String(mySchool.id) &&
-      filters.department_id &&
-      String(filters.department_id) === String(myDepartment.id),
-  );
+  return Boolean(myDepartment && filters.department_name && filters.department_name === myDepartment.name);
 }
 
-// 우리 학과만 보기가 켜진 동안은 우리 학교만 보기 버튼과 서로 독립적으로 표시한다.
 function isMySchoolFilter(filters) {
-  return Boolean(
-    mySchool &&
-      filters.school_id &&
-      String(filters.school_id) === String(mySchool.id) &&
-      !isMyDepartmentFilter(filters),
-  );
+  return Boolean(mySchool && filters.school_id && String(filters.school_id) === String(mySchool.id));
 }
 
 function syncMySchoolToggle(filters) {
@@ -713,23 +717,26 @@ async function initMySchool() {
     myDepartmentBar.hidden = false;
   }
   const { filters, page } = readUrl();
-  if (myDepartment && readMyDepartmentOnly() && !filters.school_id && !filters.department_id) {
+  const nextAuto = { ...filters };
+  let autoChanged = false;
+  if (readMySchoolOnly() && !nextAuto.school_id) {
     schoolPicker.select(mySchool, { notify: false });
     deptPicker.setDisabled(false, t("form.department_search_placeholder"));
-    deptPicker.select(myDepartment, { notify: false });
-    navigate({ ...filters, school_id: String(mySchool.id), department_id: String(myDepartment.id) }, 1, { replace: true });
-    return;
+    nextAuto.school_id = String(mySchool.id);
+    autoChanged = true;
   }
-  if (readMySchoolOnly() && !filters.school_id) {
-    schoolPicker.select(mySchool, { notify: false });
-    deptPicker.setDisabled(false, t("form.department_search_placeholder"));
-    navigate({ ...filters, school_id: String(mySchool.id) }, 1, { replace: true });
+  if (myDepartment && readMyDepartmentOnly() && !nextAuto.department_name && !nextAuto.department_id) {
+    nextAuto.department_name = myDepartment.name;
+    autoChanged = true;
+  }
+  if (autoChanged) {
+    navigate(nextAuto, 1, { replace: true });
     return;
   }
   if (filters.school_id && String(filters.school_id) !== String(mySchool.id)) {
     saveMySchoolOnly(false);
-    saveMyDepartmentOnly(false);
-  } else if (myDepartment && filters.department_id && String(filters.department_id) !== String(myDepartment.id)) {
+  }
+  if (myDepartment && filters.department_name && filters.department_name !== myDepartment.name) {
     saveMyDepartmentOnly(false);
   }
   syncMySchoolToggle(filters);

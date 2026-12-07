@@ -408,6 +408,8 @@ def _search_conditions(search: PostSearchParams) -> list[ColumnElement[bool]]:
         conditions.append(school_service.search_condition(search.school_id))
     if search.department_id is not None:
         conditions.append(school_service.department_search_condition(search.department_id))
+    if search.department_name is not None and search.department_name.strip():
+        conditions.append(school_service.department_name_search_condition(search.department_name.strip()))
     return conditions
 
 

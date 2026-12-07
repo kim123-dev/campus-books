@@ -207,6 +207,9 @@ class PostSearchParams(BaseModel):
     max_price: int | None = Field(default=None, ge=0, le=MAX_PRICE, description="최대 가격 (포함)")
     school_id: int | None = Field(default=None, ge=1, description="학교 (그 학교로 등록된 글만, 학교 없는 글은 빠짐)")
     department_id: int | None = Field(default=None, ge=1, description="학과 (그 학과로 등록된 글만)")
+    department_name: str | None = Field(
+        default=None, max_length=100, description="학과 계열명 (예: 컴퓨터공학과 → 컴퓨터학부·정보컴퓨터학부 포함)"
+    )
     # 기본값 true로 기존 클라이언트의 결과를 바꾸지 않는다. 홈 화면만 false를 보내 판매 완료를 숨긴다.
     # status를 직접 고른 경우에는 그 선택을 따른다(status=SOLD면 이 값과 상관없이 판매 완료 글을 준다).
     include_sold: bool = Field(
