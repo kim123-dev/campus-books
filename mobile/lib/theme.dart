@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 const brandColor = Color(0xFF5B3FD6);
@@ -66,6 +67,13 @@ ThemeData buildTheme({Brightness brightness = Brightness.light}) {
     colorScheme: scheme,
     brightness: brightness,
     scaffoldBackgroundColor: bg,
+    // iOS에서 왼쪽 끝 스와이프 뒤로가기 제스처가 모든 push 화면에서 동작하도록 명시한다.
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+      },
+    ),
     appBarTheme: AppBarTheme(
       backgroundColor: surface,
       foregroundColor: text,

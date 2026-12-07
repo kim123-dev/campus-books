@@ -130,7 +130,15 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('회원가입'),
-        leading: BackButton(onPressed: () => context.go('/login')),
+        leading: BackButton(
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/login');
+            }
+          },
+        ),
       ),
       body: SafeArea(
         child: AutofillGroup(

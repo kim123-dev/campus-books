@@ -432,7 +432,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     if (_myId != null && _myId == post.sellerId) {
       row = _ownerActions(post, lang);
     } else if (!signedIn) {
-      row = FilledButton(onPressed: () => context.go('/login'), child: const Text('로그인하고 문의하기'));
+      row = FilledButton(onPressed: () => context.push('/login'), child: const Text('로그인하고 문의하기'));
     } else {
       row = Row(
         children: [

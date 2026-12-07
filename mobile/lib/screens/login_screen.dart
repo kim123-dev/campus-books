@@ -90,7 +90,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return ValueListenableBuilder<AppLang>(
       valueListenable: ref.watch(localeProvider),
       builder: (context, lang, _) => Scaffold(
-        appBar: AppBar(title: Text(tr(lang, 'login.title'))),
+        appBar: AppBar(
+          leading: BackButton(
+            onPressed: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                ref.read(sessionProvider).clearExpired();
+                context.go('/home');
+              }
+            },
+          ),
+          title: Text(tr(lang, 'login.title')),
+        ),
         // 키보드가 올라오면 화면이 줄고(기본값), 포커스된 칸이 보이도록 ListView가 스크롤된다.
         body: SafeArea(
           child: AutofillGroup(
@@ -175,7 +187,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   child: Text(tr(lang, 'login.forgot')),
                 ),
                 TextButton(
-                  onPressed: _busy ? null : () => context.go('/signup'),
+                  onPressed: _busy ? null : () => context.push('/signup'),
                   child: Text(tr(lang, 'login.signup')),
                 ),
                 // 웹처럼 글 목록과 상세는 로그인 없이 볼 수 있다.
