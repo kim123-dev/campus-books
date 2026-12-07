@@ -132,6 +132,8 @@ app.include_router(translate.router)
 
 # multipart 본문에는 파일 말고도 경계 문자열·헤더가 붙으므로 그만큼 여유를 둔다.
 MAX_UPLOAD_REQUEST_BYTES = MAX_IMAGE_BYTES + 64 * 1024
+# 일반 JSON·폼 API 요청 본문 상한(1MB). chunked 전송 포함 실제 수신 바이트로 검사한다.
+MAX_API_BODY_BYTES = 1 * 1024 * 1024
 
 # 실시간 SSE 스트림(버퍼링 금지)과 이미 압축된 바이너리(이미지·백업 아카이브)는 GZip을 건너뛴다.
 GZIP_SKIP_PREFIXES = ("/events/", "/images/", "/internal/backup")
@@ -233,20 +235,88 @@ async def add_security_headers(
     return response
 
 
-# 사진 크기 제한(25MB)은 서비스가 읽으면서 다시 확인한다. 여기서는 Content-Length만 보고
-# 너무 큰 요청을 본문을 받기 전에 바로 413으로 돌려보낸다. (임시 파일에 수십 MB를 쓰지 않도록)
-@app.middleware("http")
-async def reject_large_upload(
-    request: Request, call_next: Callable[[Request], Awaitable[Response]]
-) -> Response:
-    if request.method == "POST" and request.url.path.endswith(("/images", "/pending-images")):
-        length = request.headers.get("content-length")
-        if length is not None and length.isdigit() and int(length) > MAX_UPLOAD_REQUEST_BYTES:
-            return JSONResponse(
+class _BodyTooLargeError(Exception):
+    """스트리밍 수신 중 요청 본문이 허용 상한을 초과했음을 알리는 내부 예외."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(detail)
+        self.detail = detail
+
+
+class BodySizeLimitMiddleware:
+    """Content-Length와 실제 스트리밍 수신 바이트(Transfer-Encoding: chunked 포함)를 모두 제한하는 ASGI 미들웨어."""
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+
+        method = scope.get("method", "GET").upper()
+        if method not in {"POST", "PUT", "PATCH", "DELETE"}:
+            await self.app(scope, receive, send)
+            return
+
+        path = scope.get("path", "")
+        is_upload = method == "POST" and path.endswith(("/images", "/pending-images"))
+        limit = MAX_UPLOAD_REQUEST_BYTES if is_upload else MAX_API_BODY_BYTES
+        detail = ImageTooLargeError().message if is_upload else "요청 본문이 너무 큽니다."
+
+        # Content-Length가 있으면 본문을 받기 전에 즉시 413으로 거절한다.
+        for name, value in scope.get("headers") or ():
+            if name.lower() == b"content-length":
+                try:
+                    if int(value.decode("ascii")) > limit:
+                        response = JSONResponse(
+                            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                            content={"detail": detail},
+                        )
+                        await response(scope, receive, send)
+                        return
+                except ValueError:
+                    pass
+                break
+
+        received = 0
+        exceeded = False
+        response_started = False
+
+        async def limited_receive() -> dict[str, Any]:
+            nonlocal received, exceeded
+            message = await receive()
+            if message.get("type") == "http.request":
+                body = message.get("body") or b""
+                received += len(body)
+                if received > limit:
+                    exceeded = True
+                    raise _BodyTooLargeError(detail)
+            return message
+
+        async def tracked_send(message: dict[str, Any]) -> None:
+            nonlocal response_started
+            # FastAPI가 본문 파싱 중 _BodyTooLargeError를 잡아 400으로 바꾼 응답은 버리고 413을 대신 보낸다.
+            if exceeded:
+                return
+            if message.get("type") == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, tracked_send)
+        except _BodyTooLargeError:
+            exceeded = True
+
+        if exceeded and not response_started:
+            response = JSONResponse(
                 status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-                content={"detail": ImageTooLargeError().message},
+                content={"detail": detail},
             )
-    return await call_next(request)
+            await response(scope, receive, send)
+
+
+app.add_middleware(BodySizeLimitMiddleware)
 
 static_assets = StaticAssets(directory=STATIC_DIR, html=True)
 POST_HTML_TEMPLATE = (STATIC_DIR / "post.html").read_text(encoding="utf-8")

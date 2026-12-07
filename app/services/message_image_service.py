@@ -38,6 +38,8 @@ def send_image(db: Session, conversation_id: int, sender: User, upload: BinaryIO
     """
     conversation = conversation_service.check_can_send(db, conversation_id, sender)
     _check_rate_limit(db, sender)
+    # 디코딩 대기 중 DB 커넥션을 점유하지 않도록 트랜잭션을 종료해 풀에 반납한다.
+    db.commit()
 
     # 무거운 처리(읽기·디코딩)는 싼 검사를 모두 통과한 뒤에 한다.
     image_bytes, thumb_bytes = image_service.process_upload(upload, sender)
@@ -46,6 +48,7 @@ def send_image(db: Session, conversation_id: int, sender: User, upload: BinaryIO
     image_storage.write_files({filename: image_bytes, thumb_filename: thumb_bytes}, directory)
 
     try:
+        conversation = conversation_service.check_can_send(db, conversation_id, sender)
         message = conversation_service.append_message(db, conversation, sender, content.strip())
         db.add(MessageImage(message_id=message.id, filename=filename, thumb_filename=thumb_filename))
         db.commit()

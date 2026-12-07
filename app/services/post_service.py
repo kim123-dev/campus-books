@@ -448,8 +448,21 @@ def get_price_stats(
     if exclude_post_id is not None:
         conditions.append(Post.id != exclude_post_id)
 
-    rows = db.execute(select(Post.price, Post.status).where(*conditions)).all()
-    if not rows:
+    # 행 전체를 파이썬 메모리에 올리지 않고 SQL 집계로 평균·최저·최고가를 계산한다.
+    sold_price = case((Post.status == PostStatus.SOLD, Post.price), else_=None)
+    row = db.execute(
+        select(
+            func.count(Post.id),
+            func.avg(Post.price),
+            func.min(Post.price),
+            func.max(Post.price),
+            func.count(sold_price),
+            func.avg(sold_price),
+        ).where(*conditions)
+    ).one()
+
+    total_count = int(row[0] or 0)
+    if total_count == 0:
         return {
             "count": 0,
             "avg_price": None,
@@ -459,15 +472,14 @@ def get_price_stats(
             "sold_avg_price": None,
         }
 
-    prices = [int(price) for price, _ in rows]
-    sold_prices = [int(price) for price, st in rows if st == PostStatus.SOLD]
+    sold_count = int(row[4] or 0)
     return {
-        "count": len(prices),
-        "avg_price": round(sum(prices) / len(prices)),
-        "min_price": min(prices),
-        "max_price": max(prices),
-        "sold_count": len(sold_prices),
-        "sold_avg_price": round(sum(sold_prices) / len(sold_prices)) if sold_prices else None,
+        "count": total_count,
+        "avg_price": round(float(row[1])),
+        "min_price": int(row[2]),
+        "max_price": int(row[3]),
+        "sold_count": sold_count,
+        "sold_avg_price": round(float(row[5])) if sold_count > 0 and row[5] is not None else None,
     }
 
 

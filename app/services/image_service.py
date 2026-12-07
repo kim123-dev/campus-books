@@ -29,8 +29,9 @@ from app.core.exceptions import (
     TooManyImagesError,
     UnsupportedImageError,
 )
+from app.core.rate_limiter import SlidingWindowLimiter
 from app.models import MAX_IMAGES_PER_POST, PendingImage, Post, PostImage, User
-from app.services import image_storage, pending_image_service, post_service
+from app.services import image_storage, pending_image_service, post_service, usage_counter_service
 
 # 장당 25MB. 화면이 보통 2000px JPEG(1MB 안팎)로 줄여 보내므로, 이 한도는 화면이 줄이지 못한
 # 사진(예: 안드로이드 크롬이 못 여는 HEIC)을 원본 그대로 받을 때를 위한 것이다.
@@ -83,6 +84,14 @@ class UploadRateLimit:
 # 업로드 횟수 제한. 다시 인코딩하느라 CPU를 많이 쓰므로 한 사용자가 몰아서 올리지 못하게 한다.
 # 이 값 하나만 바꾸면 된다.
 IMAGE_UPLOAD_RATE_LIMIT = UploadRateLimit(max_uploads=20, window_seconds=600)
+# 사용자당 전체 저장 가능 사진 상한(디스크 볼륨 보호). 환경변수로 덮어쓸 수 있다.
+DEFAULT_MAX_TOTAL_IMAGES_PER_USER = 300
+_upload_attempt_limiter = SlidingWindowLimiter()
+
+
+def reset_rate_limits() -> None:
+    """테스트용: 이미지 업로드 시도 횟수 제한 기록을 초기화한다."""
+    _upload_attempt_limiter.reset()
 
 
 def add_image(db: Session, post_id: int, user: User, upload: BinaryIO) -> PostImage:
@@ -94,6 +103,8 @@ def add_image(db: Session, post_id: int, user: User, upload: BinaryIO) -> PostIm
     if len(post.images) >= MAX_IMAGES_PER_POST:
         raise TooManyImagesError()
     check_rate_limit(db, user)
+    # 디코딩 대기 중 DB 커넥션을 점유하지 않도록 트랜잭션을 먼저 종료해 풀에 반납한다.
+    db.commit()
 
     # 무거운 처리(읽기·디코딩)는 싼 검사를 모두 통과한 뒤에 한다.
     image_bytes, thumb_bytes = process_upload(upload, user)
@@ -101,6 +112,8 @@ def add_image(db: Session, post_id: int, user: User, upload: BinaryIO) -> PostIm
     image_storage.write_files({filename: image_bytes, thumb_filename: thumb_bytes})
 
     try:
+        # 커밋 이후 글 상태를 다시 읽어 슬롯을 안전하게 배정한다.
+        post = post_service.get_editable_post(db, post_id, user)
         image = _insert_into_free_slot(db, post, filename, thumb_filename)
     except Exception:
         # DB에 기록하지 못했으면 주인 없는 파일이 남지 않게 지운다.
@@ -255,9 +268,16 @@ def _insert_into_free_slot(db: Session, post: Post, filename: str, thumb_filenam
 
 
 def check_rate_limit(db: Session, user: User) -> None:
-    """최근 업로드 수가 한도를 넘으면 429. 글에 붙은 사진과 아직 붙지 않은 임시 사진을 함께 센다."""
-    # 쪽지 도배 제한과 같은 방식: 저장된 created_at과 같은 기준인 DB 시간으로 최근 업로드 수를 센다.
-    # 지금 남아 있는 사진만 세므로, 올렸다 지우기를 반복하면 덜 센다. (README 향후 개선 참고)
+    """최근 업로드 시도·저장 수와 사용자 총 저장량이 한도를 넘으면 429/400."""
+    # 올렸다 즉시 삭제해 DB 행 수 기반 제한을 우회하는 공격을 막기 위해 시도 자체를 슬라이딩 윈도우로 센다.
+    retry = _upload_attempt_limiter.check_and_record(
+        f"user:{user.id}",
+        max_requests=IMAGE_UPLOAD_RATE_LIMIT.max_uploads,
+        window_seconds=IMAGE_UPLOAD_RATE_LIMIT.window_seconds,
+    )
+    if retry is not None:
+        raise ImageUploadRateLimitError(retry_after=retry)
+
     db_now = db.scalar(select(func.now()))
     since = db_now - timedelta(seconds=IMAGE_UPLOAD_RATE_LIMIT.window_seconds)
     recent = db.scalar(
@@ -269,3 +289,19 @@ def check_rate_limit(db: Session, user: User) -> None:
     recent = (recent or 0) + pending_image_service.count_since(db, user, since)
     if recent >= IMAGE_UPLOAD_RATE_LIMIT.max_uploads:
         raise ImageUploadRateLimitError(retry_after=IMAGE_UPLOAD_RATE_LIMIT.window_seconds)
+
+    # 디스크 볼륨 보호: 사용자별 누적 보관 사진 총량 상한 검사.
+    max_total = usage_counter_service.read_positive_int_env(
+        "MAX_TOTAL_IMAGES_PER_USER", DEFAULT_MAX_TOTAL_IMAGES_PER_USER
+    )
+    total_post_images = db.scalar(
+        select(func.count())
+        .select_from(PostImage)
+        .join(Post, PostImage.post_id == Post.id)
+        .where(Post.seller_id == user.id)
+    ) or 0
+    total_pending = db.scalar(
+        select(func.count()).select_from(PendingImage).where(PendingImage.user_id == user.id)
+    ) or 0
+    if total_post_images + total_pending >= max_total:
+        raise TooManyImagesError(f"계정당 최대 보관 가능한 사진 수({max_total}장)를 초과했습니다.")

@@ -19,7 +19,8 @@ OPEN_CHAT_URL_ERROR = "카카오 오픈채팅 주소(https://open.kakao.com/...)
 
 # 목록 API들이 같은 규칙을 쓰도록 쿼리 파라미터 정의를 한곳에 둔다.
 # 범위를 벗어나면 FastAPI가 422를 돌려준다.
-PageQuery = Annotated[int, Query(ge=1, description="페이지 번호 (1부터 시작)")]
+MAX_PAGE = 10_000
+PageQuery = Annotated[int, Query(ge=1, le=MAX_PAGE, description="페이지 번호 (1~10000)")]
 SizeQuery = Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE, description="페이지당 글 수")]
 
 

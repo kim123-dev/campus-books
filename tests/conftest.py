@@ -22,6 +22,7 @@ from app.main import app  # noqa: E402
 from app.models import User, UserRole  # noqa: E402
 from app.services import (  # noqa: E402
     campus_verification_service,
+    image_service,
     image_storage,
     isbn_service,
     login_rate_limit,
@@ -56,6 +57,7 @@ def clear_login_failures() -> Iterator[None]:
     login_rate_limit.reset()
     signup_rate_limit.reset()
     campus_verification_service.reset_rate_limits()
+    image_service.reset_rate_limits()
     password_reset_service.reset_rate_limits()
     isbn_service.reset_rate_limits()
     translate_service.reset_rate_limits()
@@ -63,6 +65,7 @@ def clear_login_failures() -> Iterator[None]:
     login_rate_limit.reset()
     signup_rate_limit.reset()
     campus_verification_service.reset_rate_limits()
+    image_service.reset_rate_limits()
     password_reset_service.reset_rate_limits()
     isbn_service.reset_rate_limits()
     translate_service.reset_rate_limits()
