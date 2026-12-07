@@ -48,6 +48,9 @@ android {
         release {
             // 디버그 키로 서명된 릴리스가 남에게 나가지 않게, 업로드 키가 없으면 아래에서 빌드를 멈춘다.
             if (hasReleaseKey) signingConfig = signingConfigs.getByName("release")
+            // 릴리스 코드 난독화·미사용 리소스 축소(R8). 빌드 시 --obfuscate --split-debug-info=build/symbols 권장.
+            isMinifyEnabled = true
+            isShrinkResources = true
         }
     }
 }

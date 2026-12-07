@@ -1,5 +1,6 @@
 import 'package:campus_books/api/token_storage.dart';
 import 'package:campus_books/auth/auth_service.dart';
+import 'package:campus_books/auth/pkce.dart';
 import 'package:campus_books/screens/admin_screen.dart';
 import 'package:campus_books/screens/login_screen.dart';
 import 'package:campus_books/screens/me_screen.dart';
@@ -37,6 +38,36 @@ void main() {
       () => service.completeOAuthCallback('campusbooks://oauth-callback#oauth_error=banned'),
       throwsA(isA<FormatException>()),
     );
+  });
+
+  test('PKCE S256 챌린지가 RFC 7636 표준 벡터와 일치하고 1회용 코드를 POST로 교환한다', () async {
+    // RFC 7636 Appendix B 표준 테스트 벡터
+    expect(
+      PkcePair.s256Challenge('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'),
+      'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+    );
+
+    final api = FakeApi({
+      '/auth/oauth/exchange': (req) {
+        final data = req.data as Map<String, dynamic>;
+        expect(data['code'], 'one-time-code-xyz');
+        expect(data['code_verifier'], 'verifier-abc-123');
+        return jsonBody(200, {'access_token': 'pkce-acc', 'refresh_token': 'pkce-ref'});
+      },
+    });
+    final session = Session(signedIn: false);
+    final storage = MemoryTokenStorage();
+    final dio = Dio(BaseOptions(baseUrl: 'https://campus-books.example'))..httpClientAdapter = api;
+    final service = AuthService(dio: dio, storage: storage, session: session);
+
+    await service.completeOAuthCallback(
+      'campusbooks://oauth-callback?code=one-time-code-xyz',
+      codeVerifier: 'verifier-abc-123',
+    );
+    expect(session.signedIn, isTrue);
+    final saved = await storage.read();
+    expect(saved?.accessToken, 'pkce-acc');
+    expect(saved?.refreshToken, 'pkce-ref');
   });
 
   testWidgets('관리자 계정이면 내 정보에 관리자 페이지 버튼이 보이고 대시보드·신고 처리가 동작한다', (tester) async {

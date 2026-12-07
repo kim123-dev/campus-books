@@ -15,6 +15,7 @@ Dio createApiDio({
   final options = BaseOptions(
     baseUrl: baseUrl,
     connectTimeout: const Duration(seconds: 10),
+    sendTimeout: const Duration(seconds: 20),
     receiveTimeout: const Duration(seconds: 20),
   );
   final dio = Dio(options);

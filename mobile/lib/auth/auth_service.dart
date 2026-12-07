@@ -4,6 +4,7 @@ import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 
 import '../api/auth_interceptor.dart';
 import '../api/token_storage.dart';
+import 'pkce.dart';
 import 'signup_rules.dart';
 
 /// 로그인 상태. 라우터가 듣고 있다가 로그아웃·만료 때 로그인 화면으로 보낸다.
@@ -76,28 +77,53 @@ class AuthService {
     }
   }
 
-  /// 시스템 브라우저(Custom Tabs)로 소셜 로그인을 진행하고 딥링크 토큰을 저장한다.
+  /// 시스템 브라우저(Custom Tabs)로 PKCE S256 소셜 로그인을 진행하고 1회용 코드를 토큰으로 교환한다.
   Future<void> loginWithOAuth(String provider) async {
-    final startUrl = '${dio.options.baseUrl}/auth/oauth/$provider/start?client=app';
+    final pkce = PkcePair.generate();
+    final challenge = Uri.encodeQueryComponent(pkce.challenge);
+    final startUrl =
+        '${dio.options.baseUrl}/auth/oauth/$provider/start?client=app&code_challenge=$challenge&code_challenge_method=S256';
     final callbackUrl = await FlutterWebAuth2.authenticate(
       url: startUrl,
       callbackUrlScheme: 'campusbooks',
     );
-    await completeOAuthCallback(callbackUrl);
+    await completeOAuthCallback(callbackUrl, codeVerifier: pkce.verifier);
   }
 
-  /// campusbooks://oauth-callback#access_token=...&refresh_token=... 프래그먼트를 파싱해 로그인 완료 처리한다.
-  Future<void> completeOAuthCallback(String callbackUrl) async {
+  /// campusbooks://oauth-callback?code=... (PKCE) 또는 구버전 프래그먼트를 처리해 로그인 완료한다.
+  Future<void> completeOAuthCallback(String callbackUrl, {String? codeVerifier}) async {
     final uri = Uri.parse(callbackUrl);
-    final params = Uri.splitQueryString(uri.fragment);
-    final error = params['oauth_error'];
+    final queryParams = uri.queryParameters;
+    final fragParams = uri.fragment.isNotEmpty ? Uri.splitQueryString(uri.fragment) : const <String, String>{};
+    final error = queryParams['oauth_error'] ?? fragParams['oauth_error'];
     if (error != null && error.isNotEmpty) {
-      throw FormatException(
-        error == 'banned' ? '이용이 제한된 이메일입니다.' : '소셜 로그인에 실패했습니다. 다시 시도해 주세요.',
-      );
+      if (error == 'banned') {
+        throw const FormatException('이용이 제한된 이메일입니다.');
+      }
+      if (error == 'suspended') {
+        throw const FormatException('이용 정지된 계정입니다.');
+      }
+      throw const FormatException('소셜 로그인에 실패했습니다. 다시 시도해 주세요.');
     }
-    final access = params['access_token'];
-    final refresh = params['refresh_token'];
+
+    final code = queryParams['code'];
+    if (code != null && code.isNotEmpty) {
+      if (codeVerifier == null || codeVerifier.isEmpty) {
+        throw const FormatException('PKCE 검증 정보가 없습니다.');
+      }
+      final response = await dio.post<dynamic>(
+        '/auth/oauth/exchange',
+        data: {'code': code, 'code_verifier': codeVerifier, 'device_name': 'Android'},
+        options: Options(extra: {skipAuth: true}),
+      );
+      await storage.save(TokenPair.fromJson(response.data as Map<String, dynamic>));
+      _myId = null;
+      session.signIn();
+      return;
+    }
+
+    final access = fragParams['access_token'];
+    final refresh = fragParams['refresh_token'];
     if (access == null || access.isEmpty || refresh == null || refresh.isEmpty) {
       throw const FormatException('로그인 토큰을 받지 못했습니다.');
     }
