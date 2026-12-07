@@ -11,7 +11,7 @@ from app.schemas.price_offer import (
     PriceOfferRespond,
     PriceOfferResponse,
 )
-from app.services import price_offer_service
+from app.services import action_rate_limit, price_offer_service
 
 router = APIRouter(prefix="/conversations", tags=["price-offers"])
 
@@ -49,6 +49,7 @@ def create_price_offer(
     current_user: ActiveUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> PriceOfferResponse:
+    action_rate_limit.check_price_offer_create(current_user.id)
     return price_offer_service.create_offer(db, conversation_id, current_user, data.offered_price)
 
 

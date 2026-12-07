@@ -230,6 +230,9 @@ async def add_security_headers(
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("Permissions-Policy", "camera=(self), microphone=(), geolocation=()")
+    if get_settings().is_production:
+        # up.railway.app은 공용 도메인이므로 includeSubDomains·preload 없이 max-age만 설정한다.
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     if not request.url.path.startswith(("/docs", "/redoc")):
         response.headers.setdefault("Content-Security-Policy", SECURITY_CSP)
     return response

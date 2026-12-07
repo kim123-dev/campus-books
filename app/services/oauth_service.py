@@ -7,6 +7,9 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import re
 import secrets
 from dataclasses import dataclass
@@ -15,18 +18,28 @@ from urllib.parse import urlencode
 
 import httpx
 import jwt
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
-from app.core.exceptions import BannedEmailError
+from app.core.exceptions import BannedEmailError, InvalidTokenError, SuspendedUserError
 from app.core.security import ALGORITHM, create_access_token, hash_password
-from app.models import OAuthAccount, User, UserRole
-from app.services import email_ban_service
+from app.models import OAuthAccount, OAuthExchangeCode, User, UserRole
+from app.services import email_ban_service, user_service
 
 STATE_EXPIRE_MINUTES = 10
+EXCHANGE_CODE_TTL_SECONDS = 60
 OAUTH_PROVIDERS = ("kakao", "google")
 _NICKNAME_CLEAN = re.compile(r"\s+")
+_PKCE_ALLOWED_RE = re.compile(r"^[A-Za-z0-9._~-]{43,128}$")
+
+
+@dataclass(frozen=True)
+class OAuthStatePayload:
+    next_path: str
+    client: str
+    nonce: str
+    code_challenge: str | None = None
 
 
 @dataclass(frozen=True)
@@ -62,21 +75,30 @@ def safe_next_path(raw: str | None) -> str:
     return raw
 
 
-def create_state(provider: str, next_path: str, *, client: str = "web") -> str:
+def create_state(
+    provider: str,
+    next_path: str,
+    *,
+    client: str = "web",
+    code_challenge: str | None = None,
+    nonce: str | None = None,
+) -> str:
     settings = get_settings()
-    payload = {
+    payload: dict[str, object] = {
         "type": "oauth_state",
         "provider": provider,
         "next": safe_next_path(next_path),
         "client": "app" if client == "app" else "web",
-        "nonce": secrets.token_urlsafe(12),
+        "nonce": nonce or secrets.token_urlsafe(16),
         "exp": datetime.now(UTC) + timedelta(minutes=STATE_EXPIRE_MINUTES),
     }
+    if code_challenge:
+        payload["cc"] = code_challenge
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=ALGORITHM)
 
 
-def verify_state_detail(state: str, expected_provider: str) -> tuple[str, str] | None:
-    """서명된 state를 검증하고 (안전한 next 경로, client)를 돌려준다. 유효하지 않으면 None."""
+def verify_state_full(state: str, expected_provider: str) -> OAuthStatePayload | None:
+    """서명된 state를 검증하고 next 경로·client·nonce·PKCE challenge를 돌려준다."""
     settings = get_settings()
     try:
         payload = jwt.decode(state, settings.SECRET_KEY, algorithms=[ALGORITHM])
@@ -85,7 +107,21 @@ def verify_state_detail(state: str, expected_provider: str) -> tuple[str, str] |
     if payload.get("type") != "oauth_state" or payload.get("provider") != expected_provider:
         return None
     client = "app" if payload.get("client") == "app" else "web"
-    return safe_next_path(payload.get("next")), client
+    nonce = str(payload.get("nonce") or "")
+    cc = payload.get("cc")
+    code_challenge = str(cc) if isinstance(cc, str) and cc else None
+    return OAuthStatePayload(
+        next_path=safe_next_path(payload.get("next")),
+        client=client,
+        nonce=nonce,
+        code_challenge=code_challenge,
+    )
+
+
+def verify_state_detail(state: str, expected_provider: str) -> tuple[str, str] | None:
+    """서명된 state를 검증하고 (안전한 next 경로, client)를 돌려준다. 유효하지 않으면 None."""
+    full = verify_state_full(state, expected_provider)
+    return (full.next_path, full.client) if full is not None else None
 
 
 def verify_state(state: str, expected_provider: str) -> str | None:
@@ -207,6 +243,9 @@ def resolve_or_create_user(db: Session, profile: OAuthProfile) -> tuple[User, st
     if link is not None:
         user = db.get(User, link.user_id)
         if user is not None:
+            end = user_service.active_suspension_end(user)
+            if end is not None:
+                raise SuspendedUserError(user_service.suspension_message(end))
             return user, create_access_token(user.id, user.password_hash)
 
     # 인증된 이메일이 있으면 재가입 차단 여부를 확인하고, 같은 이메일의 기존 계정이 있으면 연결한다.
@@ -218,6 +257,9 @@ def resolve_or_create_user(db: Session, profile: OAuthProfile) -> tuple[User, st
             # 관리자 계정은 보안상 Google OAuth만 자동 연결을 허용한다(카카오로 관리자 계정 연결 금지).
             if existing.role == UserRole.ADMIN and profile.provider != "google":
                 raise BannedEmailError()
+            end = user_service.active_suspension_end(existing)
+            if end is not None:
+                raise SuspendedUserError(user_service.suspension_message(end))
             db.add(
                 OAuthAccount(
                     user_id=existing.id,
@@ -259,6 +301,74 @@ def has_oauth_account(db: Session, user_id: int) -> bool:
     return db.scalar(select(OAuthAccount.id).where(OAuthAccount.user_id == user_id).limit(1)) is not None
 
 
+def is_valid_pkce_value(value: str | None) -> bool:
+    """RFC 7636 PKCE code_challenge / code_verifier 형식(43~128자, unreserved 문자)을 검사한다."""
+    return bool(value and _PKCE_ALLOWED_RE.fullmatch(value))
+
+
+def compute_s256_challenge(code_verifier: str) -> str:
+    """PKCE S256: BASE64URL-ENCODE(SHA256(ASCII(code_verifier))) (패딩 제거)."""
+    digest = hashlib.sha256(code_verifier.encode("ascii")).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+
+
+def create_exchange_code(db: Session, user_id: int, code_challenge: str) -> str:
+    """모바일 앱 OAuth용 60초 유효 1회용 교환 코드를 생성해 SHA-256 해시로 저장한다."""
+    now = datetime.now(UTC)
+    raw_code = secrets.token_urlsafe(32)
+    code_hash = hashlib.sha256(raw_code.encode("ascii")).hexdigest()
+    db.execute(delete(OAuthExchangeCode).where(OAuthExchangeCode.expires_at < now))
+    db.add(
+        OAuthExchangeCode(
+            code_hash=code_hash,
+            user_id=user_id,
+            code_challenge=code_challenge,
+            expires_at=now + timedelta(seconds=EXCHANGE_CODE_TTL_SECONDS),
+        )
+    )
+    db.commit()
+    return raw_code
+
+
+def consume_exchange_code(db: Session, raw_code: str, code_verifier: str) -> User:
+    """1회용 교환 코드를 원자적으로 소비하고 PKCE S256 검증 후 사용자를 돌려준다."""
+    if not raw_code or not is_valid_pkce_value(code_verifier):
+        raise InvalidTokenError("유효하지 않은 인증 코드입니다.")
+    now = datetime.now(UTC)
+    code_hash = hashlib.sha256(raw_code.encode("ascii")).hexdigest()
+    # 원자적 조건부 UPDATE로 동시 재사용을 차단한다.
+    res = db.execute(
+        update(OAuthExchangeCode)
+        .where(
+            OAuthExchangeCode.code_hash == code_hash,
+            OAuthExchangeCode.used_at.is_(None),
+            OAuthExchangeCode.expires_at > now,
+        )
+        .values(used_at=now)
+    )
+    if (res.rowcount or 0) != 1:
+        db.rollback()
+        raise InvalidTokenError("만료되었거나 이미 사용된 인증 코드입니다.")
+
+    row = db.get(OAuthExchangeCode, code_hash)
+    db.commit()
+    if row is None:
+        raise InvalidTokenError("유효하지 않은 인증 코드입니다.")
+
+    expected = compute_s256_challenge(code_verifier)
+    if not hmac.compare_digest(row.code_challenge, expected):
+        raise InvalidTokenError("PKCE 검증에 실패했습니다.")
+
+    user = db.get(User, row.user_id)
+    if user is None:
+        raise InvalidTokenError("사용자를 찾을 수 없습니다.")
+    end = user_service.active_suspension_end(user)
+    if end is not None:
+        raise SuspendedUserError(user_service.suspension_message(end))
+    return user
+
+
 def delete_for_user(db: Session, user_id: int) -> None:
     """탈퇴 시 OAuth 연결 행을 지운다(커밋 전)."""
     db.execute(delete(OAuthAccount).where(OAuthAccount.user_id == user_id))
+    db.execute(delete(OAuthExchangeCode).where(OAuthExchangeCode.user_id == user_id))

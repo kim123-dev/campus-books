@@ -16,6 +16,7 @@ from app.models.conversation import Conversation, ConversationUserState, Message
 from app.models.isbn_cache import IsbnCache
 from app.models.nickname_change import NicknameChange
 from app.models.oauth import OAuthAccount
+from app.models.oauth_exchange_code import OAuthExchangeCode
 from app.models.pending_image import PendingImage
 from app.models.post import BookCondition, Post, PostStatus
 from app.models.post_image import MAX_IMAGES_PER_POST, PostImage
@@ -71,6 +72,7 @@ __all__ = [
     "MessageReportSnapshot",
     "NicknameChange",
     "OAuthAccount",
+    "OAuthExchangeCode",
     "Department",
     "PostDepartment",
     "PostSchool",

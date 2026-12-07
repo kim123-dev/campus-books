@@ -22,6 +22,7 @@ from app.schemas.user import (
 )
 from app.services import (
     account_service,
+    action_rate_limit,
     campus_verification_service,
     password_reset_service,
     post_service,
@@ -127,6 +128,7 @@ def read_my_wishlist(
 def change_my_password(
     data: PasswordChange, current_user: CurrentUser, db: Annotated[Session, Depends(get_db)]
 ) -> TokenResponse:
+    action_rate_limit.check_user_sensitive(current_user.id)
     # 변경 전에 받은 토큰은 모두 무효가 되므로, 지금 기기에서 계속 쓸 새 토큰을 돌려준다.
     return TokenResponse(access_token=account_service.change_password(db, current_user, data))
 
@@ -144,6 +146,7 @@ def change_my_password(
 def withdraw_me(
     data: WithdrawRequest, current_user: CurrentUser, db: Annotated[Session, Depends(get_db)]
 ) -> Response:
+    action_rate_limit.check_user_sensitive(current_user.id)
     account_service.withdraw(db, current_user, data)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -161,6 +164,7 @@ def withdraw_me(
 def set_security_question(
     data: SecurityQuestionUpdate, current_user: CurrentUser, db: Annotated[Session, Depends(get_db)]
 ) -> MeResponse:
+    action_rate_limit.check_user_sensitive(current_user.id)
     security_question_service.set_question(db, current_user, data)
     return _me_response(db, current_user)
 

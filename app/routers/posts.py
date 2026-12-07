@@ -19,7 +19,7 @@ from app.schemas.post import (
     SizeQuery,
 )
 from app.schemas.trade import BuyerUpdate, PostBuyerResponse
-from app.services import block_service, campus_verification_service, isbn_service, post_service, review_service, wishlist_service
+from app.services import action_rate_limit, block_service, campus_verification_service, isbn_service, post_service, review_service, wishlist_service
 
 router = APIRouter(prefix="/posts", tags=["posts"])
 
@@ -34,6 +34,7 @@ router = APIRouter(prefix="/posts", tags=["posts"])
 def create_post(
     data: PostCreate, current_user: ActiveUser, db: Annotated[Session, Depends(get_db)]
 ) -> Post:
+    action_rate_limit.check_post_create(current_user.id)
     return post_service.create_post(db, current_user, data)
 
 

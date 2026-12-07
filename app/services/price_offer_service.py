@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import (
@@ -84,7 +84,7 @@ def respond_offer(
     db: Session, conversation_id: int, offer_id: int, user: User, action: str
 ) -> PriceOfferResponse:
     """가격 제안에 수락(판매자), 거절(판매자), 취소(구매자)로 응답한다."""
-    conversation = _get_participating_conversation(db, conversation_id, user)
+    conversation = conversation_service.check_can_send(db, conversation_id, user)
     offer = db.get(PriceOffer, offer_id)
     if offer is None or offer.conversation_id != conversation.id:
         raise PriceOfferNotFoundError()
@@ -95,19 +95,28 @@ def respond_offer(
     if action == "CANCEL":
         if offer.proposer_id != user.id:
             raise OfferActionForbiddenError()
-        offer.status = PriceOfferStatus.CANCELED
+        target_status = PriceOfferStatus.CANCELED
         note = f"[가격 제안 취소] {price_label} 제안을 취소했어요."
     else:
         if conversation.seller_id != user.id:
             raise OfferActionForbiddenError()
         if action == "ACCEPT":
-            offer.status = PriceOfferStatus.ACCEPTED
+            target_status = PriceOfferStatus.ACCEPTED
             note = f"[가격 제안 수락] {price_label}으로 거래 제안을 수락했어요."
         else:
-            offer.status = PriceOfferStatus.DECLINED
+            target_status = PriceOfferStatus.DECLINED
             note = f"[가격 제안 거절] {price_label} 제안을 거절했어요."
 
-    offer.responded_at = func.now()
+    # 동시 수락·거절·취소 경합을 막기 위해 PENDING 상태일 때만 원자적으로 갱신한다.
+    updated = db.execute(
+        update(PriceOffer)
+        .where(PriceOffer.id == offer.id, PriceOffer.status == PriceOfferStatus.PENDING)
+        .values(status=target_status, responded_at=func.now())
+    )
+    if (updated.rowcount or 0) != 1:
+        db.rollback()
+        raise OfferAlreadyResolvedError()
+
     message = conversation_service.append_message(db, conversation, user, note)
     db.commit()
     db.refresh(offer)

@@ -29,7 +29,7 @@ from app.schemas.user import (
     UserCreate,
     UserResponse,
 )
-from app.services import auth_service, password_reset_service, signup_rate_limit, token_service
+from app.services import action_rate_limit, auth_service, password_reset_service, signup_rate_limit, token_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -98,7 +98,10 @@ def app_login(
         }
     },
 )
-def refresh_token(data: RefreshRequest, db: Annotated[Session, Depends(get_db)]) -> TokenPairResponse:
+def refresh_token(
+    data: RefreshRequest, request: Request, db: Annotated[Session, Depends(get_db)]
+) -> TokenPairResponse:
+    action_rate_limit.check_auth_refresh(client_ip(request))
     return token_service.refresh(db, data.refresh_token)
 
 
@@ -108,7 +111,10 @@ def refresh_token(data: RefreshRequest, db: Annotated[Session, Depends(get_db)])
     status_code=status.HTTP_204_NO_CONTENT,
     summary="앱 로그아웃 (이 기기의 갱신 토큰 폐기, 여러 번 불러도 204)",
 )
-def app_logout(data: RefreshRequest, db: Annotated[Session, Depends(get_db)]) -> Response:
+def app_logout(
+    data: RefreshRequest, request: Request, db: Annotated[Session, Depends(get_db)]
+) -> Response:
+    action_rate_limit.check_auth_logout(client_ip(request))
     token_service.logout(db, data.refresh_token)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

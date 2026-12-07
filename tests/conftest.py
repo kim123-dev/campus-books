@@ -20,7 +20,9 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 from app.core.database import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import User, UserRole  # noqa: E402
+from app.routers import oauth as oauth_router  # noqa: E402
 from app.services import (  # noqa: E402
+    action_rate_limit,
     campus_verification_service,
     image_service,
     image_storage,
@@ -56,6 +58,8 @@ def image_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def clear_login_failures() -> Iterator[None]:
     login_rate_limit.reset()
     signup_rate_limit.reset()
+    action_rate_limit.reset()
+    oauth_router.reset_rate_limits()
     campus_verification_service.reset_rate_limits()
     image_service.reset_rate_limits()
     password_reset_service.reset_rate_limits()
@@ -64,6 +68,8 @@ def clear_login_failures() -> Iterator[None]:
     yield
     login_rate_limit.reset()
     signup_rate_limit.reset()
+    action_rate_limit.reset()
+    oauth_router.reset_rate_limits()
     campus_verification_service.reset_rate_limits()
     image_service.reset_rate_limits()
     password_reset_service.reset_rate_limits()
