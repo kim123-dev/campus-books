@@ -1,0 +1,52 @@
+name: Build Unsigned iOS IPA (Sideload)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ios-ipa:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Ensure iOS deployment target >= 15.5 in Podfile
+        run: |
+          if [ ! -f ios/Podfile ]; then
+            flutter build ios --config-only --no-codesign
+          fi
+          if [ -f ios/Podfile ]; then
+            sed -i '' "s/^# *platform :ios.*/platform :ios, '15.5'/" ios/Podfile
+            sed -i '' "s/^platform :ios.*/platform :ios, '15.5'/" ios/Podfile
+          fi
+
+      - name: Build unsigned iOS release (.app)
+        run: flutter build ios --release --no-codesign --obfuscate --split-debug-info=build/ios-symbols
+
+      - name: Package unsigned IPA for Sideloadly / AltStore
+        run: |
+          rm -rf build/ipa Payload
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/Runner.app
+          cd build/ipa
+          zip -r -y campus-books-unsigned.ipa Payload
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: campus-books-unsigned-ipa
+          path: mobile/build/ipa/campus-books-unsigned.ipa
+          retention-days: 7
