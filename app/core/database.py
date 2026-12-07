@@ -22,7 +22,8 @@ def build_engine(database_url: str) -> Engine:
         pool_recycle=1800,
         pool_size=5,
         max_overflow=10,
-        pool_timeout=30,
+        # 풀이 가득 찼을 때 오래 대기하며 워커 스레드를 막지 않도록 10초 내 빠르게 실패(Fail-fast)한다.
+        pool_timeout=10,
     )
 
 

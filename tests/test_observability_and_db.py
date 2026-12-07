@@ -16,6 +16,7 @@ def test_postgres_engine_enables_pool_pre_ping_and_recycle() -> None:
         assert pg_engine.pool._pre_ping is True
         assert pg_engine.pool._recycle == 1800
         assert pg_engine.pool.size() == 5
+        assert pg_engine.pool._timeout == 10
     finally:
         pg_engine.dispose()
 

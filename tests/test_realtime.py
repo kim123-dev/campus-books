@@ -82,3 +82,72 @@ def test_book_alert_match_publishes_realtime_event(
         uid == watcher_id and etype == "alert" and (payload or {}).get("post_id") == post["id"]
         for uid, etype, payload in published
     )
+
+
+def test_realtime_enforces_per_user_and_global_connection_limits(monkeypatch) -> None:
+    monkeypatch.setattr(realtime_service, "MAX_CONNECTIONS_PER_USER", 2)
+    monkeypatch.setattr(realtime_service, "MAX_TOTAL_CONNECTIONS", 3)
+
+    async def run() -> None:
+        async with realtime_service.subscribe(101):
+            async with realtime_service.subscribe(101):
+                assert realtime_service.subscriber_count(101) == 2
+                assert realtime_service.total_subscriber_count() == 2
+                try:
+                    async with realtime_service.subscribe(101):
+                        raise AssertionError("사용자당 상한을 넘었는데 허용됨")
+                except realtime_service.SSELimitError as exc:
+                    assert exc.status_code == 429
+
+                # 다른 사용자는 전체 상한(3)까지 1개 더 열 수 있다.
+                async with realtime_service.subscribe(102):
+                    assert realtime_service.total_subscriber_count() == 3
+                    try:
+                        async with realtime_service.subscribe(103):
+                            raise AssertionError("전체 상한을 넘었는데 허용됨")
+                    except realtime_service.SSELimitError as exc:
+                        assert exc.status_code == 503
+
+        assert realtime_service.subscriber_count(101) == 0
+        assert realtime_service.total_subscriber_count() == 0
+
+    asyncio.run(run())
+
+
+def test_events_stream_closes_db_session_before_streaming_and_honors_max_lifetime(
+    client: TestClient, auth_headers: dict[str, str], monkeypatch
+) -> None:
+    from app.core.database import get_db
+    from app.main import app
+    from app.routers import events as events_router
+
+    original_override = app.dependency_overrides[get_db]
+    lifecycle: list[str] = []
+
+    def tracking_get_db():
+        provided = original_override()
+        db = next(provided) if hasattr(provided, "__next__") else provided
+        lifecycle.append("opened")
+        try:
+            yield db
+        finally:
+            lifecycle.append("closed")
+            if hasattr(provided, "__next__"):
+                try:
+                    next(provided)
+                except StopIteration:
+                    pass
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, tracking_get_db)
+    # 짧은 수명으로 스트림이 자동 종료되며 연결이 정리되는지 함께 확인한다.
+    monkeypatch.setattr(events_router, "MAX_CONNECTION_SECONDS", 0.05)
+    monkeypatch.setattr(events_router, "HEARTBEAT_SECONDS", 0.02)
+
+    with client.stream("GET", "/events/stream", headers=auth_headers) as response:
+        assert response.status_code == 200
+        # 스트림 본문을 읽기 시작할 때 이미 인증용 DB 세션이 반납(closed)되어 있어야 한다.
+        assert lifecycle == ["opened", "closed"]
+        body = "".join(response.iter_text())
+        assert "event: connected" in body
+
+    assert realtime_service.total_subscriber_count() == 0

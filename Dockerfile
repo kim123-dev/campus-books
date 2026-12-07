@@ -27,4 +27,5 @@ COPY data/schools_departments.json ./data/schools_departments.json
 # root로 실행한다. Railway 볼륨은 root 소유로 붙어서, 다른 사용자로 바꾸면 사진을 저장하지 못한다.
 # PORT는 Railway가 넣어 준다. 프록시(HTTPS 종료) 뒤에 있으므로 X-Forwarded-* 헤더를 믿게 한다.
 # exec로 uvicorn을 1번 프로세스로 만들어, 재배포 시 종료 신호를 바로 받고 깔끔하게 끝나게 한다.
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]
+# --limit-concurrency 300은 SSE 전체 상한(150)보다 충분히 크게 잡아 일반 API 자리를 보장한다.
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*' --limit-concurrency 300 --timeout-keep-alive 15"]
