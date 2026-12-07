@@ -291,10 +291,14 @@ myDepartmentToggle?.addEventListener("click", () => {
   const next = { ...current };
   if (isOn) {
     saveMyDepartmentOnly(false);
+    saveMySchoolOnly(false);
+    delete next.school_id;
     delete next.department_id;
-    deptPicker.clear({ notify: false });
+    schoolPicker.clear({ notify: false });
+    deptPicker.setDisabled(true, t("form.department_need_school"));
   } else {
     saveMyDepartmentOnly(true);
+    saveMySchoolOnly(false);
     next.school_id = String(mySchool.id);
     next.department_id = String(myDepartment.id);
     schoolPicker.select(mySchool, { notify: false });
@@ -611,16 +615,24 @@ function navigate(filters, page, { replace = false } = {}) {
 
 // ---------- 내 학교 토글 · 학교 안내 ----------
 
-function isMySchoolFilter(filters) {
-  return Boolean(mySchool && filters.school_id && String(filters.school_id) === String(mySchool.id));
-}
-
 function isMyDepartmentFilter(filters) {
   return Boolean(
-    isMySchoolFilter(filters) &&
+    mySchool &&
       myDepartment &&
+      filters.school_id &&
+      String(filters.school_id) === String(mySchool.id) &&
       filters.department_id &&
       String(filters.department_id) === String(myDepartment.id),
+  );
+}
+
+// 우리 학과만 보기가 켜진 동안은 우리 학교만 보기 버튼과 서로 독립적으로 표시한다.
+function isMySchoolFilter(filters) {
+  return Boolean(
+    mySchool &&
+      filters.school_id &&
+      String(filters.school_id) === String(mySchool.id) &&
+      !isMyDepartmentFilter(filters),
   );
 }
 
@@ -721,7 +733,7 @@ async function initMySchool() {
   }
   syncMySchoolToggle(filters);
   // ?school_id=내학교(&department_id=내학과)로 직접 열렸고 글이 0개였던 경우 전용 문구로 즉시 맞춘다.
-  if (lastRendered && lastRendered.data.total === 0 && isMySchoolFilter(lastRendered.filters)) {
+  if (lastRendered && lastRendered.data.total === 0 && (isMySchoolFilter(lastRendered.filters) || isMyDepartmentFilter(lastRendered.filters))) {
     render(lastRendered.data, lastRendered.filters, lastRendered.me);
   }
 }
