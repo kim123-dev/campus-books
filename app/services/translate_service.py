@@ -1,8 +1,8 @@
-"""DeepL API 기반 실시간 번역 + DB 캐시 + 속도 제한 서비스.
+"""실시간 번역 + DB 캐시 + 속도 제한 서비스.
 
-- DEEPL_API_KEY가 비어 있으면 Fail-Closed로 비활성화한다.
-- 키가 `:fx`로 끝나면 자동으로 DeepL Free 엔드포인트(api-free.deepl.com)를, 아니면 Pro 엔드포인트를 사용한다.
-- DB 캐시(translation_cache)에 이미 있는 문장은 DeepL 호출과 속도 제한 횟수를 모두 아낀다.
+- DEEPL_API_KEY가 설정되어 있으면 DeepL API(Free `:fx` / Pro 자동 분기)를 최우선으로 사용한다.
+- 키가 없으면 별도 키가 필요 없는 Google 번역 무료 엔드포인트로 자동 폴백해 즉시 동작한다.
+- DB 캐시(translation_cache)에 이미 있는 문장은 외부 호출과 속도 제한 횟수를 모두 아낀다.
 """
 
 from __future__ import annotations
@@ -25,14 +25,20 @@ logger = logging.getLogger(__name__)
 
 DEEPL_FREE_URL = "https://api-free.deepl.com/v2/translate"
 DEEPL_PRO_URL = "https://api.deepl.com/v2/translate"
+GOOGLE_FREE_URL = "https://translate.googleapis.com/translate_a/single"
 TRANSLATE_TIMEOUT_SECONDS = 8.0
 
 SUPPORTED_LANGUAGES: tuple[str, ...] = ("ko", "en", "zh-CN")
-# Campus Books 언어 코드 → DeepL target_lang 매핑
+# Campus Books 언어 코드 → DeepL / Google target_lang 매핑
 DEEPL_TARGET_LANG: dict[str, str] = {
     "ko": "KO",
     "en": "EN-US",
     "zh-CN": "ZH-HANS",
+}
+GOOGLE_TARGET_LANG: dict[str, str] = {
+    "ko": "ko",
+    "en": "en",
+    "zh-CN": "zh-CN",
 }
 
 # 캐시 미스(실제 DeepL 호출) 기준 속도 제한: IP·사용자당 1분 20회, 1시간 120회
@@ -52,9 +58,14 @@ class TranslationResult:
     cached: bool
 
 
-def is_enabled() -> bool:
-    """DEEPL_API_KEY가 설정되어 번역 기능을 켤 수 있는지."""
+def has_deepl_key() -> bool:
+    """DEEPL_API_KEY가 설정되어 있는지."""
     return bool((get_settings().DEEPL_API_KEY or "").strip())
+
+
+def is_enabled() -> bool:
+    """실시간 번역 기능 활성화 여부. DeepL 키가 없어도 무료 폴백으로 항상 동작한다."""
+    return True
 
 
 def _deepl_endpoint(api_key: str) -> str:
@@ -133,6 +144,43 @@ def _call_deepl(texts: list[str], target_lang: str) -> list[tuple[str, str | Non
         raise ServiceUnavailableError("번역 응답을 처리하지 못했습니다.") from exc
 
 
+def _call_google_free(texts: list[str], target_lang: str) -> list[tuple[str, str | None]]:
+    """DEEPL_API_KEY가 없을 때 사용하는 키 불필요 무료 번역 폴백."""
+    tl = GOOGLE_TARGET_LANG[target_lang]
+    results: list[tuple[str, str | None]] = []
+    for text in texts:
+        try:
+            res = httpx.get(
+                GOOGLE_FREE_URL,
+                params={"client": "gtx", "sl": "auto", "tl": tl, "dt": "t", "q": text},
+                timeout=TRANSLATE_TIMEOUT_SECONDS,
+            )
+        except httpx.HTTPError as exc:
+            logger.warning("무료 번역 엔드포인트 네트워크 오류: %s", exc)
+            raise ServiceUnavailableError("번역 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.") from exc
+
+        if res.status_code == 429:
+            raise TooManyRequestsError(
+                retry_after=10,
+                message="번역 서버 요청이 일시적으로 많습니다. 잠시 후 다시 시도해 주세요.",
+            )
+        if res.status_code != 200:
+            logger.warning("무료 번역 엔드포인트 오류 응답: status=%s", res.status_code)
+            raise ServiceUnavailableError("번역에 실패했습니다. 잠시 후 다시 시도해 주세요.")
+
+        try:
+            payload = res.json()
+            segments = payload[0] or []
+            translated = "".join(str(seg[0]) for seg in segments if isinstance(seg, list) and seg and seg[0])
+            detected_raw = payload[2] if len(payload) > 2 and isinstance(payload[2], str) else None
+            detected = detected_raw.upper() if detected_raw else None
+            results.append((translated or text, detected))
+        except (ValueError, IndexError, TypeError) as exc:
+            logger.warning("무료 번역 응답 파싱 실패: %s", exc)
+            raise ServiceUnavailableError("번역 응답을 처리하지 못했습니다.") from exc
+    return results
+
+
 def translate_texts(
     db: Session,
     texts: list[str],
@@ -140,9 +188,7 @@ def translate_texts(
     *,
     limiter_key: str,
 ) -> list[TranslationResult]:
-    """여러 문장을 대상 언어로 번역한다. DB 캐시 적중 항목은 DeepL 호출 없이 바로 돌려준다."""
-    if not is_enabled():
-        raise ServiceUnavailableError("실시간 번역 기능이 현재 비활성화되어 있습니다.")
+    """여러 문장을 대상 언어로 번역한다. DB 캐시 적중 항목은 외부 호출 없이 바로 돌려준다."""
 
     # 빈 문자열은 외부 호출 없이 그대로 반환한다.
     non_empty_hashes: dict[str, str] = {}
@@ -167,7 +213,11 @@ def translate_texts(
         # 실제 외부 API를 부를 때만 속도 제한을 차감한다.
         _check_rate_limit(limiter_key)
         missing_texts = [non_empty_hashes[h] for h in missing_hashes]
-        translated_pairs = _call_deepl(missing_texts, target_lang)
+        translated_pairs = (
+            _call_deepl(missing_texts, target_lang)
+            if has_deepl_key()
+            else _call_google_free(missing_texts, target_lang)
+        )
 
         for h, (translated, detected) in zip(missing_hashes, translated_pairs, strict=True):
             fresh_by_hash[h] = (translated, detected)

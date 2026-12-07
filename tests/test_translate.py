@@ -18,16 +18,38 @@ def _reset_translate_limits() -> None:
     get_settings.cache_clear()
 
 
-def test_translate_disabled_by_default_fail_closed(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_translate_uses_google_free_fallback_when_no_deepl_key(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.delenv("DEEPL_API_KEY", raising=False)
     get_settings.cache_clear()
+    calls: list[dict] = []
+
+    def fake_get(url: str, *, params: dict, timeout: float):
+        calls.append({"url": url, "params": params})
+        assert url == translate_service.GOOGLE_FREE_URL
+        assert params["tl"] == "en"
+        return httpx.Response(200, json=[[[f"[FREE]{params['q']}", params["q"]]], None, "ko"])
+
+    monkeypatch.setattr(httpx, "get", fake_get)
 
     status_res = client.get("/translate/status")
     assert status_res.status_code == 200
-    assert status_res.json() == {"enabled": False, "languages": ["ko", "en", "zh-CN"]}
+    assert status_res.json() == {"enabled": True, "languages": ["ko", "en", "zh-CN"]}
 
     res = client.post("/translate", json={"texts": ["자료구조 팝니다"], "target_lang": "en"})
-    assert res.status_code == 503
+    assert res.status_code == 200
+    assert res.json() == {
+        "target_lang": "en",
+        "translations": [{"text": "[FREE]자료구조 팝니다", "detected_source_lang": "KO", "cached": False}],
+    }
+    assert len(calls) == 1
+
+    # 같은 문장은 DB 캐시에서 바로 반환되어 외부 호출 없음
+    res2 = client.post("/translate", json={"texts": ["자료구조 팝니다"], "target_lang": "en"})
+    assert res2.status_code == 200
+    assert res2.json()["translations"][0]["cached"] is True
+    assert len(calls) == 1
 
 
 def test_translate_deepl_free_endpoint_and_db_cache(
