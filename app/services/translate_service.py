@@ -1,0 +1,214 @@
+"""DeepL API 기반 실시간 번역 + DB 캐시 + 속도 제한 서비스.
+
+- DEEPL_API_KEY가 비어 있으면 Fail-Closed로 비활성화한다.
+- 키가 `:fx`로 끝나면 자동으로 DeepL Free 엔드포인트(api-free.deepl.com)를, 아니면 Pro 엔드포인트를 사용한다.
+- DB 캐시(translation_cache)에 이미 있는 문장은 DeepL 호출과 속도 제한 횟수를 모두 아낀다.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+from dataclasses import dataclass
+
+import httpx
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.exceptions import ServiceUnavailableError, TooManyRequestsError
+from app.core.rate_limiter import SlidingWindowLimiter
+from app.models.translation_cache import TranslationCache
+
+logger = logging.getLogger(__name__)
+
+DEEPL_FREE_URL = "https://api-free.deepl.com/v2/translate"
+DEEPL_PRO_URL = "https://api.deepl.com/v2/translate"
+TRANSLATE_TIMEOUT_SECONDS = 8.0
+
+SUPPORTED_LANGUAGES: tuple[str, ...] = ("ko", "en", "zh-CN")
+# Campus Books 언어 코드 → DeepL target_lang 매핑
+DEEPL_TARGET_LANG: dict[str, str] = {
+    "ko": "KO",
+    "en": "EN-US",
+    "zh-CN": "ZH-HANS",
+}
+
+# 캐시 미스(실제 DeepL 호출) 기준 속도 제한: IP·사용자당 1분 20회, 1시간 120회
+MINUTE_LIMIT = 20
+MINUTE_WINDOW = 60
+HOUR_LIMIT = 120
+HOUR_WINDOW = 3600
+
+_minute_limiter = SlidingWindowLimiter()
+_hour_limiter = SlidingWindowLimiter()
+
+
+@dataclass(frozen=True)
+class TranslationResult:
+    text: str
+    detected_source_lang: str | None
+    cached: bool
+
+
+def is_enabled() -> bool:
+    """DEEPL_API_KEY가 설정되어 번역 기능을 켤 수 있는지."""
+    return bool((get_settings().DEEPL_API_KEY or "").strip())
+
+
+def _deepl_endpoint(api_key: str) -> str:
+    return DEEPL_FREE_URL if api_key.endswith(":fx") else DEEPL_PRO_URL
+
+
+def _hash_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def reset_rate_limits() -> None:
+    """테스트에서 번역 속도 제한 기록을 초기화한다."""
+    _minute_limiter.reset()
+    _hour_limiter.reset()
+
+
+def _check_rate_limit(limiter_key: str) -> None:
+    retry = _minute_limiter.check_and_record(
+        limiter_key, max_requests=MINUTE_LIMIT, window_seconds=MINUTE_WINDOW
+    )
+    if retry is not None:
+        raise TooManyRequestsError(
+            retry_after=retry,
+            message="번역 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.",
+        )
+    retry = _hour_limiter.check_and_record(
+        limiter_key, max_requests=HOUR_LIMIT, window_seconds=HOUR_WINDOW
+    )
+    if retry is not None:
+        raise TooManyRequestsError(
+            retry_after=retry,
+            message="시간당 번역 요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.",
+        )
+
+
+def _call_deepl(texts: list[str], target_lang: str) -> list[tuple[str, str | None]]:
+    api_key = (get_settings().DEEPL_API_KEY or "").strip()
+    if not api_key:
+        raise ServiceUnavailableError("실시간 번역 기능이 현재 비활성화되어 있습니다.")
+
+    deepl_target = DEEPL_TARGET_LANG[target_lang]
+    try:
+        res = httpx.post(
+            _deepl_endpoint(api_key),
+            headers={"Authorization": f"DeepL-Auth-Key {api_key}"},
+            json={"text": texts, "target_lang": deepl_target},
+            timeout=TRANSLATE_TIMEOUT_SECONDS,
+        )
+    except httpx.HTTPError as exc:
+        logger.warning("DeepL API 네트워크 오류: %s", exc)
+        raise ServiceUnavailableError("번역 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.") from exc
+
+    if res.status_code == 456:
+        logger.warning("DeepL 무료/월간 쿼터 초과(456)")
+        raise ServiceUnavailableError("월간 번역 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.")
+    if res.status_code == 429:
+        raise TooManyRequestsError(
+            retry_after=10,
+            message="번역 서버 요청이 일시적으로 많습니다. 잠시 후 다시 시도해 주세요.",
+        )
+    if res.status_code != 200:
+        logger.warning("DeepL API 오류 응답: status=%s", res.status_code)
+        raise ServiceUnavailableError("번역에 실패했습니다. 잠시 후 다시 시도해 주세요.")
+
+    try:
+        payload = res.json()
+        items = payload["translations"]
+        if len(items) != len(texts):
+            raise ValueError("translation count mismatch")
+        return [
+            (str(item.get("text") or ""), (str(item["detected_source_language"]).upper() if item.get("detected_source_language") else None))
+            for item in items
+        ]
+    except (ValueError, KeyError, TypeError) as exc:
+        logger.warning("DeepL API 응답 파싱 실패: %s", exc)
+        raise ServiceUnavailableError("번역 응답을 처리하지 못했습니다.") from exc
+
+
+def translate_texts(
+    db: Session,
+    texts: list[str],
+    target_lang: str,
+    *,
+    limiter_key: str,
+) -> list[TranslationResult]:
+    """여러 문장을 대상 언어로 번역한다. DB 캐시 적중 항목은 DeepL 호출 없이 바로 돌려준다."""
+    if not is_enabled():
+        raise ServiceUnavailableError("실시간 번역 기능이 현재 비활성화되어 있습니다.")
+
+    # 빈 문자열은 외부 호출 없이 그대로 반환한다.
+    non_empty_hashes: dict[str, str] = {}
+    for text in texts:
+        if text:
+            non_empty_hashes.setdefault(_hash_text(text), text)
+
+    cached_by_hash: dict[str, TranslationCache] = {}
+    if non_empty_hashes:
+        rows = db.scalars(
+            select(TranslationCache).where(
+                TranslationCache.source_hash.in_(list(non_empty_hashes.keys())),
+                TranslationCache.target_lang == target_lang,
+            )
+        ).all()
+        cached_by_hash = {row.source_hash: row for row in rows}
+
+    missing_hashes = [h for h in non_empty_hashes if h not in cached_by_hash]
+    fresh_by_hash: dict[str, tuple[str, str | None]] = {}
+
+    if missing_hashes:
+        # 실제 외부 API를 부를 때만 속도 제한을 차감한다.
+        _check_rate_limit(limiter_key)
+        missing_texts = [non_empty_hashes[h] for h in missing_hashes]
+        translated_pairs = _call_deepl(missing_texts, target_lang)
+
+        for h, (translated, detected) in zip(missing_hashes, translated_pairs, strict=True):
+            fresh_by_hash[h] = (translated, detected)
+            # 동시 요청으로 같은 (hash, target_lang)이 먼저 저장됐어도 에러 없이 통과하도록 savepoint를 쓴다.
+            try:
+                with db.begin_nested():
+                    db.add(
+                        TranslationCache(
+                            source_hash=h,
+                            target_lang=target_lang,
+                            detected_source_lang=detected,
+                            translated_text=translated,
+                        )
+                    )
+                    db.flush()
+            except IntegrityError:
+                pass
+        db.commit()
+
+    results: list[TranslationResult] = []
+    for text in texts:
+        if not text:
+            results.append(TranslationResult(text="", detected_source_lang=None, cached=True))
+            continue
+        h = _hash_text(text)
+        if h in cached_by_hash:
+            row = cached_by_hash[h]
+            results.append(
+                TranslationResult(
+                    text=row.translated_text,
+                    detected_source_lang=row.detected_source_lang,
+                    cached=True,
+                )
+            )
+        else:
+            translated, detected = fresh_by_hash[h]
+            results.append(
+                TranslationResult(
+                    text=translated,
+                    detected_source_lang=detected,
+                    cached=False,
+                )
+            )
+    return results

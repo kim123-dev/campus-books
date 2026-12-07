@@ -572,6 +572,21 @@ export function updateMe(data) {
   return request("/users/me", { method: "PATCH", json: data });
 }
 
+// ---------- 실시간 번역 ----------
+
+/** 서버의 실시간 번역 활성화 여부({ enabled, languages }). */
+export function getTranslateStatus() {
+  return request("/translate/status");
+}
+
+/** 여러 문장을 대상 언어("ko" | "en" | "zh-CN")로 한 번에 번역한다. */
+export function translateTexts(texts, targetLang) {
+  return request("/translate", {
+    method: "POST",
+    json: { texts, target_lang: targetLang },
+  });
+}
+
 // ---------- 학교 ----------
 
 /** 고를 수 있는(활성) 학교 목록·검색. params: { q?, limit? } */

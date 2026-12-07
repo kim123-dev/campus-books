@@ -52,6 +52,8 @@ class Settings(BaseSettings):
     BREVO_API_KEY: str | None = None
     MAIL_FROM: str | None = None
     MAIL_FROM_NAME: str = "Campus Books"
+    # 실시간 번역(DeepL API): 비어 있으면 번역 기능이 비활성화(Fail-Closed)된다.
+    DEEPL_API_KEY: str | None = None
 
     @property
     def email_hash_key(self) -> bytes:

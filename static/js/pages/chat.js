@@ -36,6 +36,7 @@ import {
   openReportDialog,
 } from "../safety.js";
 import { getToken, onTokenChangedInOtherTab } from "../token.js";
+import { isAutoTranslateLang, isTranslateEnabled, translateBatch } from "../translate.js";
 import { openReviewDialog } from "../trade.js";
 import {
   MOBILE_QUERY,
@@ -84,6 +85,98 @@ const photoProgress = document.getElementById("photo-progress");
 const photoButton = document.getElementById("photo-button");
 const sendError = document.getElementById("send-error");
 const chatActions = document.getElementById("chat-actions");
+const chatTranslateToggle = document.getElementById("chat-translate-toggle");
+const CHAT_AUTO_TRANSLATE_KEY = "campus-books.chat-auto-translate";
+let translateEnabled = false;
+let chatAutoTranslate = readChatAutoTranslate();
+// 화면에 그려진 상대 텍스트 메시지 목록(자동 번역 ON/OFF 일괄 반영용).
+const incomingTextMessages = [];
+
+function readChatAutoTranslate() {
+  try {
+    const saved = window.localStorage.getItem(CHAT_AUTO_TRANSLATE_KEY);
+    if (saved === "1") return true;
+    if (saved === "0") return false;
+  } catch {
+    // 무시
+  }
+  // 영어·중국어 화면이면 별도 설정 전에도 기본으로 실시간 자동 번역을 켠다.
+  return isAutoTranslateLang();
+}
+
+function saveChatAutoTranslate(on) {
+  try {
+    window.localStorage.setItem(CHAT_AUTO_TRANSLATE_KEY, on ? "1" : "0");
+  } catch {
+    // 무시
+  }
+}
+
+async function applyTranslations(entries) {
+  const targets = entries.filter((e) => e.translationEl.isConnected && !e.translatedLoaded);
+  if (targets.length === 0) {
+    for (const e of entries) {
+      if (e.translatedText && !e.sameLang) {
+        e.translationEl.textContent = e.translatedText;
+        e.translationEl.hidden = false;
+        e.translateBtn.textContent = t("translate.hide");
+      }
+    }
+    return;
+  }
+  try {
+    const res = await translateBatch(targets.map((e) => e.text));
+    if (!res) return;
+    targets.forEach((entry, idx) => {
+      const item = res[idx];
+      entry.translatedLoaded = true;
+      entry.sameLang = Boolean(item?.sameLang);
+      entry.translatedText = item?.text ?? "";
+      if (!entry.translationEl.isConnected) return;
+      if (entry.translatedText && !entry.sameLang) {
+        entry.translationEl.textContent = entry.translatedText;
+        entry.translationEl.hidden = false;
+        entry.translateBtn.textContent = t("translate.hide");
+      } else {
+        // 이미 현재 화면 언어와 같은 메시지이면 번역 버튼을 숨긴다.
+        entry.translationEl.hidden = true;
+        entry.translateBtn.hidden = true;
+      }
+    });
+  } catch {
+    // 번역 실패 시 원문은 그대로 유지한다.
+  }
+}
+
+function setupChatTranslation() {
+  isTranslateEnabled().then((enabled) => {
+    translateEnabled = enabled;
+    if (!enabled) return;
+    if (chatTranslateToggle) {
+      chatTranslateToggle.hidden = false;
+      chatTranslateToggle.setAttribute("aria-pressed", String(chatAutoTranslate));
+      chatTranslateToggle.addEventListener("click", () => {
+        chatAutoTranslate = !chatAutoTranslate;
+        saveChatAutoTranslate(chatAutoTranslate);
+        chatTranslateToggle.setAttribute("aria-pressed", String(chatAutoTranslate));
+        if (chatAutoTranslate) {
+          applyTranslations(incomingTextMessages);
+        } else {
+          for (const entry of incomingTextMessages) {
+            entry.translationEl.hidden = true;
+            if (!entry.sameLang) entry.translateBtn.textContent = t("translate.action");
+          }
+        }
+      });
+    }
+    for (const entry of incomingTextMessages) {
+      if (!entry.sameLang) entry.translateBtn.hidden = false;
+    }
+    if (chatAutoTranslate && incomingTextMessages.length > 0) {
+      applyTranslations(incomingTextMessages);
+    }
+  });
+}
 const safetyNotice = document.getElementById("chat-safety-notice");
 const blockedNotice = document.getElementById("chat-blocked");
 const reviewBox = document.getElementById("chat-review");
@@ -189,6 +282,7 @@ async function init() {
   renderReviewState(conversation);
   loadOfferState();
   addMessages(first.items);
+  setupChatTranslation();
   hasOlder = first.has_more;
   updateOlderButton();
 
@@ -569,8 +663,54 @@ function updateQuickReplies() {
 
 function renderMessage(message) {
   const bubble = message.content ? el("p", { className: "message__bubble", text: message.content }) : null;
-  // 사진 메시지는 사진 아래에 함께 보낸 글(있으면)을 둔다.
-  const body = message.has_image ? el("div", { className: "message__body" }, renderPhoto(message), bubble) : bubble;
+  let translationEl = null;
+  let translateBtn = null;
+  if (!message.is_mine && message.content) {
+    translationEl = el("p", { className: "message__translation", hidden: true });
+    translateBtn = el("button", {
+      type: "button",
+      className: "message__translate-btn",
+      text: t("translate.action"),
+      hidden: !translateEnabled,
+    });
+    const entry = {
+      text: message.content,
+      translationEl,
+      translateBtn,
+      translatedLoaded: false,
+      translatedText: "",
+      sameLang: false,
+    };
+    translateBtn.addEventListener("click", async () => {
+      if (!translationEl.hidden) {
+        translationEl.hidden = true;
+        translateBtn.textContent = t("translate.action");
+        return;
+      }
+      translateBtn.disabled = true;
+      translateBtn.textContent = t("translate.loading");
+      await applyTranslations([entry]);
+      translateBtn.disabled = false;
+      if (translationEl.hidden && !entry.sameLang) {
+        translateBtn.textContent = t("translate.action");
+      }
+    });
+    incomingTextMessages.push(entry);
+    if (translateEnabled && chatAutoTranslate) {
+      applyTranslations([entry]);
+    }
+  }
+  // 사진 메시지는 사진 아래에 함께 보낸 글(있으면)을 두고, 상대 메시지 번역문은 말풍선 바로 아래에 붙인다.
+  const body =
+    message.has_image || translationEl
+      ? el("div", { className: "message__body" }, message.has_image && renderPhoto(message), bubble, translationEl)
+      : bubble;
+  const timeEl = el("time", {
+    className: "message__time",
+    text: formatShortDate(message.created_at),
+    attrs: { datetime: message.created_at },
+  });
+  const meta = translateBtn ? el("div", { className: "message__meta" }, timeEl, translateBtn) : timeEl;
   const item = el(
     "li",
     { className: `message ${message.is_mine ? "message--mine" : "message--theirs"}` },
@@ -578,11 +718,7 @@ function renderMessage(message) {
     el("span", { className: "visually-hidden", text: message.is_mine ? t("common.me_prefix") : t("chat.them_prefix") }),
     // 상대 메시지에만 "⋯"(이 메시지 신고)를 둔다. 내 메시지는 서버도 신고를 400으로 막는다.
     message.is_mine ? body : el("div", { className: "message__row" }, body, messageMenuButton(message)),
-    el("time", {
-      className: "message__time",
-      text: formatShortDate(message.created_at),
-      attrs: { datetime: message.created_at },
-    }),
+    meta,
   );
   item.dataset.id = String(message.id);
   return item;

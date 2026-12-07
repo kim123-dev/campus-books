@@ -4,6 +4,7 @@ import { getDepartment, getMySchool, getSchool, listDepartments, listPosts, list
 import { renderHeader } from "../auth.js";
 import { t } from "../i18n.js";
 import { openIsbnScanner, searchTermFromBookTitle } from "../isbn-scanner.js";
+import { autoTranslateElements } from "../translate.js";
 import { showInstallGuide } from "../pwa.js";
 import {
   addRecentSearch,
@@ -863,6 +864,7 @@ function render(data, filters, me) {
       ? t("home.page_empty", { total, pages: totalPages })
       : t("home.total", { count: total });
   list.replaceChildren(...items.map((post) => renderPostCard(post, { action: wishlistAction(post, me) })));
+  autoTranslateElements(list, ".post-card__title");
   renderPagination(pagination, page, totalPages, (nextPage) => goToPage(filters, nextPage));
 }
 

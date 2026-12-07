@@ -16,6 +16,7 @@ import {
 } from "../api.js";
 import { LOGIN_PAGE, authPageUrl, redirectToLogin, renderHeader } from "../auth.js";
 import { t, tNodes } from "../i18n.js";
+import { autoTranslateElements, isAutoTranslateLang, isTranslateEnabled, translateBatch } from "../translate.js";
 import {
   REPORT_DONE_TEXT,
   UNBLOCK_DONE_TEXT,
@@ -145,11 +146,18 @@ function renderDetail(post) {
   const updated = formatDate(post.updated_at);
 
   const info = el("dl", { className: "post-detail__info" });
-  // value: 글자 또는 요소(판매자 프로필 링크)
-  const addInfo = (label, value) =>
-    info.append(el("dt", { text: label }), typeof value === "string" ? el("dd", { text: value }) : el("dd", {}, value));
-  addInfo(t("field.book_title"), post.book_title);
-  if (post.course_name) addInfo(t("field.course"), post.course_name);
+  // value: 글자 또는 요소(판매자 프로필 링크). 반환한 <dd>는 실시간 번역 대상으로 쓸 수 있다.
+  const addInfo = (label, value) => {
+    const dd = typeof value === "string" ? el("dd", { text: value }) : el("dd", {}, value);
+    info.append(el("dt", { text: label }), dd);
+    return dd;
+  };
+  const translatableFields = [];
+  const trackField = (node, original) => {
+    if (node && original) translatableFields.push({ node, original });
+  };
+  trackField(addInfo(t("field.book_title"), post.book_title), post.book_title);
+  if (post.course_name) trackField(addInfo(t("field.course"), post.course_name), post.course_name);
   // 학교·학과 이름은 번역하지 않는다.
   if (post.school) addInfo(t("term.school"), post.school.name);
   if (post.department) addInfo(t("term.department"), post.department.name);
@@ -169,7 +177,9 @@ function renderDetail(post) {
     if (post.trade_option.direct_trade) methods.push(t("form.trade_direct"));
     if (post.trade_option.parcel_trade) methods.push(t("form.trade_parcel"));
     if (methods.length > 0) addInfo(t("field.trade_method"), methods.join(" · "));
-    if (post.trade_option.meet_place) addInfo(t("field.meet_place"), post.trade_option.meet_place);
+    if (post.trade_option.meet_place) {
+      trackField(addInfo(t("field.meet_place"), post.trade_option.meet_place), post.trade_option.meet_place);
+    }
   }
   // 판매자 이름을 누르면 프로필(매너 학점·받은 후기)로 간다.
   // 이름 옆에 매너 학점을 붙여, 프로필에 들어가지 않아도 어떤 판매자인지 보이게 한다.
@@ -199,9 +209,15 @@ function renderDetail(post) {
     ? el("p", { className: "post-detail__description", text: post.description })
     : el("p", { className: "post-detail__description post-detail__description--empty", text: t("post.no_description") });
 
+  const titleEl = el("h1", { className: "post-detail__title", text: post.title });
+  trackField(titleEl, post.title);
+  if (post.description) trackField(description, post.description);
+
   const heart = renderWishlistButton(post);
   const share = renderShareButton(post);
+  const translateBtn = renderPostTranslateButton(translatableFields);
   const contact = renderContact(post);
+  const sellerOther = renderSellerOtherSection(post);
   // replaceChildren은 null을 건너뛰지 않으므로, 연락 영역이 없을 때를 대비해 걸러낸다.
   detail.replaceChildren(
     ...[
@@ -210,9 +226,9 @@ function renderDetail(post) {
         "div",
         { className: "post-detail__top" },
         statusBadge(post.status),
-        el("div", { className: "post-detail__top-actions" }, ...[share, heart].filter(Boolean)),
+        el("div", { className: "post-detail__top-actions" }, ...[translateBtn, share, heart].filter(Boolean)),
       ),
-      el("h1", { className: "post-detail__title", text: post.title }),
+      titleEl,
       el("p", { className: "post-detail__price", text: formatPrice(post.price) }),
       renderPriceStatsBox(post),
       info,
@@ -220,10 +236,79 @@ function renderDetail(post) {
       el("h2", { className: "post-detail__subtitle", text: t("post.description") }),
       description,
       renderSafety(post),
-      renderSellerOtherSection(post),
+      sellerOther,
     ].filter(Boolean),
   );
   setupContactBar(post, heart, contact);
+}
+
+/** 게시글 상세 실시간 번역 버튼. 영어·중국어 화면에서는 진입 즉시 자동 번역하고 원문 토글을 제공한다. */
+function renderPostTranslateButton(fields) {
+  if (!fields.length) return null;
+  const btn = el("button", {
+    type: "button",
+    className: "button translate-toggle-btn",
+    text: t("translate.action"),
+    hidden: true,
+    attrs: { "aria-pressed": "false" },
+  });
+  let showingTranslated = false;
+  let translatedCache = null;
+
+  const applyTranslated = async () => {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = t("translate.loading");
+    try {
+      if (!translatedCache) {
+        const res = await translateBatch(fields.map((f) => f.original));
+        if (!res) return;
+        translatedCache = res;
+      }
+      let anyChanged = false;
+      fields.forEach((f, idx) => {
+        const item = translatedCache[idx];
+        if (item && item.text && !item.sameLang) {
+          f.node.textContent = item.text;
+          anyChanged = true;
+        }
+      });
+      if (!anyChanged) {
+        // 이미 현재 언어와 같은 글이면 버튼만 조용히 숨긴다.
+        btn.hidden = true;
+        return;
+      }
+      showingTranslated = true;
+      btn.setAttribute("aria-pressed", "true");
+      btn.textContent = t("translate.show_original");
+    } catch {
+      btn.textContent = t("translate.action");
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  const applyOriginal = () => {
+    fields.forEach((f) => {
+      f.node.textContent = f.original;
+    });
+    showingTranslated = false;
+    btn.setAttribute("aria-pressed", "false");
+    btn.textContent = t("translate.action");
+  };
+
+  btn.addEventListener("click", () => {
+    if (showingTranslated) applyOriginal();
+    else applyTranslated();
+  });
+
+  isTranslateEnabled().then((enabled) => {
+    if (!enabled || !btn.isConnected) return;
+    btn.hidden = false;
+    if (isAutoTranslateLang()) applyTranslated();
+  });
+
+  return btn;
 }
 
 /** 비슷한 교재의 평균·최저·최고가 시세를 비동기로 불러와 가격 아래에 보여준다. */
@@ -293,6 +378,7 @@ function renderSellerOtherSection(post) {
       const others = (items ?? []).filter((item) => item.id !== post.id).slice(0, 3);
       if (others.length === 0) return;
       listEl.replaceChildren(...others.map((item) => renderPostCard(item)));
+      autoTranslateElements(listEl, ".post-card__title");
       section.hidden = false;
     })
     .catch(() => {

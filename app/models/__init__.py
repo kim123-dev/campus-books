@@ -33,6 +33,7 @@ from app.models.report import (
 from app.models.review import Review, ReviewRating
 from app.models.school import Department, PostDepartment, PostSchool, School, UserDepartment, UserSchool
 from app.models.trade import Trade
+from app.models.translation_cache import TranslationCache
 from app.models.user import User, UserRole
 from app.models.wishlist import Wishlist
 
@@ -90,6 +91,7 @@ __all__ = [
     "Review",
     "ReviewRating",
     "Trade",
+    "TranslationCache",
     "User",
     "UserRole",
     "UserBlock",

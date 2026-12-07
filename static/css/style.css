@@ -1629,7 +1629,7 @@ a.button {
 /* 항목 이름과 값을 두 칸으로 나란히 둔다. */
 .post-detail__info {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 10px 20px;
   margin: 0;
   padding: 18px 0;
@@ -1719,9 +1719,10 @@ a.button {
 
 .post-detail__top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px 12px;
 }
 
 /* ---------- 찜 하트 ---------- */
@@ -3073,6 +3074,7 @@ a.button {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
+  max-width: 100%;
   column-gap: 8px;
 }
 
@@ -4685,6 +4687,7 @@ a.button {
 /* 글 상세 공유 버튼 및 토스트 */
 .post-detail__top-actions {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -6028,4 +6031,58 @@ body.scan-modal-open {
     font-size: 1.15rem;
     margin: 2px 0 10px;
   }
+}
+
+/* 실시간 번역 토글·말풍선 번역문 (static/js/translate.js, post.js, chat.js) */
+.translate-toggle-btn,
+.chat__translate-toggle {
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.translate-toggle-btn[aria-pressed="true"],
+.chat__translate-toggle[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.chat__translate-toggle {
+  margin-left: auto;
+}
+
+.message__translation {
+  margin: 4px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  border-left: 3px solid var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.message__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.message__translate-btn {
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.message__translate-btn:hover,
+.message__translate-btn:focus-visible {
+  text-decoration: underline;
 }

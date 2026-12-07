@@ -55,6 +55,7 @@ from app.routers import (
     reports,
     reviews,
     schools,
+    translate,
     users,
     wishlist,
 )
@@ -127,6 +128,7 @@ app.include_router(internal_backup.router)
 app.include_router(oauth.router)
 app.include_router(events.router)
 app.include_router(price_offers.router)
+app.include_router(translate.router)
 
 # multipart 본문에는 파일 말고도 경계 문자열·헤더가 붙으므로 그만큼 여유를 둔다.
 MAX_UPLOAD_REQUEST_BYTES = MAX_IMAGE_BYTES + 64 * 1024
