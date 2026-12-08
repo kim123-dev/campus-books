@@ -709,7 +709,7 @@ async function load() {
   summary.textContent = t("common.loading");
   listError.hidden = true;
   emptyActions.hidden = true;
-  renderPostSkeletons(list, 4);
+  renderPostSkeletons(list, 6);
   pagination.replaceChildren();
 
   let data;

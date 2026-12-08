@@ -809,7 +809,7 @@ async function load() {
   summary.textContent = t("common.loading");
   emptyActions.hidden = true;
   if (mySchoolEmptyActions) mySchoolEmptyActions.hidden = true;
-  renderPostSkeletons(list, 4);
+  renderPostSkeletons(list, 6);
   pagination.replaceChildren();
 
   try {

@@ -454,7 +454,7 @@ export async function showBlobImage(img, load) {
 }
 
 /** 판매글 목록 스켈레톤 카드 count개를 container에 그린다. */
-export function renderPostSkeletons(container, count = 4) {
+export function renderPostSkeletons(container, count = 6) {
   const items = Array.from({ length: count }, () =>
     el(
       "li",
@@ -467,6 +467,7 @@ export function renderPostSkeletons(container, count = 4) {
           "div",
           { className: "skeleton-card__body" },
           el("span", { className: "skeleton-box skeleton-line skeleton-line--lg" }),
+          el("span", { className: "skeleton-box skeleton-line skeleton-line--price" }),
           el("span", { className: "skeleton-box skeleton-line skeleton-line--md" }),
           el("span", { className: "skeleton-box skeleton-line skeleton-line--sm" }),
         ),
@@ -476,17 +477,33 @@ export function renderPostSkeletons(container, count = 4) {
   container.replaceChildren(...items);
 }
 
-/** 판매글 상세 화면 로딩 스켈레톤을 container에 그린다. */
+/** 판매글 상세 화면 로딩 스켈레톤을 container에 그린다. (PC 2단 · 모바일 1단 실제 레이아웃과 동일한 규격) */
 export function renderDetailSkeleton(container) {
   container.replaceChildren(
     el(
       "div",
       { className: "skeleton-detail", attrs: { "aria-hidden": "true" } },
-      el("span", { className: "skeleton-box skeleton-detail__photo" }),
-      el("span", { className: "skeleton-box skeleton-line skeleton-line--lg" }),
-      el("span", { className: "skeleton-box skeleton-line skeleton-line--md" }),
-      el("span", { className: "skeleton-box skeleton-line skeleton-line--sm" }),
-      el("span", { className: "skeleton-box skeleton-line skeleton-line--lg" }),
+      el(
+        "div",
+        { className: "skeleton-detail__hero" },
+        el("span", { className: "skeleton-box skeleton-detail__photo" }),
+        el(
+          "div",
+          { className: "skeleton-detail__summary" },
+          el("span", { className: "skeleton-box skeleton-detail__badge" }),
+          el("span", { className: "skeleton-box skeleton-detail__title" }),
+          el("span", { className: "skeleton-box skeleton-detail__price" }),
+          el("span", { className: "skeleton-box skeleton-detail__stats" }),
+          el("span", { className: "skeleton-box skeleton-detail__cta" }),
+        ),
+      ),
+      el(
+        "div",
+        { className: "skeleton-detail__info" },
+        el("span", { className: "skeleton-box skeleton-line skeleton-line--lg" }),
+        el("span", { className: "skeleton-box skeleton-line skeleton-line--md" }),
+        el("span", { className: "skeleton-box skeleton-line skeleton-line--sm" }),
+      ),
     ),
   );
 }
