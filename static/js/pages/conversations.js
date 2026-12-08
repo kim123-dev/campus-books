@@ -13,12 +13,15 @@ import {
   openReportDialog,
 } from "../safety.js";
 import { getToken } from "../token.js";
-import { el, EMPTY_MESSAGES_IMAGE, formatShortDate, renderConversationSkeletons, renderEmptyState, renderPagination, setErrorText, statusBadge } from "../ui.js";
+import { el, EMPTY_MESSAGES_IMAGE, EMPTY_SEARCH_IMAGE, formatShortDate, renderConversationSkeletons, renderEmptyState, renderPagination, setErrorText, statusBadge } from "../ui.js";
 
 // 홈 화면(index.js)과 동일하게 한 페이지에 10개씩 나눠 길어지지 않게 한다.
 const PAGE_SIZE = 10;
 const MAX_BADGE_COUNT = 99;
 
+const filterForm = document.getElementById("inbox-filter-form");
+const searchInput = document.getElementById("inbox-q");
+const unreadToggle = document.getElementById("inbox-unread-toggle");
 const summary = document.getElementById("result-summary");
 const listError = document.getElementById("list-error");
 const emptyActions = document.getElementById("empty-actions");
@@ -42,6 +45,14 @@ async function init() {
   // 토큰이 만료됐으면 목록이 401을 받아 load가 로그인 화면으로 보내고, 서버 연결 실패도 load가 안내한다.
   // 뒤로 가기/앞으로 가기로 주소가 바뀌면 그 페이지를 다시 불러온다.
   window.addEventListener("popstate", load);
+  filterForm?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    applyFilters({ q: searchInput?.value.trim() ?? "", unreadOnly: readFilters().unreadOnly });
+  });
+  unreadToggle?.addEventListener("click", () => {
+    const current = readFilters();
+    applyFilters({ q: searchInput?.value.trim() ?? current.q, unreadOnly: !current.unreadOnly });
+  });
   const [me] = await Promise.all([renderHeader(document.getElementById("site-header")), load()]);
   // renderHeader는 401이면 토큰을 지우고 null을 돌려준다. (목록 요청보다 늦게 알게 된 경우)
   if (me === null && !getToken()) redirectToLogin();
@@ -49,13 +60,39 @@ async function init() {
 
 // ---------- 불러오기와 그리기 ----------
 
-function readPage() {
-  // page는 서버가 검증한다. (0이나 문자이면 422 메시지를 보여준다)
-  return new URLSearchParams(window.location.search).get("page") ?? "1";
+function readFilters() {
+  const params = new URLSearchParams(window.location.search);
+  return {
+    // page는 서버가 검증한다. (0이나 문자이면 422 메시지를 보여준다)
+    page: params.get("page") ?? "1",
+    q: (params.get("q") ?? "").trim(),
+    unreadOnly: params.get("unread_only") === "1",
+  };
+}
+
+function syncFilterControls({ q, unreadOnly }) {
+  if (searchInput) searchInput.value = q;
+  if (unreadToggle) unreadToggle.setAttribute("aria-pressed", String(unreadOnly));
+}
+
+function buildUrl({ page = 1, q = "", unreadOnly = false }) {
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  if (unreadOnly) params.set("unread_only", "1");
+  if (page > 1) params.set("page", String(page));
+  const qs = params.toString();
+  return qs ? `?${qs}` : window.location.pathname;
+}
+
+function applyFilters({ q, unreadOnly }) {
+  history.pushState(null, "", buildUrl({ page: 1, q, unreadOnly }));
+  load();
 }
 
 async function load() {
   const requestId = ++latestRequestId;
+  const filters = readFilters();
+  syncFilterControls(filters);
   summary.classList.add("visually-hidden");
   summary.textContent = t("common.loading");
   listError.hidden = true;
@@ -63,9 +100,13 @@ async function load() {
   renderConversationSkeletons(list, 4);
   pagination.replaceChildren();
 
+  const query = { page: filters.page, size: PAGE_SIZE };
+  if (filters.unreadOnly) query.unread_only = "true";
+  if (filters.q) query.q = filters.q;
+
   let data;
   try {
-    data = await listConversations({ page: readPage(), size: PAGE_SIZE });
+    data = await listConversations(query);
   } catch (error) {
     if (requestId !== latestRequestId) return;
     if (error.status === 401) {
@@ -76,19 +117,20 @@ async function load() {
     return;
   }
   if (requestId !== latestRequestId) return;
-  render(data);
+  render(data, filters);
 }
 
-function render({ items, total, page, size }) {
+function render({ items, total, page, size }, filters = readFilters()) {
   summary.classList.remove("visually-hidden");
   const totalPages = Math.max(1, Math.ceil(total / size));
+  const hasFilter = Boolean(filters.q || filters.unreadOnly);
 
   if (total === 0) {
     list.replaceChildren();
-    renderEmptyState(summary, t("inbox.empty"), {
-      image: EMPTY_MESSAGES_IMAGE,
+    renderEmptyState(summary, hasFilter ? t("inbox.empty_filtered") : t("inbox.empty"), {
+      image: hasFilter ? EMPTY_SEARCH_IMAGE : EMPTY_MESSAGES_IMAGE,
     });
-    emptyActions.hidden = false;
+    emptyActions.hidden = hasFilter;
     return;
   }
 
@@ -224,7 +266,8 @@ function showNotice(...content) {
 }
 
 function goToPage(page) {
-  history.pushState(null, "", page > 1 ? `?page=${page}` : window.location.pathname);
+  const { q, unreadOnly } = readFilters();
+  history.pushState(null, "", buildUrl({ page, q, unreadOnly }));
   load();
   window.scrollTo({ top: 0 });
 }

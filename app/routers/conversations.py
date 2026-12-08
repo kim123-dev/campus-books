@@ -68,8 +68,12 @@ def list_conversations(
     db: Annotated[Session, Depends(get_db)],
     page: PageQuery = 1,
     size: SizeQuery = 20,
+    unread_only: Annotated[bool, Query(description="안 읽은 메시지가 있는 대화방만 보기")] = False,
+    q: Annotated[str | None, Query(max_length=100, description="상대 닉네임·교재명 검색")] = None,
 ) -> ConversationListResponse:
-    items, total = conversation_service.list_conversations(db, current_user, page, size)
+    items, total = conversation_service.list_conversations(
+        db, current_user, page, size, unread_only=unread_only, q=q
+    )
     return ConversationListResponse(items=items, total=total, page=page, size=size)
 
 

@@ -10,6 +10,7 @@ import {
   getPostBuyer,
   getPriceStats,
   listProfilePosts,
+  listSimilarPosts,
   reportPost,
   startConversation,
   unblockUser,
@@ -218,6 +219,7 @@ function renderDetail(post) {
   const translateBtn = renderPostTranslateButton(translatableFields);
   const contact = renderContact(post);
   const sellerOther = renderSellerOtherSection(post);
+  const similarPosts = renderSimilarPostsSection(post);
   const gallery = renderGallery(post);
   const summary = el(
     "div",
@@ -249,6 +251,7 @@ function renderDetail(post) {
       description,
       renderSafety(post),
       sellerOther,
+      similarPosts,
     ].filter(Boolean),
   );
   setupContactBar(post, heart, contact);
@@ -433,6 +436,32 @@ function renderSellerOtherSection(post) {
     })
     .catch(() => {
       // 보조 영역이므로 실패해도 상세 화면을 방해하지 않는다.
+    });
+  return section;
+}
+
+/** 같은 과목·학과·교재명의 다른 판매 중 교재를 비동기로 불러와 상세 하단에 최대 3건 추천한다. */
+function renderSimilarPostsSection(post) {
+  const listEl = el("ul", { className: "post-list seller-other__list" });
+  const section = el(
+    "section",
+    { className: "seller-other", attrs: { id: "similar-posts", "aria-labelledby": "similar-posts-title" }, hidden: true },
+    el(
+      "div",
+      { className: "seller-other__head" },
+      el("h2", { className: "post-detail__subtitle seller-other__title", attrs: { id: "similar-posts-title" }, text: t("post.similar_posts") }),
+    ),
+    listEl,
+  );
+  listSimilarPosts(post.id)
+    .then((items) => {
+      if (!Array.isArray(items) || items.length === 0) return;
+      listEl.replaceChildren(...items.slice(0, 3).map((item) => renderPostCard(item)));
+      autoTranslateElements(listEl, ".post-card__title");
+      section.hidden = false;
+    })
+    .catch(() => {
+      // 보조 추천 영역이므로 실패해도 상세 화면을 방해하지 않는다.
     });
   return section;
 }

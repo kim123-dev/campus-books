@@ -12,13 +12,14 @@ import hashlib
 import secrets
 from datetime import datetime, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.exceptions import InvalidRefreshTokenError, SuspendedRefreshError
-from app.core.security import create_access_token, password_fingerprint
-from app.models import RefreshToken, User
+from app.core.exceptions import InvalidRefreshTokenError, InvalidTokenError, SuspendedRefreshError
+from app.core.security import create_access_token, decode_access_token, password_fingerprint
+from app.models import RefreshToken, RevokedToken, User
 from app.schemas.user import AppLoginForm, TokenPairResponse
 from app.services import admin_dashboard_service, auth_service, user_service
 
@@ -100,6 +101,37 @@ def revoke_all(db: Session, user_id: int, now: datetime | None = None) -> None:
 def hash_token(raw_token: str) -> str:
     # 토큰 자체가 추측할 수 없는 긴 임의 값이라 느린 해시(bcrypt)가 필요 없다. 빠른 조회를 위해 SHA-256.
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def revoke_access_token(db: Session, raw_token: str, now: datetime | None = None) -> None:
+    """웹 로그아웃 시 현재 액세스 토큰을 즉시 폐기 목록에 등록한다. 이미 만료·폐기됐어도 조용히 성공한다."""
+    try:
+        data = decode_access_token(raw_token)
+    except InvalidTokenError:
+        return
+    current = now or user_service.utc_now()
+    expires_at = data.expires_at or (current + timedelta(minutes=get_settings().ACCESS_TOKEN_EXPIRE_MINUTES))
+    # 이미 만료된 폐기 기록은 함께 정리해 테이블이 무한정 커지지 않게 한다.
+    db.execute(delete(RevokedToken).where(RevokedToken.expires_at <= admin_dashboard_service.db_time(db, current)))
+    db.add(
+        RevokedToken(
+            token_hash=hash_token(raw_token),
+            expires_at=admin_dashboard_service.db_time(db, expires_at),
+        )
+    )
+    try:
+        db.commit()
+    except IntegrityError:
+        # 같은 토큰으로 로그아웃을 두 번 호출한 경우 이미 폐기된 상태라 그대로 둔다.
+        db.rollback()
+
+
+def is_access_token_revoked(db: Session, raw_token: str) -> bool:
+    """웹 로그아웃으로 폐기된 액세스 토큰인지 확인한다."""
+    return (
+        db.scalar(select(RevokedToken.token_hash).where(RevokedToken.token_hash == hash_token(raw_token)))
+        is not None
+    )
 
 
 def _revoke_all_and_fail(db: Session, user_id: int, now: datetime) -> None:

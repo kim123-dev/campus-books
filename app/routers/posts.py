@@ -12,6 +12,7 @@ from app.schemas.post import (
     PostCreate,
     PostDetailResponse,
     PostListResponse,
+    PostResponse,
     PostSearchParams,
     PostStatusUpdate,
     PostUpdate,
@@ -107,6 +108,25 @@ def read_post(
         is_seller_blocked=block_service.has_blocked(db, current_user, post.seller_id),
         seller_manner=review_service.manner_summary(db, post.seller_id),
         seller_campus_verified=campus_verification_service.is_verified(db, post.seller_id),
+    )
+
+
+@router.get(
+    "/{post_id}/similar",
+    response_model=list[PostResponse],
+    summary="비슷한 교재(같은 과목·교재명·학과) 판매 중 매물 추천",
+    responses={404: {"description": "없는 글"}},
+)
+def read_similar_posts(
+    post_id: int,
+    current_user: OptionalCurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> list[Post]:
+    return post_service.list_similar_posts(
+        db,
+        post_id,
+        limit=3,
+        viewer_id=current_user.id if current_user is not None else None,
     )
 
 

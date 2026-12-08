@@ -60,6 +60,8 @@ class AccessTokenData:
     user_id: int
     # 발급 당시 비밀번호 지문. 지금 사용자의 지문과 다르면 비밀번호가 바뀐 뒤의 옛 토큰이다.
     password_fingerprint: str
+    # 만료 시각(UTC). 웹 로그아웃으로 토큰을 폐기할 때 만료 후 자동 정리 기준으로 쓴다.
+    expires_at: datetime | None = None
 
 
 def create_access_token(
@@ -91,7 +93,13 @@ def decode_access_token(token: str) -> AccessTokenData:
             # 지문(pwd)이 없는 토큰(이 기능 전에 발급된 토큰)도 거절한다. 다시 로그인하면 된다.
             options={"require": ["exp", "sub", "pwd"]},
         )
-        return AccessTokenData(user_id=int(payload["sub"]), password_fingerprint=str(payload["pwd"]))
+        exp_raw = payload.get("exp")
+        expires_at = datetime.fromtimestamp(int(exp_raw), tz=UTC) if exp_raw is not None else None
+        return AccessTokenData(
+            user_id=int(payload["sub"]),
+            password_fingerprint=str(payload["pwd"]),
+            expires_at=expires_at,
+        )
     except (jwt.InvalidTokenError, ValueError) as exc:
         raise InvalidTokenError() from exc
 

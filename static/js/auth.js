@@ -1,6 +1,6 @@
 // 로그인 상태 처리: 공통 헤더, 로그인 후 돌아갈 주소, 로그아웃.
 // 토큰 보관 자체는 token.js가 맡는다.
-import { dismissResetNotice, getAlertUnreadCount, getMe, getUnreadCount, listReviewReminders } from "./api.js";
+import { dismissResetNotice, getAlertUnreadCount, getMe, getUnreadCount, listReviewReminders, logoutWeb } from "./api.js";
 import { t } from "./i18n.js";
 import { languageMenu } from "./lang-picker.js";
 import { notificationBell } from "./notification-panel.js";
@@ -429,11 +429,18 @@ export async function refreshUnreadBadge() {
 }
 
 /**
- * 로그아웃. 서버에는 로그아웃 API가 없으므로(JWT는 서버가 상태를 저장하지 않음) 토큰만 지운다.
- * 현재 화면을 다시 불러와 로그아웃 상태로 그리게 한다.
+ * 로그아웃. 서버(/auth/logout-web)에 현재 액세스 토큰 폐기를 요청한 뒤 로컬 토큰을 지운다.
+ * 서버 요청이 실패해도(오프라인 등) 로컬 토큰은 반드시 지워 화면이 로그아웃되도록 한다.
  */
-export function logout() {
+export async function logout() {
   stopRealtime();
+  if (getToken()) {
+    try {
+      await logoutWeb();
+    } catch {
+      // 네트워크 오류여도 로컬 로그아웃은 완료한다.
+    }
+  }
   clearBellSeen();
   clearToken();
   window.location.reload();

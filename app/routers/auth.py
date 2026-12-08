@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.client_ip import client_ip
 from app.core.database import get_db
+from app.core.security import oauth2_scheme
 from app.models import User
 from app.schemas.security_question import (
     PRESET_QUESTIONS,
@@ -116,6 +117,22 @@ def app_logout(
 ) -> Response:
     action_rate_limit.check_auth_logout(client_ip(request))
     token_service.logout(db, data.refresh_token)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/logout-web",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="웹 로그아웃 (현재 액세스 토큰 즉시 폐기, 여러 번 불러도 204)",
+)
+def web_logout(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    token: Annotated[str | None, Depends(oauth2_scheme)] = None,
+) -> Response:
+    action_rate_limit.check_auth_logout(client_ip(request))
+    if token:
+        token_service.revoke_access_token(db, token)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

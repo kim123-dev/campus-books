@@ -160,6 +160,11 @@ export function getPriceStats(bookTitle, excludePostId = null) {
   return request(`/posts/price-stats?${params.toString()}`);
 }
 
+/** 비슷한 교재(같은 과목·학과·교재명) 판매 중 매물 추천(최대 3건). */
+export function listSimilarPosts(postId) {
+  return request(`/posts/${encodeURIComponent(postId)}/similar`);
+}
+
 /** 판매글 작성. data: {title, book_title, course_name, condition, price, description} */
 export function createPost(data) {
   return request("/posts", { method: "POST", json: data });
@@ -457,6 +462,11 @@ export function sendMessage(conversationId, content) {
 /** 로그인. 서버 규격(OAuth2)상 이메일을 username이라는 이름의 form 값으로 보낸다. */
 export function login(username, password) {
   return request("/auth/login", { method: "POST", form: { username, password } });
+}
+
+/** 웹 로그아웃: 현재 액세스 토큰을 서버 폐기 목록에 등록해 만료 전이라도 즉시 무효화한다. */
+export function logoutWeb() {
+  return request("/auth/logout-web", { method: "POST" });
 }
 
 /** 회원가입. data: {email, password, nickname} */

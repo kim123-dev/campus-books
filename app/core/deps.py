@@ -12,7 +12,7 @@ from app.core.exceptions import (
 )
 from app.core.security import decode_access_token, oauth2_scheme, password_fingerprint
 from app.models import User, UserRole
-from app.services import user_service
+from app.services import token_service, user_service
 
 
 def get_current_user(
@@ -26,6 +26,9 @@ def get_current_user(
 
     # 만료·변조·형식 오류는 decode_access_token이 InvalidTokenError로 던진다.
     data = decode_access_token(token)
+    # 웹 로그아웃으로 즉시 폐기된 토큰이면 만료 전이라도 401로 차단한다.
+    if token_service.is_access_token_revoked(db, token):
+        raise InvalidTokenError()
 
     # 서명이 맞아도 그사이 사용자가 탈퇴했을 수 있으므로 DB에서 다시 확인한다. (탈퇴한 계정은 None)
     user = user_service.get_user_by_id(db, data.user_id)

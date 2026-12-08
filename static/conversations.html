@@ -26,6 +26,29 @@
     <main class="container">
       <h1 class="page-title" data-i18n="term.inbox">쪽지함</h1>
 
+      <form id="inbox-filter-form" class="inbox-toolbar" novalidate>
+        <div class="filter-form__search-row">
+          <input
+            id="inbox-q"
+            name="q"
+            type="search"
+            maxlength="100"
+            placeholder="상대방 닉네임, 교재명 검색"
+            enterkeyhint="search"
+            data-i18n-attr="placeholder:inbox.search_placeholder"
+          />
+          <button type="submit" class="button button--primary filter-form__icon-button" aria-label="검색" data-i18n-attr="aria-label:common.search">
+            <svg class="icon icon--search" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg>
+          </button>
+        </div>
+        <div class="quick-toggles">
+          <button type="button" id="inbox-unread-toggle" class="my-school-toggle" aria-pressed="false">
+            <span class="my-school-toggle__dot" aria-hidden="true"></span>
+            <span class="my-school-toggle__label" data-i18n="inbox.unread_only">안 읽은 쪽지만</span>
+          </button>
+        </div>
+      </form>
+
       <p id="result-summary" class="result-summary visually-hidden" aria-live="polite" data-i18n="common.loading">불러오는 중…</p>
       <p id="list-error" class="form-error" role="alert" hidden></p>
 

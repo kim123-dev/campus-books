@@ -6496,3 +6496,16 @@ body.scan-modal-open {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+/* 쪽지함 검색 · 안 읽은 쪽지만 필터 바 */
+.inbox-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.inbox-toolbar .filter-form__search-row input {
+  flex: 1;
+  min-width: 0;
+}

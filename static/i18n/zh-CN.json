@@ -628,5 +628,9 @@
   "login.email_placeholder": "name@university.ac.kr",
   "login.password_placeholder": "请输入密码",
   "login.password_show": "显示密码",
-  "login.password_hide": "隐藏密码"
+  "login.password_hide": "隐藏密码",
+  "inbox.search_placeholder": "搜索对方昵称或教材名",
+  "inbox.unread_only": "仅看未读",
+  "inbox.empty_filtered": "没有符合条件的对话。",
+  "post.similar_posts": "相似教材"
 }

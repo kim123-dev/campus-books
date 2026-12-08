@@ -628,5 +628,9 @@
   "login.email_placeholder": "name@university.ac.kr",
   "login.password_placeholder": "비밀번호를 입력해 주세요",
   "login.password_show": "비밀번호 보기",
-  "login.password_hide": "비밀번호 숨기기"
+  "login.password_hide": "비밀번호 숨기기",
+  "inbox.search_placeholder": "상대방 닉네임, 교재명 검색",
+  "inbox.unread_only": "안 읽은 쪽지만",
+  "inbox.empty_filtered": "조건에 맞는 대화가 없어요.",
+  "post.similar_posts": "비슷한 교재"
 }

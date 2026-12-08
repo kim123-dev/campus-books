@@ -667,5 +667,9 @@
   "login.email_placeholder": "name@university.ac.kr",
   "login.password_placeholder": "Enter your password",
   "login.password_show": "Show password",
-  "login.password_hide": "Hide password"
+  "login.password_hide": "Hide password",
+  "inbox.search_placeholder": "Search by nickname or book title",
+  "inbox.unread_only": "Unread only",
+  "inbox.empty_filtered": "No matching conversations.",
+  "post.similar_posts": "Similar textbooks"
 }

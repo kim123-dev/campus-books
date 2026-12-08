@@ -483,6 +483,51 @@ def get_price_stats(
     }
 
 
+def list_similar_posts(
+    db: Session,
+    post_id: int,
+    limit: int = 3,
+    viewer_id: int | None = None,
+) -> list[Post]:
+    """같은 과목명·비슷한 교재명·같은 학과의 다른 판매 중 교재를 최신순으로 최대 limit건 추천한다."""
+    post = get_post(db, post_id)
+    match_clauses: list[ColumnElement[bool]] = []
+
+    course = (post.course_name or "").strip()
+    if course:
+        match_clauses.append(Post.course_name == course)
+
+    title = (post.book_title or "").strip()
+    if len(title) >= 2:
+        match_clauses.append(Post.book_title.ilike(f"%{escape_like(title)}%", escape=LIKE_ESCAPE))
+
+    dept_id = post.department.id if post.department else None
+    if dept_id is not None:
+        match_clauses.append(
+            Post.id.in_(select(PostDepartment.post_id).where(PostDepartment.department_id == dept_id))
+        )
+
+    if not match_clauses:
+        return []
+
+    conditions: list[ColumnElement[bool]] = [
+        Post.id != post.id,
+        Post.status == PostStatus.ON_SALE,
+        or_(*match_clauses),
+    ]
+    if viewer_id is not None:
+        conditions.append(Post.seller_id.notin_(block_service.blocked_ids_query(viewer_id)))
+
+    rows = db.scalars(
+        select(Post)
+        .options(joinedload(Post.seller))
+        .where(*conditions)
+        .order_by(func.coalesce(Post.bumped_at, Post.created_at).desc(), Post.id.desc())
+        .limit(limit)
+    ).all()
+    return list(rows)
+
+
 def bump_post(db: Session, post_id: int, user: User) -> Post:
     """판매 중인 글을 목록 최상단으로 끌어올린다. 작성자 본인만, 72시간(3일)마다 1회 가능."""
     post = _get_own_post(db, post_id, user)

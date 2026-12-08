@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import and_, func, or_, select, update
+from sqlalchemy import and_, exists, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
@@ -26,6 +26,7 @@ from app.models import (
     ConversationUserState,
     Message,
     MessageImage,
+    Post,
     PostStatus,
     User,
 )
@@ -105,14 +106,60 @@ def get_conversation(db: Session, conversation_id: int, user: User) -> Conversat
 
 
 def list_conversations(
-    db: Session, user: User, page: int, size: int
+    db: Session,
+    user: User,
+    page: int,
+    size: int,
+    *,
+    unread_only: bool = False,
+    q: str | None = None,
 ) -> tuple[list[ConversationResponse], int]:
     """내가 구매자나 판매자로 참여한 대화방 목록(최신 메시지순)과 전체 개수. 내가 나간 방은 빠진다."""
     is_mine = or_(Conversation.buyer_id == user.id, Conversation.seller_id == user.id)
     state = _state_join(user.id)
+    filters = [is_mine, _visible()]
+
+    if unread_only:
+        filters.append(
+            exists(
+                select(1).where(
+                    Message.conversation_id == Conversation.id,
+                    Message.sender_id != user.id,
+                    Message.read_at.is_(None),
+                    Message.id > func.coalesce(ConversationUserState.cleared_through_message_id, 0),
+                )
+            )
+        )
+
+    keyword = (q or "").strip()
+    if keyword:
+        pattern = f"%{post_service.escape_like(keyword)}%"
+        partner_match = exists(
+            select(1).where(
+                or_(
+                    and_(Conversation.buyer_id == user.id, User.id == Conversation.seller_id),
+                    and_(Conversation.seller_id == user.id, User.id == Conversation.buyer_id),
+                ),
+                User.nickname.ilike(pattern, escape="\\"),
+            )
+        )
+        post_match = exists(
+            select(1).where(
+                Post.id == Conversation.post_id,
+                or_(
+                    Post.title.ilike(pattern, escape="\\"),
+                    Post.book_title.ilike(pattern, escape="\\"),
+                ),
+            )
+        )
+        filters.append(or_(partner_match, post_match))
+
     total = (
         db.scalar(
-            select(func.count()).select_from(Conversation).outerjoin(ConversationUserState, state).where(is_mine, _visible())
+            select(func.count())
+            .select_from(Conversation)
+            .outerjoin(ConversationUserState, state)
+            .where(*filters)
         )
         or 0
     )
@@ -120,7 +167,7 @@ def list_conversations(
     conversations = db.scalars(
         _conversation_query()
         .outerjoin(ConversationUserState, state)
-        .where(is_mine, _visible())
+        .where(*filters)
         # 같은 초에 온 메시지끼리는 메시지 id로 순서를 정한다. 메시지 없는 방(NULL)은 DESC에서 뒤로 간다.
         .order_by(
             Conversation.last_message_at.desc(),

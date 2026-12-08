@@ -24,6 +24,7 @@ from app.models.post_meta import BookTag, PostBump, PostTag, PostTradeOption
 from app.models.price_offer import PriceOffer, PriceOfferStatus
 from app.models.recovery import PasswordResetAttempt, PasswordResetEmailCode
 from app.models.refresh_token import RefreshToken
+from app.models.revoked_token import RevokedToken
 from app.models.security_question import PasswordResetMethod, PasswordResetNotice, SecurityQuestion
 from app.models.report import (
     MessageReportSnapshot,
@@ -83,6 +84,7 @@ __all__ = [
     "PasswordResetAttempt",
     "PasswordResetEmailCode",
     "RefreshToken",
+    "RevokedToken",
     "PasswordResetMethod",
     "PasswordResetNotice",
     "Post",
