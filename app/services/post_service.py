@@ -19,7 +19,7 @@ from app.core.exceptions import (
     SoldPostNotEditableError,
     TooManyRequestsError,
 )
-from app.models import Conversation, Post, PostBump, PostStatus, PostTag, PostTradeOption, User, Wishlist
+from app.models import Conversation, Post, PostBump, PostDepartment, PostStatus, PostTag, PostTradeOption, User, Wishlist
 from app.schemas.post import PostCreate, PostDetailResponse, PostSearchParams, PostUpdate
 from app.schemas.review import MannerSummary
 from app.schemas.trade import PostBuyerResponse
