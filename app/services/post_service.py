@@ -501,7 +501,7 @@ def list_similar_posts(
     if len(title) >= 2:
         match_clauses.append(Post.book_title.ilike(f"%{escape_like(title)}%", escape=LIKE_ESCAPE))
 
-    dept_id = post.department.id if post.department else None
+    dept_id = post.department_ref_id
     if dept_id is not None:
         match_clauses.append(
             Post.id.in_(select(PostDepartment.post_id).where(PostDepartment.department_id == dept_id))
