@@ -363,7 +363,31 @@ export function renderPostCard(post, { action = null } = {}) {
 }
 
 /**
- * "이전 / 2 / 5 페이지 / 다음" 버튼을 그린다. 한 페이지뿐이면 아무것도 그리지 않는다.
+ * 현재 페이지 기준으로 표시할 번호 목록을 만든다. (최대 7개 이하면 전부, 초과 시 1·현재 주변·끝 + "…")
+ * @returns {Array<number | "ellipsis">}
+ */
+function buildPageNumbers(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const clamped = Math.min(Math.max(1, current), total);
+  const items = [1];
+  let start = Math.max(2, clamped - 1);
+  let end = Math.min(total - 1, clamped + 1);
+  if (clamped <= 3) {
+    start = 2;
+    end = 5;
+  } else if (clamped >= total - 2) {
+    start = total - 4;
+    end = total - 1;
+  }
+  if (start > 2) items.push("ellipsis");
+  for (let n = start; n <= end; n += 1) items.push(n);
+  if (end < total - 1) items.push("ellipsis");
+  items.push(total);
+  return items;
+}
+
+/**
+ * 번호형 페이지 이동("‹ 1 2 3 … 10 ›")을 그린다. 한 페이지뿐이면 아무것도 그리지 않는다.
  * 범위를 넘은 페이지(?page=99)에서 "이전"을 누르면 마지막 페이지로 가게 해, 빈 화면에서 빠져나올 수 있게 한다.
  * @param {(page: number) => void} onPageChange 버튼을 눌렀을 때 이동할 페이지 번호를 받는다.
  */
@@ -373,16 +397,39 @@ export function renderPagination(container, page, totalPages, onPageChange) {
     return;
   }
 
-  const prev = el("button", { type: "button", className: "button", text: t("common.prev"), disabled: page <= 1 });
-  const next = el("button", { type: "button", className: "button", text: t("common.next"), disabled: page >= totalPages });
+  const prev = el("button", {
+    type: "button",
+    className: "pagination__btn",
+    text: "‹",
+    disabled: page <= 1,
+    attrs: { "aria-label": t("common.prev") },
+  });
+  const next = el("button", {
+    type: "button",
+    className: "pagination__btn",
+    text: "›",
+    disabled: page >= totalPages,
+    attrs: { "aria-label": t("common.next") },
+  });
   prev.addEventListener("click", () => onPageChange(Math.min(page - 1, totalPages)));
   next.addEventListener("click", () => onPageChange(page + 1));
 
-  container.replaceChildren(
-    prev,
-    el("span", { className: "pagination__info", text: t("format.page", { page, total: totalPages }) }),
-    next,
-  );
+  const pageNodes = buildPageNumbers(page, totalPages).map((item) => {
+    if (item === "ellipsis") {
+      return el("span", { className: "pagination__ellipsis", text: "…", attrs: { "aria-hidden": "true" } });
+    }
+    const isActive = item === page;
+    const btn = el("button", {
+      type: "button",
+      className: isActive ? "pagination__num is-active" : "pagination__num",
+      text: String(item),
+      attrs: isActive ? { "aria-current": "page" } : {},
+    });
+    if (!isActive) btn.addEventListener("click", () => onPageChange(item));
+    return btn;
+  });
+
+  container.replaceChildren(prev, ...pageNodes, next);
 }
 
 /**

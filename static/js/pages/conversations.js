@@ -15,7 +15,8 @@ import {
 import { getToken } from "../token.js";
 import { el, EMPTY_MESSAGES_IMAGE, formatShortDate, renderConversationSkeletons, renderEmptyState, renderPagination, setErrorText, statusBadge } from "../ui.js";
 
-const PAGE_SIZE = 20;
+// 홈 화면(index.js)과 동일하게 한 페이지에 10개씩 나눠 길어지지 않게 한다.
+const PAGE_SIZE = 10;
 const MAX_BADGE_COUNT = 99;
 
 const summary = document.getElementById("result-summary");
