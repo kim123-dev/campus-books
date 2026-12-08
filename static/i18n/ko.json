@@ -618,5 +618,15 @@
   "chat.quick_seller_thanks": "감사합니다! 그때 뵙겠습니다.",
   "pwa.offline_banner": "인터넷 연결이 끊어졌어요. 연결되면 자동으로 복구됩니다.",
   "footer.terms": "이용약관",
-  "footer.privacy": "개인정보처리방침"
+  "footer.privacy": "개인정보처리방침",
+  "post.book_tags": "교재 특징",
+  "post.trade_method": "거래 방식",
+  "post.price_stats_single": "비슷한 교재 {count}건 · {avg}",
+  "post.price_stats_current": "현재 글",
+  "post.price_stats_avg_label": "평균",
+  "login.subtitle": "우리 학교 전공 교재를 쉽고 안전하게 거래하세요.",
+  "login.email_placeholder": "name@university.ac.kr",
+  "login.password_placeholder": "비밀번호를 입력해 주세요",
+  "login.password_show": "비밀번호 보기",
+  "login.password_hide": "비밀번호 숨기기"
 }

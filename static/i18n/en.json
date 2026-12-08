@@ -657,5 +657,15 @@
   "chat.quick_seller_thanks": "Thanks! See you then.",
   "pwa.offline_banner": "You are offline. It will reconnect automatically.",
   "footer.terms": "Terms of Service",
-  "footer.privacy": "Privacy Policy"
+  "footer.privacy": "Privacy Policy",
+  "post.book_tags": "Book traits",
+  "post.trade_method": "Trade method",
+  "post.price_stats_single": "{count} similar listing · {avg}",
+  "post.price_stats_current": "This book",
+  "post.price_stats_avg_label": "Avg",
+  "login.subtitle": "Buy and sell campus textbooks easily and safely.",
+  "login.email_placeholder": "name@university.ac.kr",
+  "login.password_placeholder": "Enter your password",
+  "login.password_show": "Show password",
+  "login.password_hide": "Hide password"
 }

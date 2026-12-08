@@ -99,9 +99,9 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --color-primary: #8b74f7;
-  --color-primary-hover: #765ce8;
-  --color-primary-soft: rgba(139, 116, 247, 0.2);
+  --color-primary: #6c50f5;
+  --color-primary-hover: #5b3fd6;
+  --color-primary-soft: rgba(108, 80, 245, 0.22);
   --color-on-primary: #ffffff;
 
   --color-bg: #111318;
@@ -1163,9 +1163,17 @@ a.button {
   overflow-wrap: anywhere;
 }
 
-/* 펼친 칸은 상자를 만들지 않아(contents) 검색 카드의 격자(PC 4칸)에 그대로 놓인다. */
+/* 펼친 칸은 PC에서 깔끔한 카드 패널로 묶어 배경에 둥둥 뜨지 않게 한다. (모바일 바텀 시트 규칙은 아래에서 덮어씀) */
 .filter-form__more {
-  display: contents;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px 16px;
+  padding: 18px 20px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
 }
 
 .filter-form.card {
@@ -1196,6 +1204,10 @@ a.button {
     grid-template-columns: repeat(2, 1fr);
   }
 
+  .filter-form__more {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .field--wide {
     grid-column: 1 / -1;
   }
@@ -1204,6 +1216,10 @@ a.button {
 @media (min-width: 900px) {
   .filter-form {
     grid-template-columns: repeat(4, 1fr);
+  }
+
+  .filter-form__more {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -1387,12 +1403,18 @@ a.button {
 
   .post-card__body {
     width: 100%;
+    justify-content: flex-start;
     padding: 14px 16px 16px;
     gap: 6px;
   }
 
   .post-card__title {
-    min-height: 2.8em;
+    min-height: 2.7em;
+  }
+
+  .post-card__school {
+    margin-top: auto;
+    padding-top: 4px;
   }
 
   /* PC 그리드에서는 하트를 사진 오른쪽 위로 옮겨 텍스트 영역을 100% 확보한다. */
@@ -5014,7 +5036,7 @@ a.button {
   min-height: 46px;
   padding: 0 16px;
   border-radius: var(--radius);
-  font-size: var(--text-base);
+  font-size: var(--text-md);
   font-weight: var(--weight-bold);
   text-decoration: none;
   transition: filter 0.15s ease, border-color 0.15s ease;
@@ -5071,7 +5093,7 @@ a.button {
 .recent-searches__title,
 .recent-posts__title {
   margin: 0;
-  font-size: var(--text-sub);
+  font-size: var(--text-sm);
   font-weight: var(--weight-bold);
   color: var(--color-muted);
 }
@@ -5079,7 +5101,7 @@ a.button {
 .recent-clear-btn {
   min-height: 36px;
   padding: 0 4px;
-  font-size: var(--text-sub);
+  font-size: var(--text-sm);
   color: var(--color-muted);
 }
 
@@ -5142,30 +5164,38 @@ a.button {
 }
 
 .recent-post-card {
-  flex: 0 0 112px;
-  width: 112px;
+  flex: 0 0 120px;
+  width: 120px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px;
+  gap: 5px;
+  padding: 8px;
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-panel);
+  border-radius: var(--radius);
   background: var(--color-surface);
-  color: var(--color-ink);
+  color: var(--color-text);
   text-decoration: none;
   scroll-snap-align: start;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.recent-post-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-line-strong);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
 }
 
 .recent-post-card__thumb {
   width: 100%;
-  aspect-ratio: 1 / 1;
+  aspect-ratio: 4 / 3;
   border-radius: var(--radius-control);
   object-fit: cover;
   background: var(--color-fill);
 }
 
 .recent-post-card__title {
-  font-size: var(--text-sub);
+  font-size: var(--text-sm);
   line-height: 1.3;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -5173,9 +5203,9 @@ a.button {
 }
 
 .recent-post-card__price {
-  font-size: var(--text-sub);
+  font-size: var(--text-sm);
   font-weight: var(--weight-bold);
-  color: var(--color-ink);
+  color: var(--color-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -5898,7 +5928,7 @@ body.scan-modal-open {
 }
 
 .price-stats-box__title {
-  font-size: var(--text-sub);
+  font-size: var(--text-sm);
   font-weight: var(--weight-bold);
   color: var(--color-text);
 }
@@ -5908,8 +5938,8 @@ body.scan-modal-open {
   align-items: center;
   padding: 2px 8px;
   border-radius: var(--radius-pill);
-  background: var(--color-accent-tint, #eef2ff);
-  color: var(--color-accent, #5b3fd6);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
   font-size: 12px;
   font-weight: var(--weight-bold);
 }
@@ -5917,7 +5947,7 @@ body.scan-modal-open {
 .price-stats-box__summary,
 .price-stats-box__sold {
   margin: 0;
-  font-size: var(--text-sub);
+  font-size: var(--text-sm);
   color: var(--color-muted);
   line-height: 1.45;
 }
@@ -6028,8 +6058,8 @@ body.scan-modal-open {
   }
 
   .page-title {
-    font-size: 1.15rem;
-    margin: 2px 0 10px;
+    font-size: 1.2rem;
+    margin: 12px 0 12px;
   }
 }
 
@@ -6085,4 +6115,239 @@ body.scan-modal-open {
 .message__translate-btn:hover,
 .message__translate-btn:focus-visible {
   text-decoration: underline;
+}
+
+/* ---------- UI 고도화: 헤더 판매 CTA · 상세 2단 레이아웃 · 시세 게이지 바 · 로그인 정돈 ---------- */
+
+.site-nav .site-nav__sell {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  text-decoration: none;
+  transition: background var(--duration) var(--ease);
+}
+
+.site-nav .site-nav__sell:hover,
+.site-nav .site-nav__sell:focus-visible {
+  background: var(--color-primary-hover);
+  color: var(--color-on-primary);
+  text-decoration: none;
+}
+
+@media (max-width: 767.98px) {
+  .site-nav .site-nav__sell {
+    display: none;
+  }
+}
+
+.wish-button--card {
+  border: 1px solid var(--color-line);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+}
+
+/* 상세 화면 상단 2단 레이아웃 (PC 860px+) */
+.post-detail__hero {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.post-detail__summary {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.post-detail__summary .post-detail__contact {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-divider);
+}
+
+.post-detail__summary .post-detail__contact .post-detail__subtitle {
+  margin-top: 0;
+}
+
+.post-detail__summary .post-detail__contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.post-detail__summary .post-detail__contact-actions .button--primary {
+  flex: 1 1 180px;
+  min-height: 46px;
+}
+
+.post-detail__summary .post-detail__contact-login {
+  margin: 10px 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+/* 상세 상단 액션 버튼(번역 · 공유 · 찜) 높이·모서리 통일 */
+.post-detail__top-actions .translate-toggle-btn,
+.post-detail__top-actions .share-button {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+}
+
+.post-detail__top-actions .wish-button--detail {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+}
+
+@media (min-width: 860px) {
+  .post-detail__hero--has-gallery {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: 28px;
+    align-items: start;
+    margin-bottom: 24px;
+  }
+
+  .post-detail__hero--has-gallery .gallery {
+    margin-bottom: 0;
+  }
+
+  .post-detail__hero--has-gallery .gallery__frame {
+    max-height: 440px;
+    border: 1px solid var(--color-divider);
+  }
+}
+
+/* 시세 게이지 바 */
+.price-stats-range {
+  margin-top: 10px;
+}
+
+.price-stats-range__track {
+  position: relative;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-divider);
+}
+
+.price-stats-range__avg {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--color-sub);
+  transform: translateX(-50%);
+}
+
+.price-stats-range__dot {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--color-surface);
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+  transform: translate(-50%, -50%);
+}
+
+.price-stats-range__dot--cheaper {
+  background: var(--color-on-sale);
+}
+
+.price-stats-range__labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--color-muted);
+}
+
+/* 로그인 카드 정돈 */
+.auth-card__head {
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+.auth-card__head .page-title {
+  margin-bottom: 6px;
+}
+
+.auth-subtitle {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.auth-email-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.auth-email-toggle::before,
+.auth-email-toggle::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--color-divider);
+}
+
+.auth-switch a {
+  text-decoration: none;
+}
+
+.auth-switch a:hover,
+.auth-switch a:focus-visible {
+  text-decoration: underline;
+}
+
+.password-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-field input {
+  width: 100%;
+  padding-right: 44px;
+}
+
+.password-field__toggle {
+  position: absolute;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.password-field__toggle:hover,
+.password-field__toggle:focus-visible {
+  color: var(--color-text);
+  background: var(--color-fill-hover);
+}
+
+.password-field__toggle .icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }

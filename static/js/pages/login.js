@@ -45,7 +45,16 @@ if (queryParams.get("joined") === "1") {
 const emailToggleWrap = document.getElementById("email-login-toggle-wrap");
 const emailToggle = document.getElementById("email-login-toggle");
 const emailPanel = document.getElementById("email-login-panel");
+const passwordToggle = document.getElementById("password-toggle");
 const forceEmailOpen = queryParams.get("joined") === "1" || queryParams.get("reset") === "1";
+
+passwordToggle?.addEventListener("click", () => {
+  const input = form.elements.password;
+  const showing = input.type === "text";
+  input.type = showing ? "password" : "text";
+  passwordToggle.setAttribute("aria-pressed", String(!showing));
+  passwordToggle.setAttribute("aria-label", showing ? t("login.password_show") : t("login.password_hide"));
+});
 
 emailToggle?.addEventListener("click", () => {
   const open = emailPanel.hidden;
@@ -57,7 +66,11 @@ emailToggle?.addEventListener("click", () => {
 redirectIfLoggedIn();
 renderHeader(document.getElementById("site-header"));
 renderOAuthButtons(document.getElementById("oauth-section"), next, { showDivider: false }).then((hasOAuth) => {
-  if (!hasOAuth || !emailToggleWrap || !emailPanel || !emailToggle) return;
+  if (!emailPanel) return;
+  if (!hasOAuth || !emailToggleWrap || !emailToggle) {
+    emailPanel.hidden = false;
+    return;
+  }
   emailToggleWrap.hidden = false;
   if (!forceEmailOpen) {
     emailPanel.hidden = true;

@@ -193,6 +193,7 @@ function resetNotice({ reset_at: resetAt, method }) {
 
 function loggedOutLinks() {
   return [
+    el("a", { href: POST_FORM_PAGE, className: "site-nav__sell", text: t("term.sell") }),
     el("a", { href: authPageUrl(LOGIN_PAGE), text: t("term.login") }),
     el("a", { href: authPageUrl(SIGNUP_PAGE), text: t("term.signup") }),
   ];
@@ -202,7 +203,7 @@ function loggedInItems(me) {
   const logoutButton = el("button", { type: "button", className: "link-button", text: t("term.logout") });
   logoutButton.addEventListener("click", logout);
   return [
-    el("a", { href: POST_FORM_PAGE, text: t("term.sell") }),
+    el("a", { href: POST_FORM_PAGE, className: "site-nav__sell", text: t("term.sell") }),
     el(
       "a",
       { href: CONVERSATIONS_PAGE, className: "site-nav__messages", attrs: { id: "nav-messages" } },

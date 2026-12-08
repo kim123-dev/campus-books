@@ -164,7 +164,7 @@ function renderDetail(post) {
   addInfo(t("field.condition"), CONDITION_LABELS[post.condition] ?? post.condition);
   if (Array.isArray(post.tags) && post.tags.length > 0) {
     addInfo(
-      t("field.book_tags"),
+      t("post.book_tags"),
       el(
         "span",
         { className: "post-detail__tags" },
@@ -176,7 +176,7 @@ function renderDetail(post) {
     const methods = [];
     if (post.trade_option.direct_trade) methods.push(t("form.trade_direct"));
     if (post.trade_option.parcel_trade) methods.push(t("form.trade_parcel"));
-    if (methods.length > 0) addInfo(t("field.trade_method"), methods.join(" · "));
+    if (methods.length > 0) addInfo(t("post.trade_method"), methods.join(" · "));
     if (post.trade_option.meet_place) {
       trackField(addInfo(t("field.meet_place"), post.trade_option.meet_place), post.trade_option.meet_place);
     }
@@ -218,10 +218,11 @@ function renderDetail(post) {
   const translateBtn = renderPostTranslateButton(translatableFields);
   const contact = renderContact(post);
   const sellerOther = renderSellerOtherSection(post);
-  // replaceChildren은 null을 건너뛰지 않으므로, 연락 영역이 없을 때를 대비해 걸러낸다.
-  detail.replaceChildren(
+  const gallery = renderGallery(post);
+  const summary = el(
+    "div",
+    { className: "post-detail__summary" },
     ...[
-      renderGallery(post),
       el(
         "div",
         { className: "post-detail__top" },
@@ -231,8 +232,19 @@ function renderDetail(post) {
       titleEl,
       el("p", { className: "post-detail__price", text: formatPrice(post.price) }),
       renderPriceStatsBox(post),
-      info,
       contact,
+    ].filter(Boolean),
+  );
+  const hero = el(
+    "div",
+    { className: gallery ? "post-detail__hero post-detail__hero--has-gallery" : "post-detail__hero" },
+    ...[gallery, summary].filter(Boolean),
+  );
+  // replaceChildren은 null을 건너뛰지 않으므로, 연락 영역이 없을 때를 대비해 걸러낸다.
+  detail.replaceChildren(
+    ...[
+      hero,
+      info,
       el("h2", { className: "post-detail__subtitle", text: t("post.description") }),
       description,
       renderSafety(post),
@@ -311,7 +323,7 @@ function renderPostTranslateButton(fields) {
   return btn;
 }
 
-/** 비슷한 교재의 평균·최저·최고가 시세를 비동기로 불러와 가격 아래에 보여준다. */
+/** 비슷한 교재의 평균·최저·최고가 시세를 비동기로 불러와 가격 아래에 시각 게이지 바와 함께 보여준다. */
 function renderPriceStatsBox(post) {
   const title = (post.book_title ?? "").trim();
   if (title.length < 2) return null;
@@ -320,6 +332,7 @@ function renderPriceStatsBox(post) {
     .then((stats) => {
       if (!stats || stats.count < 1 || stats.avg_price === null) return;
       const isCheaper = post.price > 0 && post.price < stats.avg_price;
+      const hasRange = stats.max_price > stats.min_price;
       const head = el(
         "div",
         { className: "price-stats-box__head" },
@@ -328,13 +341,50 @@ function renderPriceStatsBox(post) {
       );
       const summary = el("p", {
         className: "price-stats-box__summary",
-        text: t("post.price_stats_summary", {
-          avg: formatPrice(stats.avg_price),
-          min: formatPrice(stats.min_price),
-          max: formatPrice(stats.max_price),
-          count: stats.count,
-        }),
+        text: hasRange
+          ? t("post.price_stats_summary", {
+              avg: formatPrice(stats.avg_price),
+              min: formatPrice(stats.min_price),
+              max: formatPrice(stats.max_price),
+              count: stats.count,
+            })
+          : t("post.price_stats_single", {
+              avg: formatPrice(stats.avg_price),
+              count: stats.count,
+            }),
       });
+      // 최저~최고 범위가 있을 때 현재 글 가격의 상대 위치를 가로 게이지 바로 시각화한다.
+      let rangeBar = null;
+      const spanMin = Math.min(stats.min_price, post.price > 0 ? post.price : stats.min_price);
+      const spanMax = Math.max(stats.max_price, post.price > 0 ? post.price : stats.max_price);
+      if (spanMax > spanMin) {
+        const toPct = (v) => Math.max(4, Math.min(96, Math.round(((v - spanMin) / (spanMax - spanMin)) * 100)));
+        const avgMark = el("span", {
+          className: "price-stats-range__avg",
+          attrs: { title: `${t("post.price_stats_avg_label")} ${formatPrice(stats.avg_price)}` },
+        });
+        avgMark.style.left = `${toPct(stats.avg_price)}%`;
+        const currentDot =
+          post.price > 0
+            ? el("span", {
+                className: isCheaper ? "price-stats-range__dot price-stats-range__dot--cheaper" : "price-stats-range__dot",
+                attrs: { title: `${t("post.price_stats_current")} ${formatPrice(post.price)}` },
+              })
+            : null;
+        if (currentDot) currentDot.style.left = `${toPct(post.price)}%`;
+        rangeBar = el(
+          "div",
+          { className: "price-stats-range", attrs: { "aria-hidden": "true" } },
+          el("div", { className: "price-stats-range__track" }, avgMark, currentDot),
+          el(
+            "div",
+            { className: "price-stats-range__labels" },
+            el("span", { text: formatPrice(spanMin) }),
+            el("span", { text: `${t("post.price_stats_avg_label")} ${formatPrice(stats.avg_price)}` }),
+            el("span", { text: formatPrice(spanMax) }),
+          ),
+        );
+      }
       const sold =
         stats.sold_count > 0 && stats.sold_avg_price !== null
           ? el("p", {
@@ -345,7 +395,7 @@ function renderPriceStatsBox(post) {
               }),
             })
           : null;
-      box.replaceChildren(...[head, summary, sold].filter(Boolean));
+      box.replaceChildren(...[head, summary, rangeBar, sold].filter(Boolean));
       box.hidden = false;
     })
     .catch(() => {
@@ -401,7 +451,7 @@ function setupContactBar(post, heart, contact) {
   barParts = null;
   const isOwner = currentUser !== null && currentUser.id === post.seller.id;
   if (post.status !== "SOLD" && post.is_seller_blocked !== true && !isOwner && contact !== null) {
-    const inquiry = contact.querySelector("#inquiry-button");
+    const inquiry = contact.querySelector("#inquiry-button") ?? contact.querySelector("#login-inquiry-button");
     const error = contact.querySelector("#contact-error");
     const moved = [heart, inquiry, error].filter(Boolean).map((node) => {
       // 원래 자리를 표시해 두었다가 PC로 바뀌면 그 자리로 되돌린다.
@@ -701,6 +751,16 @@ function renderContact(post) {
 
   if (currentUser === null) {
     return contactSection(
+      el(
+        "div",
+        { className: "post-detail__contact-actions" },
+        el("a", {
+          className: "button button--primary",
+          href: authPageUrl(LOGIN_PAGE),
+          text: t("post.login_to_inquire"),
+          attrs: { id: "login-inquiry-button" },
+        }),
+      ),
       el(
         "p",
         { className: "post-detail__contact-login" },

@@ -618,5 +618,15 @@
   "chat.quick_seller_thanks": "谢谢！到时候见。",
   "pwa.offline_banner": "网络已断开，恢复连接后将自动重连。",
   "footer.terms": "使用条款",
-  "footer.privacy": "隐私政策"
+  "footer.privacy": "隐私政策",
+  "post.book_tags": "教材特点",
+  "post.trade_method": "交易方式",
+  "post.price_stats_single": "{count}条相似教材 · {avg}",
+  "post.price_stats_current": "当前教材",
+  "post.price_stats_avg_label": "均价",
+  "login.subtitle": "轻松安全地买卖校园专业教材。",
+  "login.email_placeholder": "name@university.ac.kr",
+  "login.password_placeholder": "请输入密码",
+  "login.password_show": "显示密码",
+  "login.password_hide": "隐藏密码"
 }
