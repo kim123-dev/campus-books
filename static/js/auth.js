@@ -119,9 +119,13 @@ export async function renderHeader(container) {
     bellSlot.replaceChildren(
       notificationBell({
         button: alertBell(),
+        // 종을 눌러 알림 목록을 열기만 해도(개별 항목을 확인하지 않아도) 종 배지 숫자를 즉시 숨긴다.
+        onOpen: markBellSeen,
         // 판에서 찾는 교재 알림 하나를 읽으면 종 배지에서 하나를 뺀다. (다음 화면의 헤더가 서버 숫자로 다시 맞춘다)
         onAlertRead: () => {
           unreadCounts.alerts = Math.max(0, unreadCounts.alerts - 1);
+          bellSeen.alerts = Math.min(bellSeen.alerts, unreadCounts.alerts);
+          writeBellSeen(bellSeen);
           renderBellBadge();
         },
       }),
@@ -282,11 +286,58 @@ export function suspensionText(me) {
 }
 
 // ---------- 안 읽은 수 배지 ----------
-// 종 배지 = 안 읽은 쪽지 + 안 읽은 찾는 교재 알림 + 안 쓴 후기 알림. 세 숫자는 각 API로 따로 받아
-// 여기에 두고 합을 그린다. 헤더는 화면을 열 때 세 API를 한 번씩만 부르고, 읽은(쓴) 뒤에는 각 화면이 해당 숫자만 다시 받는다.
+// 종 배지 = 안 읽은 쪽지 + 안 읽은 찾는 교재 알림 + 안 쓴 후기 알림 중, 종을 마지막으로 연 뒤 새로 생긴 수.
+// 종을 눌러 알림 판을 열면 개별 항목을 누르지 않아도 숫자가 즉시 사라지고, 새 알림이 올 때만 다시 표시된다.
+const BELL_SEEN_KEY = "campus-books.bell-seen";
 const unreadCounts = { messages: 0, alerts: 0, reviews: 0 };
+let bellSeen = readBellSeen();
 // 가장 최근의 "안 읽은 쪽지 수" 요청. 알림 화면이 같은 숫자를 다시 묻지 않고 이것을 기다린다.
 let messageCountRequest = null;
+
+function readBellSeen() {
+  try {
+    const raw = window.localStorage.getItem(BELL_SEEN_KEY);
+    if (!raw) return { messages: 0, alerts: 0, reviews: 0 };
+    const parsed = JSON.parse(raw);
+    return {
+      messages: Math.max(0, Number(parsed?.messages) || 0),
+      alerts: Math.max(0, Number(parsed?.alerts) || 0),
+      reviews: Math.max(0, Number(parsed?.reviews) || 0),
+    };
+  } catch {
+    return { messages: 0, alerts: 0, reviews: 0 };
+  }
+}
+
+function writeBellSeen(seen) {
+  try {
+    window.localStorage.setItem(BELL_SEEN_KEY, JSON.stringify(seen));
+  } catch {
+    // 사생활 보호 모드 등에서 저장소 접근이 막혀도 무시한다.
+  }
+}
+
+function clearBellSeen() {
+  bellSeen = { messages: 0, alerts: 0, reviews: 0 };
+  try {
+    window.localStorage.removeItem(BELL_SEEN_KEY);
+  } catch {
+    // 무시한다.
+  }
+}
+
+function markBellSeen() {
+  bellSeen = { ...unreadCounts };
+  writeBellSeen(bellSeen);
+  renderBellBadge();
+}
+
+function syncBellSeenKey(key) {
+  if (bellSeen[key] > unreadCounts[key]) {
+    bellSeen[key] = unreadCounts[key];
+    writeBellSeen(bellSeen);
+  }
+}
 
 function badgeText(count) {
   return count > MAX_BADGE_COUNT ? `${MAX_BADGE_COUNT}+` : String(count);
@@ -296,7 +347,10 @@ function renderBellBadge() {
   const link = document.getElementById("nav-alerts");
   const badge = document.getElementById("nav-alerts-unread");
   if (!link || !badge) return;
-  const count = unreadCounts.messages + unreadCounts.alerts + unreadCounts.reviews;
+  const count =
+    Math.max(0, unreadCounts.messages - bellSeen.messages) +
+    Math.max(0, unreadCounts.alerts - bellSeen.alerts) +
+    Math.max(0, unreadCounts.reviews - bellSeen.reviews);
   badge.textContent = badgeText(count);
   badge.hidden = count === 0;
   // 배지 숫자는 화면 낭독기에서 숨기고, 링크 이름에 뜻을 담아 읽어 준다.
@@ -314,6 +368,7 @@ export async function refreshAlertBadge() {
   } catch {
     unreadCounts.alerts = 0;
   }
+  syncBellSeenKey("alerts");
   renderBellBadge();
 }
 
@@ -328,6 +383,7 @@ export async function refreshReviewBadge() {
   } catch {
     unreadCounts.reviews = 0;
   }
+  syncBellSeenKey("reviews");
   renderBellBadge();
 }
 
@@ -367,6 +423,7 @@ export async function refreshUnreadBadge() {
     link.setAttribute("aria-label", count > 0 ? t("nav.messages_unread_aria", { count }) : t("term.messages"));
   }
   unreadCounts.messages = count;
+  syncBellSeenKey("messages");
   renderBellBadge();
   return result;
 }
@@ -377,6 +434,7 @@ export async function refreshUnreadBadge() {
  */
 export function logout() {
   stopRealtime();
+  clearBellSeen();
   clearToken();
   window.location.reload();
 }

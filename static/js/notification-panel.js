@@ -17,9 +17,10 @@ const FETCH_SIZE = 30;
 
 /**
  * 종 버튼과 판을 묶어 돌려준다.
+ * onOpen: 종을 눌러 알림 판을 열 때 부른다. (auth.js가 확인하지 않은 항목이 있어도 종 배지 숫자를 즉시 숨긴다)
  * onAlertRead: 찾는 교재 알림 하나를 읽음 처리한 뒤 부른다. (auth.js가 종 배지 숫자를 줄인다)
  */
-export function notificationBell({ button, onAlertRead }) {
+export function notificationBell({ button, onOpen, onAlertRead }) {
   const panelId = "notification-panel";
   const list = el("ul", { className: "notification-panel__list" });
   const status = el("p", { className: "notification-panel__status", hidden: true });
@@ -52,6 +53,7 @@ export function notificationBell({ button, onAlertRead }) {
     placePanel(button, panel);
     panel.hidden = false;
     button.setAttribute("aria-expanded", "true");
+    onOpen?.();
     load(++loadToken);
   };
 
@@ -72,6 +74,7 @@ export function notificationBell({ button, onAlertRead }) {
     status.hidden = true;
     empty.hidden = items.length > 0;
     list.replaceChildren(...items.map((item) => itemRow(item, onAlertRead)));
+    onOpen?.();
   }
 
   button.addEventListener("click", (event) => {
