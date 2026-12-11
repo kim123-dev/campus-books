@@ -210,7 +210,7 @@ function loggedOutLinks() {
 }
 
 function loggedInItems(me) {
-  const logoutButton = el("button", { type: "button", className: "link-button", text: t("term.logout") });
+  const logoutButton = el("button", { type: "button", className: "link-button link-button--danger", text: t("term.logout") });
   logoutButton.addEventListener("click", logout);
   return [
     el("a", { href: POST_FORM_PAGE, className: "site-nav__sell", text: t("term.sell") }),
