@@ -407,10 +407,10 @@ function setUpAccount(me) {
   });
 }
 
-// 본인 확인 질문 등록·변경. 관리자는 질문을 쓸 수 없으므로(서버도 400) 버튼과 안내를 두지 않는다.
+// 본인 확인 질문 등록·변경. 관리자나 카카오·구글 소셜 계정은 질문을 쓰지 않으므로 항목을 숨긴다.
 function setUpSecurityQuestion(me, { form, toggle, open, close }) {
   const status = document.getElementById("question-status");
-  if (me.role === "ADMIN") {
+  if (me.role === "ADMIN" || (Array.isArray(me.oauth_providers) && me.oauth_providers.length > 0)) {
     toggle.closest("li").hidden = true;
     return;
   }

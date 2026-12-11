@@ -635,5 +635,6 @@
   "post.similar_posts": "相似教材",
   "chat.typing": "{nickname}正在输入…",
   "post.wishlist_count": "收藏 {count}",
-  "bell.mark_all_read": "全部已读"
+  "bell.mark_all_read": "全部已读",
+  "auth.confirm_logout": "确定要退出登录吗？"
 }

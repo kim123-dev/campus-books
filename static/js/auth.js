@@ -19,6 +19,7 @@ const LOGO_IMAGE = "/static/img/logo.png";
 const POST_FORM_PAGE = "/static/post-form.html";
 // 내 글·찜 목록은 내 정보 화면의 탭이다. 예전 주소(my-posts.html, wishlist.html)는 이 화면으로 넘겨준다.
 const ME_PAGE = "/static/me.html";
+const WISHLIST_TAB_PAGE = `${ME_PAGE}?tab=wishlist`;
 const LEGACY_ME_PAGES = ["/static/my-posts.html", "/static/wishlist.html"];
 const CONVERSATIONS_PAGE = "/static/conversations.html";
 // 헤더의 "관리" 링크는 대시보드로 간다. (신고 화면 admin.html은 관리 메뉴에서)
@@ -247,13 +248,29 @@ function alertBell() {
 // ---------- 모바일 하단 탭 바 ----------
 
 // also: 이 탭에서 들어가는 화면. 그 화면에서도 이 탭을 현재 탭으로 표시한다. alsoPrefix는 주소 앞부분이 같은 화면들.
-// 찜은 내 정보 화면의 탭으로 옮겨 4칸으로 줄였다. 칸이 넓어져 누르기 쉽다.
+// 글쓰기(+)가 정가운데(3번째)에 오도록 5탭(홈 · 찜 · 글쓰기 · 쪽지 · 내 정보)으로 구성한다.
 // labelKey: 탭 이름의 사전 키 (헤더 메뉴와 같은 용어 term.*을 쓴다)
 const TABS = [
   { href: HOME_PAGE, labelKey: "term.home", icon: "home" },
+  {
+    href: WISHLIST_TAB_PAGE,
+    labelKey: "term.wishlist",
+    icon: "heart",
+    isActive: (path, search) => path === ME_PAGE && new URLSearchParams(search).get("tab") === "wishlist",
+  },
   { href: POST_FORM_PAGE, labelKey: "term.sell", icon: "plus", modifier: "write" },
   { href: CONVERSATIONS_PAGE, labelKey: "term.messages", icon: "chat", id: "tab-messages", badgeId: "tab-unread" },
-  { href: ME_PAGE, labelKey: "term.me", icon: "user", also: [BLOCKS_PAGE, ALERTS_PAGE, BOOK_ALERTS_PAGE, ...LEGACY_ME_PAGES], alsoPrefix: ADMIN_PAGE_PREFIX },
+  {
+    href: ME_PAGE,
+    labelKey: "term.me",
+    icon: "user",
+    also: [BLOCKS_PAGE, ALERTS_PAGE, BOOK_ALERTS_PAGE, ...LEGACY_ME_PAGES],
+    alsoPrefix: ADMIN_PAGE_PREFIX,
+    isActive: (path, search) =>
+      (path === ME_PAGE && new URLSearchParams(search).get("tab") !== "wishlist") ||
+      [BLOCKS_PAGE, ALERTS_PAGE, BOOK_ALERTS_PAGE, ...LEGACY_ME_PAGES].includes(path) ||
+      path.startsWith(ADMIN_PAGE_PREFIX),
+  },
 ];
 
 /**
@@ -264,9 +281,11 @@ const TABS = [
 function renderTabBar() {
   if (document.body.dataset.tabBar === "off" || document.querySelector(".tab-bar")) return;
   const here = window.location.pathname;
+  const search = window.location.search;
   const items = TABS.map((tab) => {
-    const current =
-      here === tab.href || (tab.also ?? []).includes(here) || (tab.alsoPrefix !== undefined && here.startsWith(tab.alsoPrefix));
+    const current = tab.isActive
+      ? tab.isActive(here, search)
+      : here === tab.href || (tab.also ?? []).includes(here) || (tab.alsoPrefix !== undefined && here.startsWith(tab.alsoPrefix));
     const attrs = {};
     if (tab.id) attrs.id = tab.id;
     if (current) attrs["aria-current"] = "page";
@@ -439,6 +458,7 @@ export async function refreshUnreadBadge() {
  * 서버 요청이 실패해도(오프라인 등) 로컬 토큰은 반드시 지워 화면이 로그아웃되도록 한다.
  */
 export async function logout() {
+  if (!window.confirm(t("auth.confirm_logout"))) return;
   stopRealtime();
   if (getToken()) {
     try {

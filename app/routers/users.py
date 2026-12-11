@@ -1,12 +1,13 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.client_ip import client_ip
 from app.core.database import get_db
 from app.core.deps import ActiveUser, CurrentUser
-from app.models import User
+from app.models import OAuthAccount, User
 from app.schemas.post import PageQuery, PostListResponse, SizeQuery
 from app.schemas.security_question import SecurityQuestionUpdate
 from app.schemas.user import (
@@ -67,6 +68,7 @@ def update_me(
 def _me_response(db: Session, user: User) -> MeResponse:
     # 기간이 지난 정지는 null로 보여준다. 화면은 이 값이 있을 때만 정지 안내를 띄운다.
     campus_row = campus_verification_service.get_verification(db, user.id)
+    oauth_providers = list(db.scalars(select(OAuthAccount.provider).where(OAuthAccount.user_id == user.id)))
     return MeResponse.model_validate(user).model_copy(
         update={
             "suspended_until": user_service.active_suspension_end(user),
@@ -77,6 +79,7 @@ def _me_response(db: Session, user: User) -> MeResponse:
             "campus_verified": campus_row is not None,
             "campus_domain": campus_row.domain if campus_row is not None else None,
             "campus_verification_enabled": campus_verification_service.is_enabled(),
+            "oauth_providers": oauth_providers,
         }
     )
 

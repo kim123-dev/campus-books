@@ -674,5 +674,6 @@
   "post.similar_posts": "Similar textbooks",
   "chat.typing": "{nickname} is typing…",
   "post.wishlist_count": "{count} saved",
-  "bell.mark_all_read": "Mark all read"
+  "bell.mark_all_read": "Mark all read",
+  "auth.confirm_logout": "Are you sure you want to log out?"
 }

@@ -4069,7 +4069,7 @@ a.button {
     left: 0;
     z-index: 15;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
     background: var(--color-surface);
     box-shadow: 0 -1px 0 var(--color-line);

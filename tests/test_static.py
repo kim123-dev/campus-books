@@ -404,7 +404,7 @@ def test_tab_bar_links_to_main_pages() -> None:
     keys = re.findall(r'labelKey: "([^"]+)"', tabs.group(1))
     ko = json.loads((STATIC_DIR / "i18n" / "ko.json").read_text(encoding="utf-8"))
     labels = [ko[key] for key in keys]
-    assert labels == ["홈", "글쓰기", "쪽지", "내 정보"]
+    assert labels == ["홈", "찜", "글쓰기", "쪽지", "내 정보"]
     for page in ["HOME_PAGE", "POST_FORM_PAGE", "CONVERSATIONS_PAGE", "ME_PAGE"]:
         assert f"href: {page}" in tabs.group(1)
     # 칸 수와 CSS 열 수가 같아야 탭이 한 줄에 고르게 놓인다.

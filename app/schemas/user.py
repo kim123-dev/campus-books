@@ -100,6 +100,8 @@ class MeResponse(UserResponse):
     campus_verified: bool = False
     campus_domain: str | None = None
     campus_verification_enabled: bool = False
+    # 연동된 소셜 로그인 제공자 목록(예: ["kakao"], ["google"]). 소셜 계정이면 본인 확인 질문 설정을 숨긴다.
+    oauth_providers: list[str] = []
 
 
 class LoginForm(BaseModel):

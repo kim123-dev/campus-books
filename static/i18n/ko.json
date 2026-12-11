@@ -635,5 +635,6 @@
   "post.similar_posts": "비슷한 교재",
   "chat.typing": "{nickname}님이 입력 중…",
   "post.wishlist_count": "관심 {count}",
-  "bell.mark_all_read": "모두 읽음"
+  "bell.mark_all_read": "모두 읽음",
+  "auth.confirm_logout": "로그아웃 하시겠습니까?"
 }
