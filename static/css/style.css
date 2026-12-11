@@ -6573,9 +6573,78 @@ body.scan-modal-open {
     padding: 14px 4px;
     border: 0;
     border-radius: 0;
-    background: transparent;
+    background: var(--color-bg);
     box-shadow: none;
   }
+}
+
+/* 쪽지함 왼쪽 슬라이드 액션(차단 · 삭제) */
+.conversation-swipe {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+
+@media (max-width: 767.98px) {
+  .conversation-swipe {
+    border-radius: 0;
+  }
+}
+
+.conversation-swipe__actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: stretch;
+  z-index: 1;
+}
+
+.conversation-swipe__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  border: 0;
+  color: #ffffff;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.conversation-swipe__btn--block {
+  background: #4e5563;
+}
+
+.conversation-swipe__btn--block:hover,
+.conversation-swipe__btn--block:focus-visible {
+  background: #3b414d;
+}
+
+.conversation-swipe__btn--delete {
+  background: var(--color-danger);
+}
+
+.conversation-swipe__btn--delete:hover,
+.conversation-swipe__btn--delete:focus-visible {
+  background: var(--color-danger-hover);
+}
+
+.conversation-swipe__content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: transform 0.2s var(--ease);
+}
+
+.conversation-swipe__content.is-dragging {
+  transition: none;
 }
 
 /* 1:1 채팅 상대방 입력 중 표시 (SSE) */
