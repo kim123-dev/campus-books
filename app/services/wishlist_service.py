@@ -71,6 +71,11 @@ def is_wishlisted(db: Session, post_id: int, user: User | None) -> bool | None:
     return db.get(Wishlist, (user.id, post_id)) is not None
 
 
+def count_for_post(db: Session, post_id: int) -> int:
+    """특정 판매글을 찜(관심 등록)한 총 사용자 수."""
+    return db.scalar(select(func.count()).select_from(Wishlist).where(Wishlist.post_id == post_id)) or 0
+
+
 def with_wishlist_flags(db: Session, posts: Sequence[Post], user: User | None) -> list[PostResponse]:
     """목록 응답에 찜 여부를 채운다. 이 페이지의 글 중 찜한 글을 쿼리 한 번으로 찾는다. (글마다 묻지 않음)"""
     if user is None:

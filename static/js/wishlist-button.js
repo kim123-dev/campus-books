@@ -16,9 +16,9 @@ const ERROR_SHOW_MS = 4000;
  * - 로그인하지 않았으면 누를 때 로그인 화면으로 보내고, 로그인 후 이 화면으로 돌아온다.
  * - 누르면 응답이 올 때까지 잠그고, 성공한 뒤에 하트를 바꾼다. (미리 바꿨다 되돌리지 않는다)
  * @param {{id: number, title: string, is_wishlisted: boolean|null}} post
- * @param {{className?: string}} options className: 놓이는 곳별 모양 (카드 위 / 상세)
+ * @param {{className?: string, onChange?: (wished: boolean) => void}} options className: 놓이는 곳별 모양 (카드 위 / 상세)
  */
-export function createWishlistButton(post, { className = "" } = {}) {
+export function createWishlistButton(post, { className = "", onChange = null } = {}) {
   let wished = post.is_wishlisted === true;
   const button = el("button", { type: "button", className: `wish-button ${className}`.trim() }, heartIcon());
 
@@ -36,6 +36,7 @@ export function createWishlistButton(post, { className = "" } = {}) {
     }
     button.disabled = true;
     try {
+      const prev = wished;
       if (wished) {
         await removeWishlist(post.id);
         wished = false;
@@ -43,6 +44,7 @@ export function createWishlistButton(post, { className = "" } = {}) {
         wished = (await addWishlist(post.id)).is_wishlisted;
       }
       paint();
+      if (wished !== prev) onChange?.(wished);
     } catch (error) {
       if (error.status === 401) {
         // 토큰이 만료되었다. (api.js가 토큰을 이미 지웠다)

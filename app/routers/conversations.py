@@ -118,6 +118,21 @@ def list_messages(
 
 
 @router.post(
+    "/conversations/{conversation_id}/typing",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    summary="입력 중 신호 전송 (상대방 SSE 스트림으로 즉시 전달)",
+    responses=PARTICIPANT_ONLY_RESPONSES,
+)
+def notify_typing(
+    conversation_id: int,
+    current_user: ActiveUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> None:
+    conversation_service.notify_typing(db, conversation_id, current_user)
+
+
+@router.post(
     "/conversations/{conversation_id}/messages",
     response_model=MessageResponse,
     status_code=status.HTTP_201_CREATED,

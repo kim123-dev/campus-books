@@ -214,7 +214,20 @@ function renderDetail(post) {
   trackField(titleEl, post.title);
   if (post.description) trackField(description, post.description);
 
-  const heart = renderWishlistButton(post);
+  let wishCount = Math.max(0, Number(post.wishlist_count ?? 0));
+  const wishCountEl = el(
+    "span",
+    { className: "post-detail__wish-count", attrs: { id: "post-wish-count" } },
+    icon("heart"),
+    el("span", { text: t("post.wishlist_count", { count: wishCount }) }),
+  );
+  const updateWishCount = (wished) => {
+    wishCount = Math.max(0, wishCount + (wished ? 1 : -1));
+    const label = wishCountEl.querySelector("span");
+    if (label) label.textContent = t("post.wishlist_count", { count: wishCount });
+  };
+
+  const heart = renderWishlistButton(post, updateWishCount);
   const share = renderShareButton(post);
   const translateBtn = renderPostTranslateButton(translatableFields);
   const contact = renderContact(post);
@@ -232,7 +245,12 @@ function renderDetail(post) {
         el("div", { className: "post-detail__top-actions" }, ...[translateBtn, share, heart].filter(Boolean)),
       ),
       titleEl,
-      el("p", { className: "post-detail__price", text: formatPrice(post.price) }),
+      el(
+        "div",
+        { className: "post-detail__price-row" },
+        el("p", { className: "post-detail__price", text: formatPrice(post.price) }),
+        wishCountEl,
+      ),
       renderPriceStatsBox(post),
       contact,
     ].filter(Boolean),
@@ -600,12 +618,12 @@ function showSafetyNotice(...content) {
  * 찜 하트. 내 글에는 없다. 판매 완료된 글은 찜해 둔 경우에만 (해제할 수 있게) 보여준다.
  * 로그인하지 않았으면 하트를 보여주고, 누르면 로그인 화면으로 보낸다.
  */
-function renderWishlistButton(post) {
+function renderWishlistButton(post, onChange = null) {
   if (currentUser !== null && currentUser.id === post.seller.id) return null;
   // 차단한 판매자의 글은 찜도 쪽지도 하지 않도록 하트를 숨긴다. (해제하면 다시 보인다)
   if (post.is_seller_blocked === true) return null;
   if (post.status === "SOLD" && post.is_wishlisted !== true) return null;
-  return createWishlistButton(post, { className: "wish-button--detail" });
+  return createWishlistButton(post, { className: "wish-button--detail", onChange });
 }
 
 let shareToastTimer = null;

@@ -4,7 +4,7 @@
 // 그래서 대화에서 후기를 쓰고 돌아와 판을 열면 그 항목은 이미 빠져 있다.
 // 판은 다시 누르기·바깥 누르기·Esc·다른 화면으로 이동하면 닫힌다. 맨 아래 "전체 보기"는 알림 화면(alerts.html)으로.
 
-import { listConversations, listNotifications, listReviewReminders, markNotificationRead } from "./api.js";
+import { listConversations, listNotifications, listReviewReminders, markAllNotificationsRead, markNotificationRead } from "./api.js";
 import { t } from "./i18n.js";
 import { el, formatAgo, formatDate, reviewDueText } from "./ui.js";
 
@@ -19,9 +19,22 @@ const FETCH_SIZE = 30;
  * 종 버튼과 판을 묶어 돌려준다.
  * onOpen: 종을 눌러 알림 판을 열 때 부른다. (auth.js가 확인하지 않은 항목이 있어도 종 배지 숫자를 즉시 숨긴다)
  * onAlertRead: 찾는 교재 알림 하나를 읽음 처리한 뒤 부른다. (auth.js가 종 배지 숫자를 줄인다)
+ * onAllAlertsRead: 팝오버 상단 "모두 읽음"으로 찾는 교재 알림을 일괄 읽음 처리한 뒤 부른다.
  */
-export function notificationBell({ button, onOpen, onAlertRead }) {
+export function notificationBell({ button, onOpen, onAlertRead, onAllAlertsRead }) {
   const panelId = "notification-panel";
+  const readAllBtn = el("button", {
+    type: "button",
+    className: "link-button notification-panel__read-all",
+    text: t("bell.mark_all_read"),
+    hidden: true,
+  });
+  const head = el(
+    "div",
+    { className: "notification-panel__head" },
+    el("span", { className: "notification-panel__title", text: t("term.notifications") }),
+    readAllBtn,
+  );
   const list = el("ul", { className: "notification-panel__list" });
   const status = el("p", { className: "notification-panel__status", hidden: true });
   const emptyLink = el("a", { className: "notification-panel__register", href: BOOK_ALERTS_PAGE, text: t("alerts.register_link") });
@@ -29,11 +42,13 @@ export function notificationBell({ button, onOpen, onAlertRead }) {
   const panel = el(
     "div",
     { className: "notification-panel", attrs: { id: panelId, role: "dialog", "aria-label": t("term.notifications") }, hidden: true },
+    head,
     list,
     status,
     empty,
     el("a", { className: "notification-panel__all", href: ALERTS_PAGE, text: t("bell.view_all") }),
   );
+  let currentItems = [];
   const wrap = el("div", { className: "site-bell-wrap" }, button, panel);
   button.setAttribute("aria-haspopup", "dialog");
   button.setAttribute("aria-expanded", "false");
@@ -57,8 +72,31 @@ export function notificationBell({ button, onOpen, onAlertRead }) {
     load(++loadToken);
   };
 
+  const paintItems = (items) => {
+    currentItems = items;
+    const hasAlerts = items.some((item) => item.kind === "alert");
+    readAllBtn.hidden = !hasAlerts;
+    empty.hidden = items.length > 0;
+    list.replaceChildren(...items.map((item) => itemRow(item, onAlertRead)));
+  };
+
+  readAllBtn.addEventListener("click", async () => {
+    if (readAllBtn.disabled) return;
+    readAllBtn.disabled = true;
+    try {
+      await markAllNotificationsRead();
+      onAllAlertsRead?.();
+      paintItems(currentItems.filter((item) => item.kind !== "alert"));
+    } catch {
+      // 실패하면 버튼만 다시 활성화해 재시도할 수 있게 둔다.
+    } finally {
+      readAllBtn.disabled = false;
+    }
+  });
+
   async function load(token) {
     list.replaceChildren();
+    readAllBtn.hidden = true;
     empty.hidden = true;
     status.hidden = false;
     status.textContent = t("common.loading");
@@ -72,8 +110,7 @@ export function notificationBell({ button, onOpen, onAlertRead }) {
     }
     if (token !== loadToken) return;
     status.hidden = true;
-    empty.hidden = items.length > 0;
-    list.replaceChildren(...items.map((item) => itemRow(item, onAlertRead)));
+    paintItems(items);
     onOpen?.();
   }
 

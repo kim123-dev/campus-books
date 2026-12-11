@@ -263,6 +263,16 @@ def list_messages(
     )
 
 
+def notify_typing(db: Session, conversation_id: int, sender: User) -> None:
+    """상대방에게 '입력 중' SSE 이벤트를 보낸다. 참여자가 아니면 403/404."""
+    conversation = _get_participating_conversation(db, conversation_id, sender)
+    realtime_service.publish(
+        _partner_id(conversation, sender),
+        "typing",
+        {"conversation_id": conversation.id, "nickname": sender.nickname},
+    )
+
+
 def send_message(
     db: Session, conversation_id: int, sender: User, data: MessageCreate
 ) -> MessageResponse:

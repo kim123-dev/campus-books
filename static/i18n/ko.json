@@ -632,5 +632,8 @@
   "inbox.search_placeholder": "상대방 닉네임, 교재명 검색",
   "inbox.unread_only": "안 읽은 쪽지만",
   "inbox.empty_filtered": "조건에 맞는 대화가 없어요.",
-  "post.similar_posts": "비슷한 교재"
+  "post.similar_posts": "비슷한 교재",
+  "chat.typing": "{nickname}님이 입력 중…",
+  "post.wishlist_count": "관심 {count}",
+  "bell.mark_all_read": "모두 읽음"
 }

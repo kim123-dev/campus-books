@@ -128,6 +128,12 @@ export async function renderHeader(container) {
           writeBellSeen(bellSeen);
           renderBellBadge();
         },
+        onAllAlertsRead: () => {
+          unreadCounts.alerts = 0;
+          bellSeen.alerts = 0;
+          writeBellSeen(bellSeen);
+          renderBellBadge();
+        },
       }),
     );
     // 로그인 메뉴는 모바일에서 하단 탭 바가 대신한다. (로그인·회원가입 링크는 모바일에서도 헤더에 남긴다)

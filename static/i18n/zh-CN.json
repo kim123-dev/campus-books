@@ -632,5 +632,8 @@
   "inbox.search_placeholder": "搜索对方昵称或教材名",
   "inbox.unread_only": "仅看未读",
   "inbox.empty_filtered": "没有符合条件的对话。",
-  "post.similar_posts": "相似教材"
+  "post.similar_posts": "相似教材",
+  "chat.typing": "{nickname}正在输入…",
+  "post.wishlist_count": "收藏 {count}",
+  "bell.mark_all_read": "全部已读"
 }

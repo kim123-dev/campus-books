@@ -387,6 +387,11 @@ export function listConversations(params) {
   return request("/conversations", { query: params });
 }
 
+/** 상대방에게 '입력 중' 실시간(SSE) 신호를 보낸다. */
+export function sendTyping(conversationId) {
+  return request(`/conversations/${encodeURIComponent(conversationId)}/typing`, { method: "POST" });
+}
+
 /** 대화방 정보 하나 (상대 닉네임, 글 제목 등). */
 export function getConversation(conversationId) {
   return request(`/conversations/${encodeURIComponent(conversationId)}`);

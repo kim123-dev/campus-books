@@ -108,6 +108,7 @@ def read_post(
         is_seller_blocked=block_service.has_blocked(db, current_user, post.seller_id),
         seller_manner=review_service.manner_summary(db, post.seller_id),
         seller_campus_verified=campus_verification_service.is_verified(db, post.seller_id),
+        wishlist_count=wishlist_service.count_for_post(db, post.id),
     )
 
 

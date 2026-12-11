@@ -671,5 +671,8 @@
   "inbox.search_placeholder": "Search by nickname or book title",
   "inbox.unread_only": "Unread only",
   "inbox.empty_filtered": "No matching conversations.",
-  "post.similar_posts": "Similar textbooks"
+  "post.similar_posts": "Similar textbooks",
+  "chat.typing": "{nickname} is typing…",
+  "post.wishlist_count": "{count} saved",
+  "bell.mark_all_read": "Mark all read"
 }

@@ -20,6 +20,7 @@ import {
   respondPriceOffer,
   sendMessage,
   sendMessageImage,
+  sendTyping,
   unblockUser,
 } from "../api.js";
 import { redirectToLogin, refreshReviewBadge, refreshUnreadBadge, renderHeader, suspensionText } from "../auth.js";
@@ -75,7 +76,12 @@ const emptyHint = document.getElementById("chat-empty-hint");
 const olderButton = document.getElementById("older-button");
 const olderSentinel = document.getElementById("older-sentinel");
 const newMessageButton = document.getElementById("new-message-button");
+const typingStatus = document.getElementById("typing-status");
 const connectionStatus = document.getElementById("connection-status");
+const TYPING_THROTTLE_MS = 2500;
+const TYPING_HIDE_MS = 3500;
+let lastTypingSentAt = 0;
+let typingHideTimer = 0;
 const form = document.getElementById("message-form");
 const textarea = form.elements.content;
 const counter = document.getElementById("content-count");
@@ -311,6 +317,7 @@ function bindEvents() {
     updateCounter();
     fitTextarea();
     updateSendButtons();
+    maybeNotifyTyping();
   });
   textarea.addEventListener("keydown", onTextareaKeydown);
   updateCounter();
@@ -871,10 +878,43 @@ function schedulePoll(delay) {
   pollTimer = window.setTimeout(poll, delay);
 }
 
+function maybeNotifyTyping() {
+  if (!canSend || conversationId === null || textarea.value.trim().length === 0) return;
+  const now = Date.now();
+  if (now - lastTypingSentAt < TYPING_THROTTLE_MS) return;
+  lastTypingSentAt = now;
+  sendTyping(conversationId).catch(() => {
+    // 보조 신호이므로 실패해도 입력을 방해하지 않는다.
+  });
+}
+
+function showPartnerTyping(nickname) {
+  if (!typingStatus) return;
+  const name = nickname || currentConversation?.partner?.nickname || "";
+  if (!name) return;
+  typingStatus.textContent = t("chat.typing", { nickname: name });
+  typingStatus.hidden = false;
+  window.clearTimeout(typingHideTimer);
+  typingHideTimer = window.setTimeout(() => {
+    typingStatus.hidden = true;
+  }, TYPING_HIDE_MS);
+}
+
+function hidePartnerTyping() {
+  if (!typingStatus) return;
+  window.clearTimeout(typingHideTimer);
+  typingStatus.hidden = true;
+}
+
 // 현재 대화방에 새 메시지가 도착했다는 SSE 이벤트를 받으면 5초 폴링을 기다리지 않고 즉시 불러온다.
 if (conversationId !== null) {
   subscribeRealtime((event) => {
+    if (event.type === "typing" && Number(event.conversation_id) === conversationId) {
+      showPartnerTyping(event.nickname);
+      return;
+    }
     if (event.type === "message" && Number(event.conversation_id) === conversationId) {
+      hidePartnerTyping();
       schedulePoll(0);
       loadOfferState();
     }
