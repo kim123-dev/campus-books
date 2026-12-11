@@ -6599,6 +6599,15 @@ body.scan-modal-open {
   display: flex;
   align-items: stretch;
   z-index: 1;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.conversation-swipe.is-swiped .conversation-swipe__actions {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .conversation-swipe__btn {
