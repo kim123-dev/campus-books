@@ -215,6 +215,7 @@ function loggedInItems(me) {
   logoutButton.addEventListener("click", logout);
   return [
     el("a", { href: POST_FORM_PAGE, className: "site-nav__sell", text: t("term.sell") }),
+    el("a", { href: WISHLIST_TAB_PAGE, text: t("term.wishlist") }),
     el(
       "a",
       { href: CONVERSATIONS_PAGE, className: "site-nav__messages", attrs: { id: "nav-messages" } },

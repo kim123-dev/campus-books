@@ -125,8 +125,7 @@ function renderProfile(me) {
   // 모바일에서는 헤더 메뉴 대신 하단 탭 바를 쓰므로 "관리"·"로그아웃"을 설정 목록에도 둔다. (PC는 헤더에도 있다)
   document.getElementById("admin-row").hidden = me.role !== "ADMIN";
   document.getElementById("logout-button").addEventListener("click", logout);
-  profile.hidden = false;
-  document.getElementById("account").hidden = false;
+  applyViewMode(readState().tab);
 }
 
 function setUpCampusVerification(me) {
@@ -678,6 +677,20 @@ function readState() {
   return { tab: Object.hasOwn(TAB_CONFIG, tab ?? "") ? tab : DEFAULT_TAB, page: params.get("page") ?? "1" };
 }
 
+function applyViewMode(tab) {
+  const isWishlistView = tab === "wishlist";
+  const pageTitle = document.querySelector(".page-title");
+  const accountEl = document.getElementById("account");
+  const wishlistTab = tabs.querySelector('[data-tab="wishlist"]');
+  if (pageTitle) pageTitle.textContent = isWishlistView ? t("me.tab_wishlist") : t("term.me");
+  document.title = `${isWishlistView ? t("me.tab_wishlist") : t("term.me")} | Campus Books`;
+  // 찜 화면에서는 찜한 목록만 보여주고, 내 정보 화면에서는 프로필·내 글·설정만(찜 목록 제외) 보여준다.
+  profile.hidden = isWishlistView;
+  if (accountEl) accountEl.hidden = isWishlistView;
+  tabs.hidden = isWishlistView;
+  if (wishlistTab) wishlistTab.hidden = true;
+}
+
 function setUpTabs() {
   for (const link of tabs.querySelectorAll(".tabs__item")) {
     // 링크라서 새 탭으로 열기도 되지만, 그냥 누르면 화면을 다시 불러오지 않고 목록만 바꾼다.
@@ -689,7 +702,7 @@ function setUpTabs() {
       load();
     });
   }
-  tabs.hidden = false;
+  applyViewMode(readState().tab);
 }
 
 function markCurrentTab(tab) {
@@ -704,6 +717,7 @@ function markCurrentTab(tab) {
 async function load() {
   const requestId = ++latestRequestId;
   const { tab, page } = readState();
+  applyViewMode(tab);
   markCurrentTab(tab);
   summary.classList.add("visually-hidden");
   summary.textContent = t("common.loading");
@@ -754,8 +768,8 @@ function render(tab, { items, total, page, size }) {
 function goToPage(tab, page) {
   history.pushState(null, "", `?tab=${tab}${page > 1 ? `&page=${page}` : ""}`);
   load();
-  // 페이지를 넘기면 목록 맨 위(탭)로 간다. 화면 맨 위로 가면 프로필 카드를 지나 다시 내려와야 한다.
-  tabs.scrollIntoView({ block: "start" });
+  if (tab === "wishlist") window.scrollTo({ top: 0 });
+  else tabs.scrollIntoView({ block: "start" });
 }
 
 function showError(message, original = null) {
