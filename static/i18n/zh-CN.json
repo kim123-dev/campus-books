@@ -636,5 +636,8 @@
   "chat.typing": "{nickname}正在输入…",
   "post.wishlist_count": "收藏 {count}",
   "bell.mark_all_read": "全部已读",
-  "auth.confirm_logout": "确定要退出登录吗？"
+  "auth.confirm_logout": "确定要退出登录吗？",
+  "me.group_activity": "交易与提醒",
+  "me.group_account": "校园与账号",
+  "me.group_display": "显示与语言"
 }

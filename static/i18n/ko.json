@@ -636,5 +636,8 @@
   "chat.typing": "{nickname}님이 입력 중…",
   "post.wishlist_count": "관심 {count}",
   "bell.mark_all_read": "모두 읽음",
-  "auth.confirm_logout": "로그아웃 하시겠습니까?"
+  "auth.confirm_logout": "로그아웃 하시겠습니까?",
+  "me.group_activity": "거래 · 알림",
+  "me.group_account": "캠퍼스 · 계정",
+  "me.group_display": "화면 · 언어"
 }

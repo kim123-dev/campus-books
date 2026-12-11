@@ -50,16 +50,25 @@
       <ul id="post-list" class="post-list"></ul>
       <nav id="pagination" class="pagination" aria-label="페이지 이동" data-i18n-attr="aria-label:common.pagination_aria"></nav>
 
-      <!-- 설정: 전체 폭 행 목록. 닉네임·비밀번호·본인 확인 질문·탈퇴는 행을 누르면 바로 아래에 폼이 펼쳐진다(한 번에 하나). -->
+      <!-- 설정: 성격별 그룹 카드로 나눠 한눈에 보기 쉽게 정돈한다. -->
       <section id="account" class="account-card settings" aria-label="계정 관리" data-i18n-attr="aria-label:me.account_aria" hidden>
         <p id="account-notice" class="account-card__notice" role="status" hidden></p>
-        <ul class="settings-list">
-          <li>
-            <a class="settings-row" href="/static/book-alerts.html"><span data-i18n="term.book_alerts">찾는 교재 알림</span></a>
-          </li>
-          <li>
-            <a class="settings-row" href="/static/blocks.html"><span data-i18n="term.block_list">차단 목록</span></a>
-          </li>
+
+        <div class="settings-group">
+          <h2 class="settings-group__title" data-i18n="me.group_activity">거래 · 알림</h2>
+          <ul class="settings-list">
+            <li>
+              <a class="settings-row" href="/static/book-alerts.html"><span data-i18n="term.book_alerts">찾는 교재 알림</span></a>
+            </li>
+            <li>
+              <a class="settings-row" href="/static/blocks.html"><span data-i18n="term.block_list">차단 목록</span></a>
+            </li>
+          </ul>
+        </div>
+
+        <div class="settings-group">
+          <h2 class="settings-group__title" data-i18n="me.group_account">캠퍼스 · 계정</h2>
+          <ul class="settings-list">
           <!-- 학교: 오른쪽에 지금 학교, 누르면 아래에 학교 목록이 펼쳐져 하나를 고른다. (7일에 한 번) -->
           <li id="school-row">
             <button id="school-toggle" type="button" class="settings-row" aria-expanded="false" aria-controls="school-panel">
@@ -231,6 +240,12 @@
             </form>
           </li>
           <!-- 화면 언어. 언어 선택 기능 플래그가 켜져 있을 때만 me.js가 보이게 하고, 오른쪽에 지금 언어를 쓴다. -->
+          </ul>
+        </div>
+
+        <div class="settings-group">
+          <h2 class="settings-group__title" data-i18n="me.group_display">화면 · 언어</h2>
+          <ul class="settings-list">
           <li id="language" hidden>
             <button id="language-toggle" type="button" class="settings-row" aria-expanded="false" aria-controls="language-panel">
               <span id="language-title" data-i18n="lang.title">언어</span>
@@ -254,11 +269,13 @@
           <li id="admin-row" hidden>
             <a class="settings-row" href="/static/admin-dashboard.html"><span data-i18n="term.admin">관리</span></a>
           </li>
-          <li>
-            <a class="settings-row" href="/static/terms.html"><span data-i18n="footer.terms">이용약관</span></a>
-          </li>
-          <li>
-            <a class="settings-row" href="/static/privacy.html"><span data-i18n="footer.privacy">개인정보처리방침</span></a>
+          </ul>
+        </div>
+
+        <div class="settings-group">
+          <ul class="settings-list">
+          <li class="settings-list__logout">
+            <button id="logout-button" type="button" class="settings-row settings-row--plain settings-row--danger"><span data-i18n="term.logout">로그아웃</span></button>
           </li>
           <li>
             <button id="withdraw-toggle" type="button" class="settings-row settings-row--danger" aria-expanded="false" aria-controls="withdraw-form">
@@ -277,10 +294,14 @@
               <button type="submit" class="button button--danger" data-i18n="me.withdraw_submit">탈퇴하기</button>
             </form>
           </li>
-          <li class="settings-list__logout">
-            <button id="logout-button" type="button" class="settings-row settings-row--plain settings-row--danger"><span data-i18n="term.logout">로그아웃</span></button>
-          </li>
-        </ul>
+          </ul>
+        </div>
+
+        <footer class="site-footer settings-footer">
+          <a href="/static/terms.html" data-i18n="footer.terms">이용약관</a>
+          <span aria-hidden="true">·</span>
+          <a href="/static/privacy.html" data-i18n="footer.privacy">개인정보처리방침</a>
+        </footer>
       </section>
     </main>
   </body>

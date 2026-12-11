@@ -278,6 +278,10 @@ function setUpAccount(me) {
   const nicknameToggle = document.getElementById("nickname-toggle");
   const passwordToggle = document.getElementById("password-toggle");
   const withdrawToggle = document.getElementById("withdraw-toggle");
+  // 카카오·구글 소셜 로그인 계정은 비밀번호를 쓰지 않으므로 비밀번호 변경 항목을 숨긴다.
+  if (Array.isArray(me.oauth_providers) && me.oauth_providers.length > 0 && passwordToggle) {
+    passwordToggle.closest("li").hidden = true;
+  }
   const pairs = [
     [nicknameForm, nicknameToggle],
     [passwordForm, passwordToggle],
