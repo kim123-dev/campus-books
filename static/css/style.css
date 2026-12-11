@@ -1379,11 +1379,11 @@ a.button {
   margin-right: 38px;
 }
 
-/* 태블릿·PC(768px+): 당근·번개장터 스타일의 세로형 사진 강조 카드 그리드 */
+/* 태블릿·PC(768px+): 당근·무신사 스타일의 박스 없는 플랫 썸네일 그리드 */
 @media (min-width: 768px) {
   .post-list {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 20px;
+    gap: 24px 16px;
   }
 
   .post-card.card {
@@ -1391,30 +1391,48 @@ a.button {
     gap: 0;
     height: 100%;
     padding: 0;
-    overflow: hidden;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  .post-card.card:hover {
+    transform: none;
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  .post-card.card:hover .post-card__thumb {
+    transform: translateY(-2px);
+    border-color: var(--color-line-strong);
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.12);
   }
 
   .post-card__thumb {
     width: 100%;
     height: auto;
     aspect-ratio: 4 / 3;
-    border-radius: 0;
+    border: 1px solid var(--color-divider);
+    border-radius: 12px;
+    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
   }
 
   .post-card__body {
     width: 100%;
     justify-content: flex-start;
-    padding: 14px 16px 16px;
-    gap: 6px;
+    padding: 10px 2px 2px;
+    gap: 4px;
   }
 
   .post-card__title {
-    min-height: 2.7em;
+    min-height: 0;
   }
 
   .post-card__school {
-    margin-top: auto;
-    padding-top: 4px;
+    margin-top: 2px;
+    padding-top: 0;
   }
 
   /* PC 그리드에서는 하트를 사진 오른쪽 위로 옮겨 텍스트 영역을 100% 확보한다. */
@@ -5565,21 +5583,21 @@ body.scan-modal-open {
   justify-content: center;
 }
 
-/* PC(768px+) 3열 세로형 카드(.post-card__thumb 4:3, .post-card__body)와 동일한 규격 */
+/* PC(768px+) 3열 플랫 그리드(.post-card__thumb 둥근 4:3, .post-card__body)와 동일한 규격 */
 @media (min-width: 768px) {
   .post-card.skeleton-card .skeleton-card__thumb {
     width: 100%;
     height: auto;
     aspect-ratio: 4 / 3;
     align-self: stretch;
-    border-radius: 0;
+    border-radius: 12px;
   }
 
   .post-card.skeleton-card .skeleton-card__body {
     width: 100%;
     justify-content: flex-start;
-    padding: 14px 16px 16px;
-    gap: 10px;
+    padding: 10px 2px 2px;
+    gap: 8px;
   }
 }
 
