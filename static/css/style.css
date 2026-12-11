@@ -6290,9 +6290,11 @@ body.scan-modal-open {
   }
 }
 
-.wish-button--card {
-  border: 1px solid var(--color-line);
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+@media (min-width: 768px) {
+  .wish-button--card {
+    border: 1px solid var(--color-line);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+  }
 }
 
 /* 상세 화면 상단 2단 레이아웃 (PC 860px+) */
@@ -6508,6 +6510,72 @@ body.scan-modal-open {
 .inbox-toolbar .filter-form__search-row input {
   flex: 1;
   min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--color-fill);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.inbox-toolbar .filter-form__search-row input::placeholder {
+  color: var(--color-muted);
+}
+
+.inbox-toolbar .filter-form__search-row input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--focus-ring);
+}
+
+.inbox-toolbar .icon {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 모바일(768px 미만) 목록: 카드 간격·테두리를 없애고 1px 구분선 리스트로 깔끔하게 표시 (PC 카드는 유지) */
+@media (max-width: 767.98px) {
+  .post-list,
+  .conversation-list {
+    gap: 0;
+    border-top: 1px solid var(--color-divider);
+  }
+
+  .post-list__item,
+  .conversation-list__item {
+    border-bottom: 1px solid var(--color-divider);
+  }
+
+  .post-card.card {
+    padding: 14px 2px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .post-card:focus-visible {
+    border-radius: var(--radius-control);
+  }
+
+  .conversation-list__item {
+    align-items: center;
+  }
+
+  .conversation-card.card,
+  .skeleton-inbox-card.card {
+    padding: 14px 4px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
 }
 
 /* 1:1 채팅 상대방 입력 중 표시 (SSE) */
