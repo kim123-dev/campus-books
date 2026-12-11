@@ -639,5 +639,12 @@
   "auth.confirm_logout": "确定要退出登录吗？",
   "me.group_activity": "交易与提醒",
   "me.group_account": "校园与账号",
-  "me.group_display": "显示与语言"
+  "me.group_display": "显示与语言",
+  "form.section_book": "教材信息",
+  "form.section_trade": "校园 · 价格 · 交易",
+  "form.section_media": "照片与说明",
+  "form.title_placeholder": "例如：操作系统第10版 九成新",
+  "form.book_title_placeholder": "例如：操作系统概念",
+  "form.price_placeholder": "例如：12000",
+  "form.description_placeholder": "请填写书籍成色、笔记情况及方便交易的时间。"
 }

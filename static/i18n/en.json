@@ -678,5 +678,12 @@
   "auth.confirm_logout": "Are you sure you want to log out?",
   "me.group_activity": "Activity & alerts",
   "me.group_account": "Campus & account",
-  "me.group_display": "Display & language"
+  "me.group_display": "Display & language",
+  "form.section_book": "Book info",
+  "form.section_trade": "Campus, price & trade",
+  "form.section_media": "Photos & description",
+  "form.title_placeholder": "e.g. Operating Systems 10th ed. clean copy",
+  "form.book_title_placeholder": "e.g. Operating System Concepts",
+  "form.price_placeholder": "e.g. 12000",
+  "form.description_placeholder": "Describe condition, notes, and preferred meetup times."
 }

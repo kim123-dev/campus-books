@@ -639,5 +639,12 @@
   "auth.confirm_logout": "로그아웃 하시겠습니까?",
   "me.group_activity": "거래 · 알림",
   "me.group_account": "캠퍼스 · 계정",
-  "me.group_display": "화면 · 언어"
+  "me.group_display": "화면 · 언어",
+  "form.section_book": "교재 정보",
+  "form.section_trade": "캠퍼스 · 가격 · 거래",
+  "form.section_media": "사진 · 설명",
+  "form.title_placeholder": "예: 운영체제 10판 깨끗하게 팝니다",
+  "form.book_title_placeholder": "예: 쉽게 배우는 운영체제",
+  "form.price_placeholder": "예: 12000",
+  "form.description_placeholder": "책 상태, 필기 여부, 직거래 가능 시간 등을 적어 주세요."
 }
