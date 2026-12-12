@@ -54,6 +54,15 @@ class Settings(BaseSettings):
     MAIL_FROM_NAME: str = "Campus Books"
     # 실시간 번역(DeepL API): 설정 시 DeepL을 우선 사용하고, 비어 있으면 키 불필요 무료 번역 폴백을 사용한다.
     DEEPL_API_KEY: str | None = None
+    # 외부 사진 저장소(Supabase Storage): 두 값이 모두 설정되면 로컬 디스크 대신 비공개 버킷에 사진을 저장한다.
+    # 영구 디스크가 없는 무료 호스팅에서도 재배포 시 사진이 유지되도록 분리했다.
+    SUPABASE_URL: str | None = None
+    SUPABASE_SERVICE_ROLE_KEY: str | None = None
+    SUPABASE_STORAGE_BUCKET: str = "campus-books"
+
+    @property
+    def use_supabase_storage(self) -> bool:
+        return bool(self.SUPABASE_URL and self.SUPABASE_SERVICE_ROLE_KEY)
 
     @property
     def email_hash_key(self) -> bytes:

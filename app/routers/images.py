@@ -61,36 +61,40 @@ def delete_post_image(
     image_service.delete_image(db, post_id, image_id, current_user)
 
 
-def private_image_response(filename: str, directory: Path) -> FileResponse:
+def private_image_response(filename: str, directory: Path) -> Response:
     """로그인한 사람만 볼 수 있는 사진(쪽지 사진) 응답. 공개 사진과 달리 브라우저·중간 서버가 저장하지 않게 한다."""
+    headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"}
+    if image_storage.is_supabase_enabled():
+        data = image_storage.read_file(filename, directory)
+        if data is None:
+            raise ImageNotFoundError()
+        return Response(content=data, media_type="image/webp", headers=headers)
     path = image_storage.path_for(filename, directory)
     if path is None or not path.is_file():
         raise ImageNotFoundError()
-    return FileResponse(
-        path,
-        media_type="image/webp",
-        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"},
-    )
+    return FileResponse(path, media_type="image/webp", headers=headers)
 
 
 # 사진 파일 제공. static/에 두지 않고 이 경로로만 내보내, 서버가 만든 이름 형식만 열고
 # 항상 image/webp + nosniff로 보내 브라우저가 내용을 다른 형식(HTML 등)으로 해석하지 않게 한다.
 @router.get(
     "/images/{filename}",
-    response_class=FileResponse,
+    response_class=Response,
     summary="사진 파일",
     responses={404: {"description": "없는 사진"}},
 )
-def get_image(filename: str) -> FileResponse:
+def get_image(filename: str) -> Response:
+    headers = {
+        "X-Content-Type-Options": "nosniff",
+        # 같은 이름에 다른 내용이 들어가는 일이 없으므로(새 사진은 새 이름) 오래 캐시해도 된다.
+        "Cache-Control": "public, max-age=31536000, immutable",
+    }
+    if image_storage.is_supabase_enabled():
+        data = image_storage.read_file(filename)
+        if data is None:
+            raise ImageNotFoundError()
+        return Response(content=data, media_type="image/webp", headers=headers)
     path = image_storage.path_for(filename)
     if path is None or not path.is_file():
         raise ImageNotFoundError()
-    return FileResponse(
-        path,
-        media_type="image/webp",
-        headers={
-            "X-Content-Type-Options": "nosniff",
-            # 같은 이름에 다른 내용이 들어가는 일이 없으므로(새 사진은 새 이름) 오래 캐시해도 된다.
-            "Cache-Control": "public, max-age=31536000, immutable",
-        },
-    )
+    return FileResponse(path, media_type="image/webp", headers=headers)
