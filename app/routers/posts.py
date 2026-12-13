@@ -51,6 +51,7 @@ def list_posts(
 ) -> PostListResponse:
     posts, total = post_service.list_posts(db, page, size, search, viewer=current_user)
     items = wishlist_service.with_wishlist_flags(db, posts, current_user)
+    items = post_service.attach_distances(items, search.lat, search.lng)
     return PostListResponse(items=items, total=total, page=page, size=size)
 
 

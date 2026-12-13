@@ -14,6 +14,7 @@ from app.models.book_alert import MAX_ALERTS_PER_USER, AlertNotification, BookAl
 from app.models.campus_verification import CampusEmailVerification, UserCampusVerification
 from app.models.conversation import Conversation, ConversationUserState, Message, MessageImage
 from app.models.isbn_cache import IsbnCache
+from app.models.location import PostLocation, UserLocation
 from app.models.nickname_change import NicknameChange
 from app.models.oauth import OAuthAccount
 from app.models.oauth_exchange_code import OAuthExchangeCode
@@ -67,6 +68,8 @@ __all__ = [
     "PriceOfferStatus",
     "Conversation",
     "IsbnCache",
+    "PostLocation",
+    "UserLocation",
     "ConversationUserState",
     "Message",
     "MessageImage",

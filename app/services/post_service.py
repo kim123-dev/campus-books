@@ -19,14 +19,26 @@ from app.core.exceptions import (
     SoldPostNotEditableError,
     TooManyRequestsError,
 )
-from app.models import Conversation, Post, PostBump, PostDepartment, PostStatus, PostTag, PostTradeOption, User, Wishlist
-from app.schemas.post import PostCreate, PostDetailResponse, PostSearchParams, PostUpdate
+from app.models import (
+    Conversation,
+    Post,
+    PostBump,
+    PostDepartment,
+    PostLocation,
+    PostStatus,
+    PostTag,
+    PostTradeOption,
+    User,
+    Wishlist,
+)
+from app.schemas.post import PostCreate, PostDetailResponse, PostResponse, PostSearchParams, PostUpdate
 from app.schemas.review import MannerSummary
 from app.schemas.trade import PostBuyerResponse
 from app.services import (
     alert_service,
     block_service,
     image_storage,
+    location_service,
     pending_image_service,
     school_service,
     trade_service,
@@ -99,7 +111,7 @@ def create_post(db: Session, seller: User, data: PostCreate) -> Post:
     school_service.check_post_department(db, data.school_id, data.department_id)
     post = Post(
         seller_id=seller.id,
-        **data.model_dump(exclude={"image_ids", "school_id", "department_id", "tags", "trade_option"}),
+        **data.model_dump(exclude={"image_ids", "school_id", "department_id", "tags", "trade_option", "location"}),
     )
     db.add(post)
     moved: list[str] = []
@@ -109,6 +121,8 @@ def create_post(db: Session, seller: User, data: PostCreate) -> Post:
         moved = pending_image_service.attach(db, post.id, seller, data.image_ids, used_slots=set())
         school_service.set_post_school(db, post, data.school_id)
         school_service.set_post_department(db, post, data.department_id)
+        if data.location is not None:
+            location_service.set_post_location(db, post.id, data.location)
         for tag in data.tags:
             db.add(PostTag(post_id=post.id, tag=tag.value))
         if data.trade_option is not None:
@@ -184,6 +198,8 @@ def update_post(db: Session, post_id: int, user: User, data: PostUpdate) -> Post
     new_tags = changes.pop("tags", None)
     trade_option_sent = "trade_option" in changes
     new_trade_option = changes.pop("trade_option", None)
+    location_sent = "location" in changes
+    changes.pop("location", None)
     # 학교: 보내지 않으면 그대로, null이면 해제. 지금 학교를 그대로 보내면(비활성이 됐더라도) 바꾸지 않는다.
     school_changed = "school_id" in changes and changes["school_id"] != post.school_ref_id
     new_school_id = changes.pop("school_id", None)
@@ -217,6 +233,8 @@ def update_post(db: Session, post_id: int, user: User, data: PostUpdate) -> Post
             school_service.set_post_school(db, post, new_school_id)
         if dept_changed:
             school_service.set_post_department(db, post, new_dept_id)
+        if location_sent:
+            location_service.set_post_location(db, post.id, data.location)
         if tags_sent:
             db.execute(delete(PostTag).where(PostTag.post_id == post.id))
             for tag in new_tags or []:
@@ -341,6 +359,7 @@ def delete_post_rows(db: Session, post: Post) -> list[str]:
     # 찾는 교재 알림도 글이 없으면 의미가 없으므로 함께 지운다.
     alert_service.delete_for_post(db, post.id)
     school_service.delete_for_post(db, post.id)
+    db.execute(delete(PostLocation).where(PostLocation.post_id == post.id))
     image_names = [name for image in post.images for name in (image.filename, image.thumb_filename)]
     db.delete(post)  # 사진 행은 relationship cascade로 함께 지워진다.
     return image_names
@@ -361,7 +380,79 @@ def list_posts(
         # 하위 쿼리로 같은 SELECT 안에 넣어, 차단 목록을 따로 조회하는 쿼리가 늘지 않게 한다.
         conditions.append(Post.seller_id.not_in(block_service.blocked_ids_query(viewer.id)))
     sort = search.sort if search is not None else "latest"
+    has_geo = search is not None and search.lat is not None and search.lng is not None
+    if has_geo and (search.radius_km is not None or sort == "distance"):
+        return _list_posts_by_geo(db, page, size, conditions, search)
     return _paginate(db, page, size, *conditions, order_by=_order_by(sort))
+
+
+def _list_posts_by_geo(
+    db: Session,
+    page: int,
+    size: int,
+    conditions: list[ColumnElement[bool]],
+    search: PostSearchParams,
+) -> tuple[list[Post], int]:
+    """반경 필터 또는 가까운 순 정렬 시 사각 바운딩 박스로 1차 거른 뒤 Haversine 정밀 거리로 정렬·페이지네이션한다."""
+    assert search.lat is not None and search.lng is not None
+    geo_conditions = list(conditions)
+    if search.radius_km is not None:
+        min_lat, max_lat, min_lng, max_lng = location_service.bounding_box(
+            search.lat, search.lng, search.radius_km
+        )
+        geo_conditions.append(
+            Post.id.in_(
+                select(PostLocation.post_id).where(
+                    PostLocation.lat >= min_lat,
+                    PostLocation.lat <= max_lat,
+                    PostLocation.lng >= min_lng,
+                    PostLocation.lng <= max_lng,
+                )
+            )
+        )
+    stmt = (
+        select(Post)
+        .options(joinedload(Post.seller))
+        .where(*geo_conditions)
+        .order_by(*_order_by("latest" if search.sort == "distance" else search.sort))
+    )
+    candidates = list(db.scalars(stmt))
+    filtered: list[tuple[float, Post]] = []
+    for post in candidates:
+        if post.location_lat is not None and post.location_lng is not None:
+            dist = location_service.haversine_km(search.lat, search.lng, post.location_lat, post.location_lng)
+            if search.radius_km is not None and dist > search.radius_km:
+                continue
+            filtered.append((dist, post))
+        elif search.radius_km is None:
+            # 반경 제한 없이 가까운 순 정렬일 때는 위치 없는 글을 뒤로 보낸다.
+            filtered.append((float("inf"), post))
+
+    if search.sort == "distance":
+        filtered.sort(key=lambda pair: (pair[0], -pair[1].id))
+
+    total = len(filtered)
+    start = (page - 1) * size
+    page_items = [post for _, post in filtered[start : start + size]]
+    return page_items, total
+
+
+def attach_distances(
+    items: list[PostResponse],
+    lat: float | None,
+    lng: float | None,
+) -> list[PostResponse]:
+    """기준 좌표(lat/lng)가 주어지면 위치 정보가 있는 글에 직선 거리(km, 소수 첫째 자리)를 채운다."""
+    if lat is None or lng is None:
+        return items
+    result: list[PostResponse] = []
+    for item in items:
+        if item.location is not None:
+            dist = round(location_service.haversine_km(lat, lng, item.location.lat, item.location.lng), 1)
+            result.append(item.model_copy(update={"distance_km": dist}))
+        else:
+            result.append(item)
+    return result
 
 
 def list_posts_by_seller(

@@ -4,6 +4,13 @@ import { getDepartment, getMySchool, getSchool, listDepartments, listPosts, list
 import { renderHeader } from "../auth.js";
 import { t } from "../i18n.js";
 import { openIsbnScanner, searchTermFromBookTitle } from "../isbn-scanner.js";
+import {
+  loadSavedLocation,
+  loadSavedRadius,
+  openLocationModal,
+  storeSavedRadius,
+  syncUserLocation,
+} from "../location.js";
 import { autoTranslateElements } from "../translate.js";
 import { showInstallGuide } from "../pwa.js";
 import {
@@ -44,7 +51,8 @@ const FOLDED_KEYS = FILTER_KEYS.filter((key) => key !== "q");
 const SHOW_SOLD_KEY = "show_sold";
 // 정렬 기준(주소에는 기본 latest가 아닐 때만 sort=price_asc|price_desc). 필터 개수에는 세지 않는다.
 const SORT_KEY = "sort";
-const SORT_VALUES = new Set(["latest", "price_asc", "price_desc"]);
+const SORT_VALUES = new Set(["latest", "distance", "price_asc", "price_desc"]);
+const RADIUS_KEY = "radius_km";
 // "무료 나눔만" 빠른 토글(주소에는 켰을 때만 free=1). API에는 max_price=0으로 보낸다.
 const FREE_ONLY_KEY = "free";
 
@@ -52,6 +60,11 @@ const form = document.getElementById("filter-form");
 const filterError = document.getElementById("filter-error");
 const summary = document.getElementById("result-summary");
 const sortSelect = document.getElementById("sort-select");
+const locationPickerBtn = document.getElementById("location-picker-btn");
+const locationPickerLabel = document.getElementById("location-picker-label");
+const radiusPills = document.getElementById("radius-pills");
+let currentLocation = loadSavedLocation();
+let currentRadiusKm = loadSavedRadius();
 const emptyActions = document.getElementById("empty-actions");
 const mySchoolEmptyActions = document.getElementById("my-school-empty-actions");
 const showAllSchoolsBtn = document.getElementById("show-all-schools");
@@ -318,9 +331,88 @@ showAllSchoolsBtn?.addEventListener("click", () => {
 sortSelect?.addEventListener("change", () => {
   const next = { ...readUrl().filters };
   const val = sortSelect.value;
+  if (val === "distance" && !currentLocation) {
+    // 가까운 순을 골랐는데 내 동네가 없으면 바로 동네 설정 창을 연다.
+    openHomeLocationModal({ autoSortDistance: true });
+    return;
+  }
   if (SORT_VALUES.has(val) && val !== "latest") next[SORT_KEY] = val;
   else delete next[SORT_KEY];
   navigate(next, 1);
+});
+
+function renderLocationBar() {
+  if (!locationPickerLabel || !radiusPills) return;
+  if (currentLocation) {
+    locationPickerLabel.textContent = currentLocation.verified
+      ? `${currentLocation.region_name} ✓`
+      : currentLocation.region_name;
+    locationPickerBtn?.classList.add("is-active");
+    radiusPills.hidden = false;
+  } else {
+    locationPickerLabel.textContent = "내 동네 설정";
+    locationPickerBtn?.classList.remove("is-active");
+    radiusPills.hidden = true;
+  }
+  for (const btn of radiusPills.querySelectorAll(".radius-pill")) {
+    const val = btn.dataset.radius ? Number(btn.dataset.radius) : null;
+    btn.setAttribute("aria-pressed", String(val === currentRadiusKm));
+  }
+}
+
+function openHomeLocationModal({ autoSortDistance = false } = {}) {
+  mePromise.then((me) => {
+    openLocationModal({
+      current: currentLocation,
+      loggedIn: Boolean(me),
+      onSelect: (loc) => {
+        currentLocation = loc;
+        renderLocationBar();
+        const next = { ...readUrl().filters };
+        if (autoSortDistance) next[SORT_KEY] = "distance";
+        navigate(next, 1);
+      },
+      onClear: () => {
+        currentLocation = null;
+        currentRadiusKm = null;
+        renderLocationBar();
+        const next = { ...readUrl().filters };
+        delete next[RADIUS_KEY];
+        if (next[SORT_KEY] === "distance") delete next[SORT_KEY];
+        navigate(next, 1);
+      },
+    });
+  });
+}
+
+locationPickerBtn?.addEventListener("click", () => openHomeLocationModal());
+
+radiusPills?.addEventListener("click", (e) => {
+  const btn = e.target.closest(".radius-pill");
+  if (!btn || !currentLocation) return;
+  const val = btn.dataset.radius ? Number(btn.dataset.radius) : null;
+  currentRadiusKm = val;
+  storeSavedRadius(val);
+  renderLocationBar();
+  const next = { ...readUrl().filters };
+  if (val) next[RADIUS_KEY] = String(val);
+  else delete next[RADIUS_KEY];
+  navigate(next, 1);
+});
+
+renderLocationBar();
+mePromise.then((me) => {
+  if (!me) return;
+  syncUserLocation(true).then((synced) => {
+    const changed =
+      Boolean(synced) !== Boolean(currentLocation) ||
+      (synced && currentLocation && synced.region_name !== currentLocation.region_name);
+    if (synced) {
+      currentLocation = synced;
+      renderLocationBar();
+      if (changed) load();
+    }
+  });
 });
 
 onSaleOnlyToggle?.addEventListener("click", () => {
@@ -567,6 +659,11 @@ function readUrl() {
   }
   if (params.get(SHOW_SOLD_KEY) === "1") filters[SHOW_SOLD_KEY] = "1";
   if (params.get(FREE_ONLY_KEY) === "1") filters[FREE_ONLY_KEY] = "1";
+  const radius = params.get(RADIUS_KEY);
+  if (radius && ["2", "5", "10"].includes(radius)) {
+    filters[RADIUS_KEY] = radius;
+    currentRadiusKm = Number(radius);
+  }
   const sort = params.get(SORT_KEY);
   if (sort && SORT_VALUES.has(sort) && sort !== "latest") filters[SORT_KEY] = sort;
   // page는 서버가 검증한다. (0이나 문자이면 422 메시지를 보여준다)
@@ -612,11 +709,17 @@ function fillForm(filters) {
 
 // 화면 조건 → API 조건. 서버 기본은 판매 완료 포함이므로, 홈은 체크가 꺼져 있으면 include_sold=false를 보낸다.
 function toApiParams(filters) {
-  const { [SHOW_SOLD_KEY]: showSold, [FREE_ONLY_KEY]: freeOnly, ...rest } = filters;
+  const { [SHOW_SOLD_KEY]: showSold, [FREE_ONLY_KEY]: freeOnly, [RADIUS_KEY]: radiusFromUrl, ...rest } = filters;
   const params = { ...rest, include_sold: showSold === "1" ? "true" : "false" };
   if (freeOnly === "1") {
     delete params.min_price;
     params.max_price = "0";
+  }
+  if (currentLocation) {
+    params.lat = String(currentLocation.lat);
+    params.lng = String(currentLocation.lng);
+    const radius = radiusFromUrl ?? (currentRadiusKm ? String(currentRadiusKm) : null);
+    if (radius) params.radius_km = radius;
   }
   return params;
 }

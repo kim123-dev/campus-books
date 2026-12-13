@@ -308,6 +308,31 @@ export function listEmailBans(params) {
   return request("/admin/email-bans", { query: params });
 }
 
+/** 좌표(위도·경도)를 동네 이름으로 변환한다. */
+export function reverseGeocode(lat, lng) {
+  return request("/locations/reverse", { query: { lat, lng } });
+}
+
+/** 동네 이름으로 후보 위치(최대 8건)를 검색한다. */
+export function searchLocations(q) {
+  return request("/locations/search", { query: { q } });
+}
+
+/** 내 동네 조회 (미설정 시 null). */
+export function getMyLocation() {
+  return request("/users/me/location");
+}
+
+/** 내 동네 저장 또는 GPS 인증. data: {region_name, lat, lng, verified} */
+export function saveMyLocation(data) {
+  return request("/users/me/location", { method: "PUT", json: data });
+}
+
+/** 내 동네 해제. */
+export function deleteMyLocation() {
+  return request("/users/me/location", { method: "DELETE" });
+}
+
 /** 관리자: 재가입 차단 해제. data: {email, reason}. 성공하면 204(null) */
 export function unbanEmail(data) {
   return request("/admin/email-bans/unban", { method: "POST", json: data });

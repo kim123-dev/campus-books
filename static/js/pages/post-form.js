@@ -6,6 +6,7 @@ import { createPost, deletePendingImage, getMySchool, getPost, getPriceStats, li
 import { redirectToLogin, renderHeader } from "../auth.js";
 import { t } from "../i18n.js";
 import { openIsbnScanner } from "../isbn-scanner.js";
+import { loadSavedLocation, openLocationModal, syncUserLocation } from "../location.js";
 import { preparePhoto } from "../photo-resize.js";
 import { createAutocomplete } from "../school-picker.js";
 import { getToken } from "../token.js";
@@ -28,6 +29,57 @@ const HEIC_NAME = /\.hei[cf]$/i;
 const NO_PREVIEW_IMAGE = "/static/img/book-placeholder.svg";
 
 const isEdit = new URLSearchParams(window.location.search).has("id");
+const postLocationDisplay = document.getElementById("post-location-display");
+const postLocationText = document.getElementById("post-location-text");
+const postLocationClear = document.getElementById("post-location-clear");
+const postLocationPickBtn = document.getElementById("post-location-pick-btn");
+let selectedLocation = null;
+
+function renderPostLocation() {
+  if (!postLocationDisplay || !postLocationText) return;
+  if (selectedLocation) {
+    postLocationText.textContent = `📍 ${selectedLocation.region_name}`;
+    postLocationDisplay.hidden = false;
+  } else {
+    postLocationText.textContent = "";
+    postLocationDisplay.hidden = true;
+  }
+}
+
+postLocationClear?.addEventListener("click", () => {
+  selectedLocation = null;
+  renderPostLocation();
+});
+
+postLocationPickBtn?.addEventListener("click", () => {
+  openLocationModal({
+    current: selectedLocation,
+    loggedIn: true,
+    title: "거래 희망 동네 선택",
+    onSelect: (loc) => {
+      selectedLocation = { region_name: loc.region_name, lat: loc.lat, lng: loc.lng };
+      renderPostLocation();
+    },
+    onClear: () => {
+      selectedLocation = null;
+      renderPostLocation();
+    },
+  });
+});
+
+if (!isEdit) {
+  const localLoc = loadSavedLocation();
+  if (localLoc) {
+    selectedLocation = { region_name: localLoc.region_name, lat: localLoc.lat, lng: localLoc.lng };
+    renderPostLocation();
+  }
+  syncUserLocation(true).then((synced) => {
+    if (!selectedLocation && synced) {
+      selectedLocation = { region_name: synced.region_name, lat: synced.lat, lng: synced.lng };
+      renderPostLocation();
+    }
+  });
+}
 const postId = isEdit ? readPostIdFromUrl() : null;
 const submitLabel = isEdit ? t("form.save") : t("form.create");
 // 내 학교({id, name}, 없으면 null). 학교 칸을 미리 고르고, 비어 있을 때 안내를 띄우는 데 쓴다.
@@ -513,6 +565,10 @@ function fillForm(post) {
     if (meetPlaceInput) meetPlaceInput.value = "";
   }
   selectPostSchoolAndDepartment(post.school, post.department);
+  selectedLocation = post.location
+    ? { region_name: post.location.region_name, lat: post.location.lat, lng: post.location.lng }
+    : null;
+  renderPostLocation();
   form.elements.condition.value = post.condition;
   form.elements.price.value = String(post.price);
   setExistingPhotos(post.images);
@@ -749,6 +805,15 @@ function readPayload() {
     };
   } else if (isEdit) {
     payload.trade_option = null;
+  }
+  if (selectedLocation) {
+    payload.location = {
+      region_name: selectedLocation.region_name,
+      lat: Number(selectedLocation.lat),
+      lng: Number(selectedLocation.lng),
+    };
+  } else if (isEdit) {
+    payload.location = null;
   }
 
   const pendingIds = newPhotos.map((photo) => photo.pendingId);

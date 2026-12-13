@@ -47,6 +47,7 @@ from app.routers import (
     events,
     images,
     internal_backup,
+    locations,
     oauth,
     pending_images,
     posts,
@@ -129,6 +130,7 @@ app.include_router(oauth.router)
 app.include_router(events.router)
 app.include_router(price_offers.router)
 app.include_router(translate.router)
+app.include_router(locations.router)
 
 # multipart 본문에는 파일 말고도 경계 문자열·헤더가 붙으므로 그만큼 여유를 둔다.
 MAX_UPLOAD_REQUEST_BYTES = MAX_IMAGE_BYTES + 64 * 1024
@@ -229,7 +231,7 @@ async def add_security_headers(
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    response.headers.setdefault("Permissions-Policy", "camera=(self), microphone=(), geolocation=()")
+    response.headers.setdefault("Permissions-Policy", "camera=(self), microphone=(), geolocation=(self)")
     if get_settings().is_production:
         # up.railway.app은 공용 도메인이므로 includeSubDomains·preload 없이 max-age만 설정한다.
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")

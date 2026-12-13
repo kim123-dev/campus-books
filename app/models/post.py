@@ -6,6 +6,7 @@ from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.core.database import Base
+from app.models.location import PostLocation
 from app.models.post_image import PostImage
 from app.models.post_meta import PostBump, PostTag, PostTradeOption
 from app.models.school import Department, PostDepartment, PostSchool, School
@@ -147,3 +148,34 @@ class Post(Base):
         if self.department_ref_id is None:
             return None
         return {"id": self.department_ref_id, "name": self.department_ref_name}
+
+    # 글의 거래 희망 동네(post_locations, 글당 최대 1행). 스칼라 서브쿼리로 읽어 목록 쿼리 수를 늘리지 않는다.
+    location_region: Mapped[str | None] = column_property(
+        select(PostLocation.region_name)
+        .where(PostLocation.post_id == id)
+        .correlate_except(PostLocation)
+        .scalar_subquery()
+    )
+    location_lat: Mapped[float | None] = column_property(
+        select(PostLocation.lat)
+        .where(PostLocation.post_id == id)
+        .correlate_except(PostLocation)
+        .scalar_subquery()
+    )
+    location_lng: Mapped[float | None] = column_property(
+        select(PostLocation.lng)
+        .where(PostLocation.post_id == id)
+        .correlate_except(PostLocation)
+        .scalar_subquery()
+    )
+
+    @property
+    def location(self) -> dict | None:
+        """응답용 거래 희망 동네 {region_name, lat, lng}. 위치 없는 글이면 None."""
+        if self.location_region is None or self.location_lat is None or self.location_lng is None:
+            return None
+        return {
+            "region_name": self.location_region,
+            "lat": self.location_lat,
+            "lng": self.location_lng,
+        }

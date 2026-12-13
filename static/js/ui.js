@@ -356,6 +356,20 @@ export function renderPostCard(post, { action = null } = {}) {
               text: post.department ? `${post.school.name} · ${post.department.name}` : post.school.name,
             })
           : null,
+        // 거래 희망 동네(및 기준 좌표가 있으면 거리): 당근처럼 동네·거리 배지 표시
+        post.location
+          ? el("p", {
+              className: "post-card__location",
+              text:
+                typeof post.distance_km === "number"
+                  ? `📍 ${post.location.region_name} · ${
+                      post.distance_km < 1
+                        ? `${Math.max(50, Math.round((post.distance_km * 1000) / 50) * 50)}m`
+                        : `${post.distance_km.toFixed(1)}km`
+                    }`
+                  : `📍 ${post.location.region_name}`,
+            })
+          : null,
       ),
     ),
     action,

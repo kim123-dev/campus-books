@@ -35,6 +35,21 @@
     <main class="container">
       <h1 class="page-title" data-i18n="home.title">중고 교재 목록</h1>
 
+      <!-- 당근 스타일 내 동네 설정·GPS 인증 및 반경 필터 바 -->
+      <div id="location-bar" class="location-bar">
+        <button type="button" id="location-picker-btn" class="location-btn">
+          <span class="location-btn__icon" aria-hidden="true">📍</span>
+          <span id="location-picker-label" class="location-btn__label">내 동네 설정</span>
+          <span class="location-btn__caret" aria-hidden="true">▾</span>
+        </button>
+        <div id="radius-pills" class="radius-pills" role="group" aria-label="거리 반경 필터" hidden>
+          <button type="button" class="radius-pill" data-radius="" aria-pressed="true">전체</button>
+          <button type="button" class="radius-pill" data-radius="2" aria-pressed="false">2km</button>
+          <button type="button" class="radius-pill" data-radius="5" aria-pressed="false">5km</button>
+          <button type="button" class="radius-pill" data-radius="10" aria-pressed="false">10km</button>
+        </div>
+      </div>
+
       <form id="filter-form" class="card filter-form" novalidate>
         <div class="field field--wide filter-form__search">
           <label for="q" data-i18n="home.search_label">검색어</label>
@@ -215,6 +230,7 @@
         <p id="result-summary" class="result-summary visually-hidden" aria-live="polite" data-i18n="common.loading">불러오는 중…</p>
         <select id="sort-select" class="sort-select" aria-label="정렬" data-i18n-attr="aria-label:home.sort_aria">
           <option value="latest" data-i18n="home.sort_latest">최신순</option>
+          <option value="distance">가까운 순</option>
           <option value="price_asc" data-i18n="home.sort_price_asc">낮은 가격순</option>
           <option value="price_desc" data-i18n="home.sort_price_desc">높은 가격순</option>
         </select>

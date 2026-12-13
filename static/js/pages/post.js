@@ -162,6 +162,7 @@ function renderDetail(post) {
   // 학교·학과 이름은 번역하지 않는다.
   if (post.school) addInfo(t("term.school"), post.school.name);
   if (post.department) addInfo(t("term.department"), post.department.name);
+  if (post.location) addInfo("거래 동네", `📍 ${post.location.region_name}`);
   addInfo(t("field.condition"), CONDITION_LABELS[post.condition] ?? post.condition);
   if (Array.isArray(post.tags) && post.tags.length > 0) {
     addInfo(

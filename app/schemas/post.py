@@ -6,6 +6,7 @@ from fastapi import Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models import MAX_IMAGES_PER_POST, BookCondition, BookTag, PostStatus
+from app.schemas.location import LocationInput, LocationResponse
 from app.schemas.review import MannerSummary
 
 MAX_PRICE = 10_000_000
@@ -97,6 +98,7 @@ class PostCreate(BaseModel):
     )
     tags: list[BookTag] = Field(default_factory=list, max_length=10, description="교재 상태 체크 태그")
     trade_option: TradeOptionSchema | None = Field(default=None, description="거래 방식·희망 장소 (선택)")
+    location: LocationInput | None = Field(default=None, description="거래 희망 동네·좌표 (선택)")
 
     @field_validator("tags")
     @classmethod
@@ -148,6 +150,7 @@ class PostUpdate(BaseModel):
     )
     tags: list[BookTag] | None = Field(default=None, max_length=10, description="교재 상태 체크 태그(보내면 전체 교체)")
     trade_option: TradeOptionSchema | None = Field(default=None, description="거래 방식·희망 장소(null이면 초기화)")
+    location: LocationInput | None = Field(default=None, description="거래 희망 동네·좌표(null이면 해제)")
 
     @field_validator("tags")
     @classmethod
@@ -218,13 +221,16 @@ class PostSearchParams(BaseModel):
     )
     sort: str = Field(
         default="latest",
-        description="정렬 기준: latest(최신순), price_asc(낮은 가격순, 무료 나눔은 유료 글 뒤), price_desc(높은 가격순)",
+        description="정렬 기준: latest(최신순), price_asc(낮은 가격순), price_desc(높은 가격순), distance(가까운 순)",
     )
+    lat: float | None = Field(default=None, ge=-90.0, le=90.0, description="기준 위도 (거리 표시·반경 필터용)")
+    lng: float | None = Field(default=None, ge=-180.0, le=180.0, description="기준 경도 (거리 표시·반경 필터용)")
+    radius_km: float | None = Field(default=None, gt=0.0, le=50.0, description="반경 필터(km, lat/lng와 함께 사용)")
 
     @field_validator("sort", mode="before")
     @classmethod
     def normalize_sort(cls, value: Any) -> str:
-        if isinstance(value, str) and value in {"latest", "price_asc", "price_desc"}:
+        if isinstance(value, str) and value in {"latest", "price_asc", "price_desc", "distance"}:
             return value
         return "latest"
 
@@ -326,6 +332,10 @@ class PostResponse(BaseModel):
     school: SchoolBrief | None = None
     # 글의 학과. 학과 없이 쓴 글(기존 글 포함)은 null.
     department: DepartmentBrief | None = None
+    # 거래 희망 동네·좌표. 위치 없이 쓴 글은 null.
+    location: LocationResponse | None = None
+    # 목록 조회 시 기준 좌표(lat/lng)를 함께 보냈을 때 계산되는 직선 거리(km).
+    distance_km: float | None = None
     # 마지막 끌올 시각(끌올한 적 없으면 null)과 누적 끌올 횟수.
     bumped_at: datetime | None = None
     bump_count: int = 0
