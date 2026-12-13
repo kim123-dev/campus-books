@@ -3,6 +3,15 @@
 /// 19900 → "19,900원", 0 → "무료 나눔"
 String formatPrice(int price) => price == 0 ? '무료 나눔' : '${formatNumber(price)}원';
 
+/// 거리(km)를 보기 좋게 포맷한다 (예: 0.3 → "300m", 2.4 → "2.4km").
+String formatDistanceKm(double km) {
+  if (km < 1) {
+    final meters = ((km * 1000) / 50).round() * 50;
+    return '${meters < 50 ? 50 : meters}m';
+  }
+  return '${km.toStringAsFixed(1)}km';
+}
+
 String formatNumber(int value) {
   final digits = value.abs().toString();
   final buffer = StringBuffer(value < 0 ? '-' : '');

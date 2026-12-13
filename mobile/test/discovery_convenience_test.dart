@@ -182,4 +182,61 @@ void main() {
     expect(find.text('운영체제 10판 깨끗함'), findsOneWidget);
     expect(find.text('16,000원'), findsOneWidget);
   });
+
+  testWidgets('홈에서 내 동네를 설정하고 2km 반경 필터와 거리 배지를 확인할 수 있다', (tester) async {
+    final queries = <Map<String, dynamic>>[];
+    final api = FakeApi({
+      '/locations/search': (_) => jsonBody(200, {
+            'items': [
+              {'region_name': '관악구 봉천동', 'lat': 37.4812, 'lng': 126.9527},
+            ],
+          }),
+      '/posts': (options) {
+        queries.add(Map<String, dynamic>.from(options.queryParameters));
+        return jsonBody(200, {
+          'items': [
+            {
+              'id': 31,
+              'title': '선형대수학 교재',
+              'book_title': '선형대수학',
+              'course_name': '선형대수학',
+              'condition': 'GOOD',
+              'price': 14000,
+              'status': 'ON_SALE',
+              'seller': {'id': 2, 'nickname': '판매자'},
+              'thumbnail_url': null,
+              'location': {'region_name': '관악구 봉천동', 'lat': 37.4865, 'lng': 126.958},
+              'distance_km': 0.8,
+              'created_at': '2026-12-01T10:00:00',
+            },
+          ],
+          'total': 1,
+          'page': 1,
+          'size': 20,
+        });
+      },
+    });
+
+    await tester.pumpWidget(appWith(api, const HomeScreen()));
+    await settle(tester);
+
+    // 내 동네 설정 버튼 클릭 -> 동네 검색 후 선택
+    await tester.tap(find.byKey(const Key('home-location-btn')));
+    await settle(tester);
+    await tester.enterText(find.byKey(const Key('location-search-input')), '봉천동');
+    await tester.tap(find.byKey(const Key('location-search-submit')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('location-result-0')));
+    await settle(tester);
+
+    expect(find.text('관악구 봉천동'), findsOneWidget);
+    expect(find.text('📍 관악구 봉천동 · 800m'), findsOneWidget);
+    expect(queries.last['lat'], 37.4812);
+    expect(queries.last['lng'], 126.9527);
+
+    // 2km 반경 필터 클릭
+    await tester.tap(find.byKey(const Key('radius-chip-2')));
+    await settle(tester);
+    expect(queries.last['radius_km'], 2.0);
+  });
 }

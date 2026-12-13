@@ -312,6 +312,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       if (post.courseName != null) ('과목', post.courseName!),
       ('책 상태', conditionLabels[post.condition] ?? post.condition),
       if (post.schoolName != null) ('학교', post.schoolName!),
+      if (post.location != null) ('거래 동네', '📍 ${post.location!.regionName}'),
       ('올린 시간', formatPostedAt(post.createdAt)),
     ];
     return ListView(

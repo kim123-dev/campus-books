@@ -10,7 +10,9 @@ import '../posts/post_card.dart';
 import '../posts/post_events.dart';
 import '../posts/post_feed.dart';
 import '../posts/post_format.dart';
+import '../posts/post_models.dart';
 import '../providers.dart';
+import '../widgets/location_sheet.dart';
 import '../widgets/skeletons.dart';
 import '../widgets/state_views.dart';
 import 'barcode_scanner_screen.dart';
@@ -31,6 +33,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _scroll = ScrollController();
   int? _mySchoolId;
   String? _myDepartmentName;
+  PostLocation? _myLocation;
+  double? _radiusKm;
 
   @override
   void initState() {
@@ -43,12 +47,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // 다른 화면에서 글을 쓰거나 바꾸거나 지우면 목록에 바로 반영한다.
     _events = ref.read(postEventsProvider)..addListener(_onPostEvent);
     _loadMySchool();
+    _loadMyLocation();
   }
 
   void _onSessionChanged() {
     if (!mounted) return;
     if (_session.signedIn) {
       _loadMySchool();
+      _loadMyLocation();
       ref.read(alertUnreadCountProvider).refresh();
     } else {
       setState(() {
@@ -75,6 +81,84 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     } catch (_) {
       // 학교·학과 조회 실패는 퀵 칩만 숨기고 무시
     }
+  }
+
+  /// 저장된 내 동네(로컬·서버)와 반경 설정을 불러와 목록 쿼리에 반영한다.
+  Future<void> _loadMyLocation() async {
+    final storedLoc = await _prefs.loadLocation();
+    final storedRadius = await _prefs.loadRadiusKm();
+    PostLocation? loc = storedLoc != null ? PostLocation.fromJson(storedLoc) : null;
+    if (_session.signedIn) {
+      final serverLoc = await ref.read(postApiProvider).myLocation();
+      if (serverLoc != null) {
+        loc = serverLoc;
+        await _prefs.saveLocation({...serverLoc.toJson(), 'verified': serverLoc.verified});
+      }
+    }
+    if (!mounted || loc == null) return;
+    setState(() {
+      _myLocation = loc;
+      _radiusKm = storedRadius;
+    });
+    _feed.setQuery(_feed.query.copyWith(
+      lat: loc.lat,
+      lng: loc.lng,
+      radiusKm: storedRadius,
+      clearRadius: storedRadius == null,
+    ));
+  }
+
+  Future<void> _openLocationSheet() async {
+    final api = ref.read(postApiProvider);
+    final picked = await showLocationPickerSheet(context, api: api, current: _myLocation);
+    if (picked == null || !mounted) return;
+    if (picked.cleared) {
+      if (_session.signedIn) await api.clearMyLocation();
+      await _prefs.saveLocation(null);
+      await _prefs.saveRadiusKm(null);
+      if (!mounted) return;
+      setState(() {
+        _myLocation = null;
+        _radiusKm = null;
+      });
+      _feed.setQuery(_feed.query.copyWith(
+        clearCoords: true,
+        clearRadius: true,
+        clearSort: _feed.query.sort == 'distance',
+      ));
+      return;
+    }
+    final loc = picked.location;
+    if (loc == null) return;
+    PostLocation saved = loc;
+    if (_session.signedIn) {
+      try {
+        saved = await api.saveMyLocation(loc, verified: false);
+      } catch (_) {
+        // 서버 저장 실패 시에도 로컬로 즉시 반영
+      }
+    }
+    await _prefs.saveLocation({...saved.toJson(), 'verified': saved.verified});
+    if (!mounted) return;
+    setState(() => _myLocation = saved);
+    _feed.setQuery(_feed.query.copyWith(
+      lat: saved.lat,
+      lng: saved.lng,
+      radiusKm: _radiusKm,
+      clearRadius: _radiusKm == null,
+    ));
+  }
+
+  void _selectRadius(double? km) {
+    if (_myLocation == null) return;
+    setState(() => _radiusKm = km);
+    _prefs.saveRadiusKm(km);
+    _feed.setQuery(_feed.query.copyWith(
+      lat: _myLocation!.lat,
+      lng: _myLocation!.lng,
+      radiusKm: km,
+      clearRadius: km == null,
+    ));
   }
 
   Future<void> _scanBarcodeToSearch() async {
@@ -416,6 +500,47 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           children: [
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
+              child: Row(
+                children: [
+                  ActionChip(
+                    key: const Key('home-location-btn'),
+                    avatar: Icon(
+                      Icons.location_on_outlined,
+                      size: 16,
+                      color: _myLocation != null ? cs.primary : cs.onSurfaceVariant,
+                    ),
+                    label: Text(
+                      _myLocation != null
+                          ? (_myLocation!.verified ? '${_myLocation!.regionName} ✓' : _myLocation!.regionName)
+                          : '내 동네 설정',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: _myLocation != null ? cs.primary : null,
+                      ),
+                    ),
+                    side: _myLocation != null ? BorderSide(color: cs.primary) : null,
+                    backgroundColor: _myLocation != null ? cs.primaryContainer.withValues(alpha: 0.45) : null,
+                    onPressed: _openLocationSheet,
+                  ),
+                  if (_myLocation != null) ...[
+                    const SizedBox(width: 6),
+                    for (final km in <double?>[null, 2, 5, 10]) ...[
+                      ChoiceChip(
+                        key: Key('radius-chip-${km?.toInt() ?? 'all'}'),
+                        label: Text(km == null ? '전체' : '${km.toInt()}km'),
+                        selected: _radiusKm == km,
+                        visualDensity: VisualDensity.compact,
+                        onSelected: (_) => _selectRadius(km),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                  ],
+                ],
+              ),
+            ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
               child: Row(
                 children: [
@@ -617,6 +742,7 @@ class _FilterSheetState extends State<_FilterSheet> {
               decoration: const InputDecoration(labelText: '정렬', isDense: true),
               items: const [
                 DropdownMenuItem(value: 'latest', child: Text('최신순')),
+                DropdownMenuItem(value: 'distance', child: Text('가까운 순')),
                 DropdownMenuItem(value: 'price_asc', child: Text('낮은 가격순')),
                 DropdownMenuItem(value: 'price_desc', child: Text('높은 가격순')),
               ],

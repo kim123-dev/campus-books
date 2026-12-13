@@ -1,3 +1,31 @@
+/// 판매글·사용자의 거래 희망 동네·좌표 정보.
+class PostLocation {
+  const PostLocation({
+    required this.regionName,
+    required this.lat,
+    required this.lng,
+    this.verified = false,
+  });
+
+  final String regionName;
+  final double lat;
+  final double lng;
+  final bool verified;
+
+  factory PostLocation.fromJson(Map<String, dynamic> json) => PostLocation(
+        regionName: json['region_name'] as String,
+        lat: (json['lat'] as num).toDouble(),
+        lng: (json['lng'] as num).toDouble(),
+        verified: (json['verified'] as bool?) ?? false,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'region_name': regionName,
+        'lat': lat,
+        'lng': lng,
+      };
+}
+
 /// 판매글 목록·상세 응답 (app/schemas/post.py의 PostResponse, PostDetailResponse)
 class PostSummary {
   const PostSummary({
@@ -14,6 +42,8 @@ class PostSummary {
     required this.thumbnailUrl,
     this.schoolId,
     required this.schoolName,
+    this.location,
+    this.distanceKm,
     required this.createdAt,
     this.bumpedAt,
     this.isWishlisted = false,
@@ -34,6 +64,8 @@ class PostSummary {
   final String? thumbnailUrl;
   final int? schoolId;
   final String? schoolName;
+  final PostLocation? location;
+  final double? distanceKm;
   final DateTime createdAt;
   final DateTime? bumpedAt;
   final bool isWishlisted;
@@ -41,6 +73,7 @@ class PostSummary {
   factory PostSummary.fromJson(Map<String, dynamic> json) {
     final seller = json['seller'] as Map<String, dynamic>;
     final school = json['school'] as Map<String, dynamic>?;
+    final loc = json['location'] as Map<String, dynamic>?;
     return PostSummary(
       id: json['id'] as int,
       title: json['title'] as String,
@@ -55,6 +88,8 @@ class PostSummary {
       thumbnailUrl: json['thumbnail_url'] as String?,
       schoolId: school?['id'] as int?,
       schoolName: school?['name'] as String?,
+      location: loc == null ? null : PostLocation.fromJson(loc),
+      distanceKm: (json['distance_km'] as num?)?.toDouble(),
       createdAt: parseServerTime(json['created_at'] as String),
       bumpedAt: json['bumped_at'] == null ? null : parseServerTime(json['bumped_at'] as String),
       isWishlisted: (json['is_wishlisted'] as bool?) ?? false,
@@ -86,6 +121,8 @@ class PostDetail extends PostSummary {
     required super.thumbnailUrl,
     super.schoolId,
     required super.schoolName,
+    super.location,
+    super.distanceKm,
     required super.createdAt,
     super.bumpedAt,
     super.isWishlisted,
@@ -111,6 +148,8 @@ class PostDetail extends PostSummary {
         thumbnailUrl: s.thumbnailUrl,
         schoolId: s.schoolId,
         schoolName: s.schoolName,
+        location: s.location,
+        distanceKm: s.distanceKm,
         createdAt: s.createdAt,
         bumpedAt: s.bumpedAt,
         isWishlisted: s.isWishlisted,
@@ -134,6 +173,8 @@ class PostDetail extends PostSummary {
         thumbnailUrl: thumbnailUrl,
         schoolId: schoolId,
         schoolName: schoolName,
+        location: location,
+        distanceKm: distanceKm,
         createdAt: createdAt,
         bumpedAt: bumpedAt,
         isWishlisted: wishlisted,
@@ -157,6 +198,8 @@ class PostDetail extends PostSummary {
       thumbnailUrl: s.thumbnailUrl,
       schoolId: s.schoolId,
       schoolName: s.schoolName,
+      location: s.location,
+      distanceKm: s.distanceKm,
       createdAt: s.createdAt,
       bumpedAt: s.bumpedAt,
       isWishlisted: s.isWishlisted,

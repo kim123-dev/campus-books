@@ -1,4 +1,5 @@
 import 'post_format.dart';
+import 'post_models.dart';
 
 /// 판매글 입력 규칙. 서버(app/schemas/post.py의 PostCreate·PostUpdate)·웹(post-form.html)과 같은 값.
 /// 보내기 전에 빠르게 알려주는 용도이고, 최종 검사는 서버가 한다(서버 문구가 오면 그대로 보여준다).
@@ -19,6 +20,7 @@ class PostFormValues {
     this.price = '',
     this.description = '',
     this.schoolId,
+    this.location,
   });
 
   final String title;
@@ -32,6 +34,7 @@ class PostFormValues {
   final String price;
   final String description;
   final int? schoolId;
+  final PostLocation? location;
 
   /// POST /posts 본문(사진 번호 제외). 서버처럼 앞뒤 공백은 빼고, 빈 선택 항목은 보내지 않는다(null).
   Map<String, dynamic> toJson() => {
@@ -42,6 +45,7 @@ class PostFormValues {
         'price': int.parse(price.trim()),
         'description': description.trim().isEmpty ? null : description,
         if (schoolId != null) 'school_id': schoolId,
+        if (location != null) 'location': location!.toJson(),
       };
 }
 

@@ -208,4 +208,40 @@ class LocalPrefs extends ChangeNotifier {
   Future<void> clearDraft() async {
     await _store.delete(_draftKey);
   }
+
+  static const _locationKey = 'campus_books_location_v1';
+  static const _radiusKey = 'campus_books_radius_km_v1';
+
+  Future<Map<String, dynamic>?> loadLocation() async {
+    final raw = await _store.read(_locationKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return (jsonDecode(raw) as Map).cast<String, dynamic>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveLocation(Map<String, dynamic>? loc) async {
+    if (loc == null) {
+      await _store.delete(_locationKey);
+    } else {
+      await _store.write(_locationKey, jsonEncode(loc));
+    }
+  }
+
+  Future<double?> loadRadiusKm() async {
+    final raw = await _store.read(_radiusKey);
+    if (raw == null || raw.isEmpty) return null;
+    final parsed = double.tryParse(raw);
+    return (parsed == 2 || parsed == 5 || parsed == 10) ? parsed : null;
+  }
+
+  Future<void> saveRadiusKm(double? radiusKm) async {
+    if (radiusKm == null) {
+      await _store.delete(_radiusKey);
+    } else {
+      await _store.write(_radiusKey, radiusKm.toStringAsFixed(0));
+    }
+  }
 }

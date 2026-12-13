@@ -128,4 +128,5 @@ PostFormValues initialValuesOf(PostDetail post) => PostFormValues(
       price: '${post.price}',
       description: post.description ?? '',
       schoolId: post.schoolId,
+      location: post.location,
     );

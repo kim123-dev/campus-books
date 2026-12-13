@@ -16,6 +16,9 @@ class PostQuery {
     this.sort,
     this.schoolId,
     this.departmentName,
+    this.lat,
+    this.lng,
+    this.radiusKm,
   });
 
   final String q;
@@ -29,6 +32,9 @@ class PostQuery {
   final String? sort;
   final int? schoolId;
   final String? departmentName;
+  final double? lat;
+  final double? lng;
+  final double? radiusKm;
 
   bool get hasAdvancedFilters =>
       (status != null && status!.isNotEmpty) ||
@@ -56,6 +62,11 @@ class PostQuery {
     bool clearSchoolId = false,
     String? departmentName,
     bool clearDepartmentName = false,
+    double? lat,
+    double? lng,
+    bool clearCoords = false,
+    double? radiusKm,
+    bool clearRadius = false,
   }) =>
       PostQuery(
         q: q ?? this.q,
@@ -67,6 +78,9 @@ class PostQuery {
         sort: clearSort ? null : (sort ?? this.sort),
         schoolId: clearSchoolId ? null : (schoolId ?? this.schoolId),
         departmentName: clearDepartmentName ? null : (departmentName ?? this.departmentName),
+        lat: clearCoords ? null : (lat ?? this.lat),
+        lng: clearCoords ? null : (lng ?? this.lng),
+        radiusKm: clearRadius ? null : (radiusKm ?? this.radiusKm),
       );
 }
 
@@ -88,6 +102,11 @@ class PostApi {
       if (query.departmentName != null && query.departmentName!.trim().isNotEmpty)
         'department_name': query.departmentName!.trim(),
       if (query.sort != null && query.sort!.isNotEmpty) 'sort': query.sort,
+      if (query.lat != null && query.lng != null) ...{
+        'lat': query.lat,
+        'lng': query.lng,
+        if (query.radiusKm != null) 'radius_km': query.radiusKm,
+      },
       'page': page,
       'size': postPageSize,
     });
@@ -223,6 +242,49 @@ class PostApi {
       ];
     } catch (_) {
       return const [];
+    }
+  }
+
+  /// GET /locations/search?q=. 동네 이름으로 위치 후보 목록(최대 8건)을 검색한다.
+  Future<List<PostLocation>> searchLocations(String q) async {
+    final trimmed = q.trim();
+    if (trimmed.isEmpty) return const [];
+    final response = await dio.get<dynamic>('/locations/search', queryParameters: {'q': trimmed});
+    final list = ((response.data as Map)['items'] as List?) ?? const [];
+    return [for (final item in list.cast<Map<String, dynamic>>()) PostLocation.fromJson(item)];
+  }
+
+  /// GET /users/me/location. 로그인 사용자의 저장된 내 동네(없으면 null).
+  Future<PostLocation?> myLocation() async {
+    try {
+      final response = await dio.get<dynamic>('/users/me/location');
+      if (response.data == null) return null;
+      return PostLocation.fromJson((response.data as Map).cast<String, dynamic>());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// PUT /users/me/location. 내 동네 저장 또는 GPS 인증.
+  Future<PostLocation> saveMyLocation(PostLocation loc, {bool verified = false}) async {
+    final response = await dio.put<dynamic>(
+      '/users/me/location',
+      data: {
+        'region_name': loc.regionName,
+        'lat': loc.lat,
+        'lng': loc.lng,
+        'verified': verified,
+      },
+    );
+    return PostLocation.fromJson((response.data as Map).cast<String, dynamic>());
+  }
+
+  /// DELETE /users/me/location. 내 동네 해제.
+  Future<void> clearMyLocation() async {
+    try {
+      await dio.delete<dynamic>('/users/me/location');
+    } catch (_) {
+      // 비로그인 또는 일시 오류는 무시
     }
   }
 

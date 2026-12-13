@@ -10,6 +10,7 @@ import '../auth/auth_service.dart';
 import '../photos/photo_list.dart';
 import '../providers.dart';
 import '../screens/barcode_scanner_screen.dart';
+import '../widgets/location_sheet.dart';
 import 'post_format.dart';
 import 'post_models.dart';
 import 'post_rules.dart';
@@ -72,6 +73,7 @@ class PostFormState extends ConsumerState<PostForm> {
   late int? _schoolId = widget.initial.schoolId;
   // 바뀌었는지 비교할 학교 기준값. 내 학교를 미리 고른 것은 사용자가 바꾼 것이 아니다.
   late int? _baselineSchoolId = widget.initial.schoolId;
+  late PostLocation? _location = widget.initial.location;
   late final PhotoList _photos = PhotoList(ref.read(photoServiceProvider), existing: widget.existingImages);
 
   List<School> _schools = const [];
@@ -112,6 +114,7 @@ class PostFormState extends ConsumerState<PostForm> {
         price: _price.text,
         description: _description.text,
         schoolId: _schoolId,
+        location: _location,
       );
 
   @override
@@ -124,6 +127,7 @@ class PostFormState extends ConsumerState<PostForm> {
     _bookTitle.addListener(_schedulePriceStats);
     _loadSchools();
     _restoreLostPhotos();
+    _loadInitialLocation();
     if (widget.resetAfterSubmit) _loadDraft();
     if (_bookTitle.text.trim().length >= 2) _schedulePriceStats();
   }
@@ -292,6 +296,28 @@ class PostFormState extends ConsumerState<PostForm> {
       ),
     );
     if (source != null) await _pick(source);
+  }
+
+  Future<void> _loadInitialLocation() async {
+    if (!widget.preselectMySchool || _location != null) return;
+    final stored = await ref.read(localPrefsProvider).loadLocation();
+    if (!mounted || _location != null) return;
+    if (stored != null) {
+      setState(() => _location = PostLocation.fromJson(stored));
+    }
+  }
+
+  Future<void> _pickLocation() async {
+    final picked = await showLocationPickerSheet(
+      context,
+      api: ref.read(postApiProvider),
+      current: _location,
+      title: '거래 희망 동네 선택',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _location = picked.cleared ? null : picked.location;
+    });
   }
 
   Future<void> _submit() async {
@@ -555,6 +581,33 @@ class PostFormState extends ConsumerState<PostForm> {
                     DropdownMenuItem<int?>(value: _schoolId, child: Text('현재 학교 (#$_schoolId)')),
                 ],
                 onChanged: _submitting ? null : (value) => setState(() => _schoolId = value),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const Key('form-location-btn'),
+                      onPressed: _submitting ? null : _pickLocation,
+                      icon: const Icon(Icons.location_on_outlined, size: 18),
+                      label: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          _location != null ? '거래 동네: ${_location!.regionName}' : '거래 희망 동네 설정 (선택)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (_location != null)
+                    IconButton(
+                      key: const Key('form-location-clear'),
+                      tooltip: '동네 해제',
+                      onPressed: _submitting ? null : () => setState(() => _location = null),
+                      icon: const Icon(Icons.close, size: 18),
+                    ),
+                ],
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(

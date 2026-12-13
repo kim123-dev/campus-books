@@ -99,6 +99,20 @@ class PostCard extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (post.location != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          post.distanceKm != null
+                              ? '📍 ${post.location!.regionName} · ${formatDistanceKm(post.distanceKm!)}'
+                              : '📍 ${post.location!.regionName}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: cs.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
