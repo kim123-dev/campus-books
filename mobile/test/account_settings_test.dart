@@ -120,4 +120,44 @@ void main() {
     expect(api.sent('/users/me/withdraw').length, 1);
     expect(session.signedIn, isFalse);
   });
+
+  testWidgets('OAuth 사용자는 비밀번호 변경·보안 질문이 숨겨지고, 로그아웃은 확인 후 실행된다', (tester) async {
+    final session = Session(signedIn: true);
+    final api = FakeApi({
+      '/users/me': (_) => jsonBody(200, {
+            'id': 1,
+            'email': 'oauth@gmail.com',
+            'nickname': '소셜유저',
+            'role': 'USER',
+            'campus_verified': false,
+            'campus_verification_enabled': true,
+            'oauth_providers': ['google'],
+          }),
+      '/users/me/posts': (_) => jsonBody(200, {'items': [], 'total': 0, 'page': 1, 'size': 20}),
+      '/users/me/school': (_) => jsonBody(200, {'school': null}),
+      '/auth/logout': (_) => jsonBody(204, {}),
+    });
+
+    await tester.pumpWidget(appWith(
+      api,
+      const MeScreen(),
+      session: session,
+      storage: MemoryTokenStorage(const TokenPair(accessToken: 'a', refreshToken: 'r')),
+    ));
+    await settle(tester);
+
+    expect(find.byKey(const Key('edit-password-btn')), findsNothing);
+    expect(find.byKey(const Key('edit-question-btn')), findsNothing);
+
+    // 로그아웃 버튼 -> 확인 다이얼로그 표시(아직 로그아웃 안 됨)
+    await tester.tap(find.byKey(const Key('me-logout-btn')));
+    await settle(tester);
+    expect(find.text('정말 로그아웃하시겠습니까?'), findsOneWidget);
+    expect(session.signedIn, isTrue);
+
+    // 확인 버튼 클릭 시 로그아웃 완료
+    await tester.tap(find.byKey(const Key('confirm-logout-btn')));
+    await settle(tester);
+    expect(session.signedIn, isFalse);
+  });
 }

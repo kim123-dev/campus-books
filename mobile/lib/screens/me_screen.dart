@@ -142,6 +142,32 @@ class _MeScreenState extends ConsumerState<MeScreen> {
     }
   }
 
+  /// 실수로 로그아웃 버튼을 눌러 세션이 끊기는 일을 막기 위해 확인 창을 먼저 띄운다.
+  Future<void> _confirmLogout(AppLang lang) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr(lang, 'me.logout')),
+        content: Text(tr(lang, 'me.logout_confirm_body')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(tr(lang, 'me.cancel')),
+          ),
+          FilledButton(
+            key: const Key('confirm-logout-btn'),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(tr(lang, 'me.logout')),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && mounted) {
+      await ref.read(authServiceProvider).logout();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final localeCtrl = ref.watch(localeProvider);
@@ -166,7 +192,12 @@ class _MeScreenState extends ConsumerState<MeScreen> {
             ],
           ),
           actions: [
-            TextButton(onPressed: () => ref.read(authServiceProvider).logout(), child: Text(tr(lang, 'me.logout'))),
+            TextButton(
+              key: const Key('me-logout-btn'),
+              style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+              onPressed: () => _confirmLogout(lang),
+              child: Text(tr(lang, 'me.logout')),
+            ),
           ],
         ),
         body: RefreshIndicator(
@@ -313,6 +344,8 @@ class _MeScreenState extends ConsumerState<MeScreen> {
   Widget _accountSectionCards(Map<String, dynamic> me, AppLang lang) {
     final verified = me['campus_verified'] == true;
     final verifyEnabled = me['campus_verification_enabled'] != false;
+    final oauthProviders = (me['oauth_providers'] as List?) ?? const [];
+    final isOAuthUser = oauthProviders.isNotEmpty;
     final cs = Theme.of(context).colorScheme;
 
     Widget navCard({required Key key, required String title, required VoidCallback onTap, bool highlight = false}) {
@@ -407,18 +440,20 @@ class _MeScreenState extends ConsumerState<MeScreen> {
                         icon: const Icon(Icons.school_outlined, size: 16),
                         label: Text(tr(lang, 'me.edit_school')),
                       ),
-                      OutlinedButton.icon(
-                        key: const Key('edit-password-btn'),
-                        onPressed: _openPasswordDialog,
-                        icon: const Icon(Icons.lock_outline, size: 16),
-                        label: Text(tr(lang, 'me.edit_password')),
-                      ),
-                      OutlinedButton.icon(
-                        key: const Key('edit-question-btn'),
-                        onPressed: _openSecurityQuestionDialog,
-                        icon: const Icon(Icons.help_outline, size: 16),
-                        label: Text(tr(lang, 'me.edit_question')),
-                      ),
+                      if (!isOAuthUser)
+                        OutlinedButton.icon(
+                          key: const Key('edit-password-btn'),
+                          onPressed: _openPasswordDialog,
+                          icon: const Icon(Icons.lock_outline, size: 16),
+                          label: Text(tr(lang, 'me.edit_password')),
+                        ),
+                      if (!isOAuthUser)
+                        OutlinedButton.icon(
+                          key: const Key('edit-question-btn'),
+                          onPressed: _openSecurityQuestionDialog,
+                          icon: const Icon(Icons.help_outline, size: 16),
+                          label: Text(tr(lang, 'me.edit_question')),
+                        ),
                       TextButton(
                         key: const Key('withdraw-btn'),
                         onPressed: _openWithdrawDialog,

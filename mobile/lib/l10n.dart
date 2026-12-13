@@ -85,6 +85,8 @@ const _ko = <String, String>{
   // 내 정보
   'me.title': '내 정보',
   'me.logout': '로그아웃',
+  'me.logout_confirm_body': '정말 로그아웃하시겠습니까?',
+  'me.cancel': '취소',
   'me.theme': '화면 테마',
   'me.theme_system': '시스템',
   'me.theme_light': '라이트',
@@ -161,6 +163,8 @@ const _en = <String, String>{
   // Me
   'me.title': 'My Page',
   'me.logout': 'Log out',
+  'me.logout_confirm_body': 'Are you sure you want to log out?',
+  'me.cancel': 'Cancel',
   'me.theme': 'Theme',
   'me.theme_system': 'System',
   'me.theme_light': 'Light',
@@ -237,6 +241,8 @@ const _zh = <String, String>{
   // 我的
   'me.title': '我的信息',
   'me.logout': '退出登录',
+  'me.logout_confirm_body': '确定要退出登录吗？',
+  'me.cancel': '取消',
   'me.theme': '主题模式',
   'me.theme_system': '跟随系统',
   'me.theme_light': '浅色',
