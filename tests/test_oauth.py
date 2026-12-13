@@ -73,7 +73,9 @@ def test_google_callback_creates_user_and_reuses_on_return(
         )
 
     monkeypatch.setattr(oauth_service, "exchange_code_for_profile", fake_exchange)
-    state = oauth_service.create_state("google", "/static/post.html?id=5")
+    nonce = "test-google-nonce-1"
+    state = oauth_service.create_state("google", "/static/post.html?id=5", nonce=nonce)
+    client.cookies.set("oauth_state_nonce", nonce)
     res = client.get(f"/auth/oauth/google/callback?code=good-code&state={state}", follow_redirects=False)
     assert res.status_code == 302
     loc = urlparse(res.headers["location"])
@@ -88,7 +90,9 @@ def test_google_callback_creates_user_and_reuses_on_return(
     assert me.json()["nickname"] == "구글학생"
 
     # 재로그인 시 같은 계정을 재사용한다.
-    state2 = oauth_service.create_state("google", "/static/index.html")
+    nonce2 = "test-google-nonce-2"
+    state2 = oauth_service.create_state("google", "/static/index.html", nonce=nonce2)
+    client.cookies.set("oauth_state_nonce", nonce2)
     res2 = client.get(f"/auth/oauth/google/callback?code=good-code&state={state2}", follow_redirects=False)
     token2 = parse_qs(urlparse(res2.headers["location"]).fragment)["oauth_token"][0]
     assert client.get("/users/me", headers={"Authorization": f"Bearer {token2}"}).json()["id"] == first_id
@@ -107,7 +111,9 @@ def test_kakao_callback_without_email_uses_internal_fallback(
         )
 
     monkeypatch.setattr(oauth_service, "exchange_code_for_profile", fake_exchange)
-    state = oauth_service.create_state("kakao", "/static/index.html")
+    nonce = "test-kakao-nonce-1"
+    state = oauth_service.create_state("kakao", "/static/index.html", nonce=nonce)
+    client.cookies.set("oauth_state_nonce", nonce)
     res = client.get(f"/auth/oauth/kakao/callback?code=k-code&state={state}", follow_redirects=False)
     assert res.status_code == 302
     token = parse_qs(urlparse(res.headers["location"]).fragment)["oauth_token"][0]
@@ -138,7 +144,9 @@ def test_oauth_callback_rejects_tampered_state_and_banned_email(
         )
 
     monkeypatch.setattr(oauth_service, "exchange_code_for_profile", fake_banned)
-    state = oauth_service.create_state("google", "/static/index.html")
+    nonce = "test-banned-nonce"
+    state = oauth_service.create_state("google", "/static/index.html", nonce=nonce)
+    client.cookies.set("oauth_state_nonce", nonce)
     res = client.get(f"/auth/oauth/google/callback?code=x&state={state}", follow_redirects=False)
     assert res.status_code == 302
     assert "oauth_error=banned" in res.headers["location"]
@@ -168,7 +176,9 @@ def test_admin_linked_to_google_blocks_password_login(
         )
 
     monkeypatch.setattr(oauth_service, "exchange_code_for_profile", fake_google)
-    state = oauth_service.create_state("google", "/static/admin-dashboard.html")
+    nonce = "test-admin-nonce"
+    state = oauth_service.create_state("google", "/static/admin-dashboard.html", nonce=nonce)
+    client.cookies.set("oauth_state_nonce", nonce)
     res = client.get(f"/auth/oauth/google/callback?code=ok&state={state}", follow_redirects=False)
     assert res.status_code == 302
     token = parse_qs(urlparse(res.headers["location"]).fragment)["oauth_token"][0]

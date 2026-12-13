@@ -154,10 +154,10 @@ async def oauth_callback(
     if error or not code or verified is None:
         return _error_redirect("1")
 
-    # 웹 OAuth에서 state 쿠키가 있으면 nonce 일치 여부를 검증해 로그인 CSRF를 차단한다.
+    # 웹 OAuth는 /start에서 발급한 HttpOnly nonce 쿠키가 반드시 존재하고 state 내부 nonce와 일치해야 한다(로그인 CSRF 차단).
     if client_kind == "web":
         cookie_nonce = request.cookies.get(STATE_COOKIE_NAME)
-        if cookie_nonce is not None and not hmac.compare_digest(cookie_nonce, verified.nonce):
+        if not cookie_nonce or not verified.nonce or not hmac.compare_digest(cookie_nonce, verified.nonce):
             return _error_redirect("1")
 
     try:

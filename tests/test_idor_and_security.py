@@ -116,6 +116,15 @@ def test_oauth_web_state_cookie_mismatch_blocks_login_csrf(
     assert cb.status_code == 302
     assert "oauth_error=1" in cb.headers["location"]
 
+    # 피해자 브라우저에 state 쿠키 자체가 없는 상태의 로그인 CSRF도 차단된다.
+    client.cookies.clear()
+    cb_no_cookie = client.get(
+        f"/auth/oauth/google/callback?code=ok&state={attacker_state}",
+        follow_redirects=False,
+    )
+    assert cb_no_cookie.status_code == 302
+    assert "oauth_error=1" in cb_no_cookie.headers["location"]
+
 
 def test_oauth_blocks_suspended_user(
     client: TestClient, oauth_enabled, db_session: Session, monkeypatch: pytest.MonkeyPatch
@@ -130,7 +139,9 @@ def test_oauth_blocks_suspended_user(
         )
 
     monkeypatch.setattr(oauth_service, "exchange_code_for_profile", fake_google)
-    state = oauth_service.create_state("google", "/static/index.html")
+    nonce = "test-susp-nonce"
+    state = oauth_service.create_state("google", "/static/index.html", nonce=nonce)
+    client.cookies.set("oauth_state_nonce", nonce)
     first = client.get(f"/auth/oauth/google/callback?code=ok&state={state}", follow_redirects=False)
     assert "oauth_token=" in first.headers["location"]
 
@@ -139,6 +150,7 @@ def test_oauth_blocks_suspended_user(
     user.suspended_until = datetime.now(UTC) + timedelta(days=7)
     db_session.commit()
 
+    client.cookies.set("oauth_state_nonce", nonce)
     second = client.get(f"/auth/oauth/google/callback?code=ok&state={state}", follow_redirects=False)
     assert second.status_code == 302
     assert "oauth_error=suspended" in second.headers["location"]
