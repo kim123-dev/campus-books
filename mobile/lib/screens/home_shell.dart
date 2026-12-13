@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../l10n.dart';
 import '../providers.dart';
 
-/// 하단 탭 4칸 (웹과 같은 순서: 홈 · 글쓰기(+) · 쪽지 · 내 정보)
+/// 하단 탭 5칸 (웹 모바일 바와 같은 순서: 홈 · 찜 · 글쓰기(+) · 쪽지 · 내 정보)
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key, required this.shell});
 
@@ -121,13 +121,18 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                 selectedIndex: widget.shell.currentIndex,
                 onDestinationSelected: (index) {
                   widget.shell.goBranch(index, initialLocation: index == widget.shell.currentIndex);
-                  if (index == 2) unreadController.refresh();
+                  if (index == 3) unreadController.refresh();
                 },
                 destinations: [
                   NavigationDestination(
                     icon: const Icon(Icons.home_outlined),
                     selectedIcon: const Icon(Icons.home),
                     label: tr(lang, 'tab.home'),
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.favorite_border),
+                    selectedIcon: const Icon(Icons.favorite),
+                    label: tr(lang, 'tab.wishlist'),
                   ),
                   NavigationDestination(
                     icon: writeCircle,

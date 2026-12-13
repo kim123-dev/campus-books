@@ -2,6 +2,7 @@ import 'package:campus_books/api/token_storage.dart';
 import 'package:campus_books/auth/auth_service.dart';
 import 'package:campus_books/screens/home_screen.dart';
 import 'package:campus_books/screens/me_screen.dart';
+import 'package:campus_books/screens/wishlist_screen.dart';
 import 'package:campus_books/screens/post_detail_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -97,6 +98,28 @@ void main() {
     await tester.tap(find.text('찜한 글'));
     await settle(tester);
     expect(find.text('찜한 글 1개'), findsOneWidget);
+    expect(find.text('자료구조 팝니다'), findsOneWidget);
+  });
+
+  testWidgets('독립 찜 탭 화면에서 내가 찜한 교재 목록이 표시된다', (tester) async {
+    final api = FakeApi({
+      '/users/me/wishlist': (_) => jsonBody(200, {
+            'items': [_postJson(id: 9, wishlisted: true)],
+            'total': 1,
+            'page': 1,
+            'size': 100,
+          }),
+    });
+
+    await tester.pumpWidget(appWith(
+      api,
+      const WishlistScreen(),
+      session: Session(signedIn: true),
+      storage: MemoryTokenStorage(const TokenPair(accessToken: 'a', refreshToken: 'r')),
+    ));
+    await settle(tester);
+
+    expect(find.byKey(const Key('wishlist-count-label')), findsOneWidget);
     expect(find.text('자료구조 팝니다'), findsOneWidget);
   });
 }

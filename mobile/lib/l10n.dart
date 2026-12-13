@@ -51,6 +51,10 @@ String tr(AppLang lang, String key) {
 const _ko = <String, String>{
   // 하단 탭
   'tab.home': '홈',
+  'tab.wishlist': '찜',
+  'wishlist.title': '찜한 글',
+  'wishlist.empty_title': '찜한 교재가 없습니다',
+  'wishlist.empty_body': '마음에 드는 교재의 하트를 눌러 모아보세요.',
   'tab.write': '글쓰기',
   'tab.messages': '쪽지',
   'tab.me': '내 정보',
@@ -129,6 +133,10 @@ const _ko = <String, String>{
 const _en = <String, String>{
   // Tabs
   'tab.home': 'Home',
+  'tab.wishlist': 'Wishlist',
+  'wishlist.title': 'Wishlist',
+  'wishlist.empty_title': 'No wishlisted textbooks',
+  'wishlist.empty_body': 'Tap the heart icon on textbooks you like.',
   'tab.write': 'Sell',
   'tab.messages': 'Messages',
   'tab.me': 'My Page',
@@ -207,6 +215,10 @@ const _en = <String, String>{
 const _zh = <String, String>{
   // 底部标签
   'tab.home': '首页',
+  'tab.wishlist': '收藏',
+  'wishlist.title': '收藏列表',
+  'wishlist.empty_title': '还没有收藏的教材',
+  'wishlist.empty_body': '点击心形图标收藏感兴趣的教材。',
   'tab.write': '发布',
   'tab.messages': '私信',
   'tab.me': '我的',

@@ -18,6 +18,7 @@ import 'screens/post_edit_screen.dart';
 import 'screens/reset_password_screen.dart';
 import 'screens/signup_screen.dart';
 import 'screens/user_profile_screen.dart';
+import 'screens/wishlist_screen.dart';
 
 GoRouter buildRouter(Session session) {
   return GoRouter(
@@ -85,6 +86,9 @@ GoRouter buildRouter(Session session) {
         branches: [
           StatefulShellBranch(routes: [
             GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(path: '/wishlist', builder: (context, state) => const WishlistScreen()),
           ]),
           StatefulShellBranch(routes: [
             GoRoute(path: '/sell', builder: (context, state) => const PostCreateScreen()),
