@@ -1190,7 +1190,7 @@ function render(data, filters, me) {
       ? t("home.page_empty", { total, pages: totalPages })
       : t("home.total", { count: total });
   list.replaceChildren(...items.map((post) => renderPostCard(post, { action: wishlistAction(post, me) })));
-  autoTranslateElements(list, ".post-card__title");
+  autoTranslateElements(list, ".post-card__title, .post-card__school");
   renderPagination(pagination, page, totalPages, (nextPage) => goToPage(filters, nextPage));
 }
 

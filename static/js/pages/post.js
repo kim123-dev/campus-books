@@ -159,9 +159,9 @@ function renderDetail(post) {
   };
   trackField(addInfo(t("field.book_title"), post.book_title), post.book_title);
   if (post.course_name) trackField(addInfo(t("field.course"), post.course_name), post.course_name);
-  // 학교·학과 이름은 번역하지 않는다.
-  if (post.school) addInfo(t("term.school"), post.school.name);
-  if (post.department) addInfo(t("term.department"), post.department.name);
+  // 학교·학과 이름도 외국어 화면에서는 실시간 번역 대상에 포함한다.
+  if (post.school) trackField(addInfo(t("term.school"), post.school.name), post.school.name);
+  if (post.department) trackField(addInfo(t("term.department"), post.department.name), post.department.name);
   if (post.location) addInfo("거래 동네", `📍 ${post.location.region_name}`);
   addInfo(t("field.condition"), CONDITION_LABELS[post.condition] ?? post.condition);
   if (Array.isArray(post.tags) && post.tags.length > 0) {
@@ -450,7 +450,7 @@ function renderSellerOtherSection(post) {
       const others = (items ?? []).filter((item) => item.id !== post.id).slice(0, 3);
       if (others.length === 0) return;
       listEl.replaceChildren(...others.map((item) => renderPostCard(item)));
-      autoTranslateElements(listEl, ".post-card__title");
+      autoTranslateElements(listEl, ".post-card__title, .post-card__school");
       section.hidden = false;
     })
     .catch(() => {
@@ -476,7 +476,7 @@ function renderSimilarPostsSection(post) {
     .then((items) => {
       if (!Array.isArray(items) || items.length === 0) return;
       listEl.replaceChildren(...items.slice(0, 3).map((item) => renderPostCard(item)));
-      autoTranslateElements(listEl, ".post-card__title");
+      autoTranslateElements(listEl, ".post-card__title, .post-card__school");
       section.hidden = false;
     })
     .catch(() => {
