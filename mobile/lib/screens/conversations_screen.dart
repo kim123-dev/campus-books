@@ -140,6 +140,76 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
     await _load(reset: true);
   }
 
+  /// 쪽지함 목록에서 상대방을 차단한다(탈퇴한 사용자는 제외).
+  Future<void> _confirmAndBlock(ConversationSummary conv) async {
+    if (conv.partner.withdrawn) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('사용자 차단'),
+        content: Text('${conv.partner.nickname}님을 차단할까요? 차단하면 서로 쪽지를 주고받을 수 없습니다.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('취소')),
+          FilledButton(
+            key: const Key('confirm-block-conv-btn'),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('차단'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await ref.read(chatApiProvider).blockUser(conv.partner.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('${conv.partner.nickname}님을 차단했습니다.')));
+      await _load(reset: true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(ApiError.from(e).message)));
+    }
+  }
+
+  /// 대화 카드를 길게 누르면 차단·삭제(나가기) 액션 시트를 띄운다.
+  Future<void> _openConversationActions(ConversationSummary conv, AppLang lang) async {
+    final cs = Theme.of(context).colorScheme;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!conv.partner.withdrawn)
+              ListTile(
+                key: Key('sheet-block-conv-${conv.id}'),
+                leading: Icon(Icons.block, color: cs.error),
+                title: Text('${conv.partner.nickname}님 차단', style: TextStyle(color: cs.error)),
+                onTap: () => Navigator.of(ctx).pop('block'),
+              ),
+            ListTile(
+              key: Key('sheet-delete-conv-${conv.id}'),
+              leading: Icon(Icons.delete_outline, color: cs.error),
+              title: Text(tr(lang, 'inbox.delete'), style: TextStyle(color: cs.error)),
+              onTap: () => Navigator.of(ctx).pop('delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'block') {
+      await _confirmAndBlock(conv);
+    } else if (action == 'delete') {
+      await _confirmAndLeave(conv);
+    }
+  }
+
   /// 쪽지함 목록에서 대화방을 바로 삭제(나가기)한다. 내 목록에서만 숨겨진다.
   Future<bool> _confirmAndLeave(ConversationSummary conv) async {
     final ok = await showDialog<bool>(
@@ -371,6 +441,8 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
               conversation: conv,
               lang: lang,
               onTap: () => _openChat(conv),
+              onLongPress: () => _openConversationActions(conv, lang),
+              onBlock: () => _confirmAndBlock(conv),
               onDelete: () => _confirmAndLeave(conv),
             ),
           ),
@@ -385,12 +457,16 @@ class _ConversationTile extends StatelessWidget {
     required this.conversation,
     required this.lang,
     required this.onTap,
+    required this.onLongPress,
+    required this.onBlock,
     required this.onDelete,
   });
 
   final ConversationSummary conversation;
   final AppLang lang;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
+  final VoidCallback onBlock;
   final VoidCallback onDelete;
 
   @override
@@ -423,7 +499,9 @@ class _ConversationTile extends StatelessWidget {
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
+              key: Key('conv-tile-${conversation.id}'),
               onTap: onTap,
+              onLongPress: onLongPress,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                 child: Column(
@@ -513,9 +591,15 @@ class _ConversationTile extends StatelessWidget {
           tooltip: '대화 관리',
           icon: Icon(Icons.more_horiz, color: cs.outline),
           onSelected: (v) {
+            if (v == 'block') onBlock();
             if (v == 'delete') onDelete();
           },
           itemBuilder: (_) => [
+            if (!conversation.partner.withdrawn)
+              PopupMenuItem(
+                value: 'block',
+                child: Text('사용자 차단', style: TextStyle(color: cs.error)),
+              ),
             PopupMenuItem(
               value: 'delete',
               child: Text(tr(lang, 'inbox.delete'), style: TextStyle(color: cs.error)),

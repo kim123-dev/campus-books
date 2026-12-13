@@ -346,4 +346,40 @@ void main() {
     await settle(tester);
     expect(typingCalls, 1);
   });
+
+  testWidgets('쪽지함 대화를 길게 눌러 상대방을 차단할 수 있다', (tester) async {
+    var blocked = false;
+    final api = FakeApi({
+      '/conversations': (_) => jsonBody(200, {
+            'items': [_conversation(id: 1, unreadCount: 0)],
+            'total': 1,
+            'page': 1,
+            'size': 20,
+          }),
+      '/conversations/unread-count': (_) => jsonBody(200, {'unread_count': 0}),
+      '/users/2/block': (options) {
+        if (options.method == 'POST') blocked = true;
+        return jsonBody(201, {});
+      },
+    });
+
+    await tester.pumpWidget(appWith(
+      api,
+      const ConversationsScreen(),
+      session: Session(signedIn: true),
+      storage: MemoryTokenStorage(const TokenPair(accessToken: 'a', refreshToken: 'r')),
+    ));
+    await settle(tester);
+
+    await tester.longPress(find.byKey(const Key('conv-tile-1')));
+    await settle(tester);
+    expect(find.byKey(const Key('sheet-block-conv-1')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('sheet-block-conv-1')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('confirm-block-conv-btn')));
+    await settle(tester);
+
+    expect(blocked, isTrue);
+  });
 }
