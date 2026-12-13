@@ -2,6 +2,7 @@
 // 2글자 이상 입력 후 250ms 디바운스로 서버에 검색 요청을 보내, 수만 행을 한 번에 내려받지 않게 한다.
 // innerHTML은 쓰지 않고 el()과 textContent만 사용한다.
 import { el } from "./ui.js";
+import { autoTranslateElements, translateBatch } from "./translate.js";
 
 const DEBOUNCE_MS = 250;
 const MIN_QUERY_LEN = 2;
@@ -84,10 +85,13 @@ export function createAutocomplete({
         });
         // mousedown에서 preventDefault해 클릭 전에 blur로 목록이 닫히지 않게 한다.
         btn.addEventListener("mousedown", (e) => e.preventDefault());
-        btn.addEventListener("click", () => selectItem(item, { notify: true }));
+        btn.addEventListener("click", () =>
+          selectItem({ id: item.id, name: btn.textContent || item.name }, { notify: true }),
+        );
         return btn;
       });
       listEl.replaceChildren(...buttons);
+      autoTranslateElements(listEl, ".autocomplete__option");
     }
     listEl.hidden = false;
     input.setAttribute("aria-expanded", "true");
@@ -96,8 +100,21 @@ export function createAutocomplete({
   async function runSearch(query) {
     const seq = ++requestSeq;
     try {
-      const items = await fetchItems(query);
+      let items = await fetchItems(query);
       if (seq !== requestSeq || input.disabled) return;
+      // 영어·중국어 등 비한글 검색어로 결과가 없으면 한국어로 번역해 학교·학과를 재검색한다.
+      if (items.length === 0 && !/[가-힣]/.test(query)) {
+        const translated = await translateBatch([query], "ko").catch(() => null);
+        if (seq !== requestSeq || input.disabled) return;
+        const ko = (translated?.[0]?.text ?? "").trim();
+        const candidates = [...new Set([ko, ko.replace(/\s+/g, ""), ko.split(/\s+/)[0] ?? ""])]
+          .filter((c) => c.length >= MIN_QUERY_LEN && c !== query);
+        for (const candidate of candidates) {
+          items = await fetchItems(candidate);
+          if (seq !== requestSeq || input.disabled) return;
+          if (items.length > 0) break;
+        }
+      }
       renderOptions(items);
     } catch {
       if (seq !== requestSeq) return;

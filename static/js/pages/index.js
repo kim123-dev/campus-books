@@ -11,7 +11,7 @@ import {
   storeSavedRadius,
   syncUserLocation,
 } from "../location.js";
-import { autoTranslateElements } from "../translate.js";
+import { autoTranslateElements, translateBatch } from "../translate.js";
 import { showInstallGuide } from "../pwa.js";
 import {
   addRecentSearch,
@@ -1132,8 +1132,34 @@ async function load() {
   pagination.replaceChildren();
 
   try {
-    const data = await listPosts({ ...toApiParams(filters), page, size: PAGE_SIZE });
+    const apiParams = { ...toApiParams(filters), page, size: PAGE_SIZE };
+    let data = await listPosts(apiParams);
     if (requestId !== latestRequestId) return;
+    // 영어·중국어 검색어로 결과가 없으면 한국어로 번역해 교재·과목을 한 번 더 검색한다.
+    if (data.total === 0) {
+      const retryParams = { ...apiParams };
+      let shouldRetry = false;
+      if (filters.q && !/[가-힣]/.test(filters.q)) {
+        const res = await translateBatch([filters.q], "ko").catch(() => null);
+        const koQ = (res?.[0]?.text ?? "").trim();
+        if (koQ && koQ !== filters.q) {
+          retryParams.q = koQ;
+          shouldRetry = true;
+        }
+      }
+      if (filters.course_name && !/[가-힣]/.test(filters.course_name)) {
+        const res = await translateBatch([filters.course_name], "ko").catch(() => null);
+        const koCourse = (res?.[0]?.text ?? "").trim();
+        if (koCourse && koCourse !== filters.course_name) {
+          retryParams.course_name = koCourse;
+          shouldRetry = true;
+        }
+      }
+      if (shouldRetry && requestId === latestRequestId) {
+        data = await listPosts(retryParams);
+        if (requestId !== latestRequestId) return;
+      }
+    }
     // 로그인 확인이 이미 끝났거나 금방 끝나면 한 번에 그리고, 느리면 먼저 목록을 보여준 뒤 로그인 정보가 도착할 때 갱신한다.
     const meOrPending = await Promise.race([
       mePromise,
