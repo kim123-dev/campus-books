@@ -7263,3 +7263,30 @@ body.scan-modal-open {
   font-size: 13px;
   font-weight: var(--weight-bold);
 }
+
+/* ---------- 다크모드 SVG 아이콘 회전 전환 ---------- */
+.theme-toggle__icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), color var(--duration) var(--ease);
+}
+
+.theme-toggle:hover .theme-toggle__icon {
+  color: var(--color-primary);
+}
+
+.theme-toggle.is-spinning .theme-toggle__icon {
+  animation: theme-icon-pop 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes theme-icon-pop {
+  0% {
+    transform: rotate(-45deg) scale(0.78);
+    opacity: 0.5;
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+    opacity: 1;
+  }
+}
