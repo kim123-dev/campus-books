@@ -36,20 +36,20 @@
       <div class="home-hero">
         <div class="home-hero__copy">
           <h1 class="page-title" data-i18n="home.title">중고 교재 목록</h1>
-          <p class="page-subtitle">우리 학교와 주변 대학의 전공·교양 교재를 쉽고 안전하게 거래해 보세요</p>
+          <p class="page-subtitle" data-i18n="home.subtitle">우리 학교와 주변 대학의 전공·교양 교재를 쉽고 안전하게 거래해 보세요</p>
         </div>
-        <a class="button button--primary home-hero__cta" href="/static/post-form.html">+ 교재 등록하기</a>
+        <a class="button button--primary home-hero__cta" href="/static/post-form.html" data-i18n="home.cta_sell">+ 교재 등록하기</a>
       </div>
 
       <!-- 당근 스타일 내 동네 설정·GPS 인증 및 반경 필터 바 -->
       <div id="location-bar" class="location-bar">
         <button type="button" id="location-picker-btn" class="location-btn">
           <span class="location-btn__icon" aria-hidden="true">📍</span>
-          <span id="location-picker-label" class="location-btn__label">내 동네 설정</span>
+          <span id="location-picker-label" class="location-btn__label" data-i18n="home.location_set">내 동네 설정</span>
           <span class="location-btn__caret" aria-hidden="true">▾</span>
         </button>
-        <div id="radius-pills" class="radius-pills" role="group" aria-label="거리 반경 필터" hidden>
-          <button type="button" class="radius-pill" data-radius="" aria-pressed="true">전체</button>
+        <div id="radius-pills" class="radius-pills" role="group" aria-label="거리 반경 필터" data-i18n-attr="aria-label:home.radius_aria" hidden>
+          <button type="button" class="radius-pill" data-radius="" aria-pressed="true" data-i18n="common.all">전체</button>
           <button type="button" class="radius-pill" data-radius="2" aria-pressed="false">2km</button>
           <button type="button" class="radius-pill" data-radius="5" aria-pressed="false">5km</button>
           <button type="button" class="radius-pill" data-radius="10" aria-pressed="false">10km</button>
@@ -222,15 +222,15 @@
         <div class="list-toolbar__controls">
           <select id="sort-select" class="sort-select" aria-label="정렬" data-i18n-attr="aria-label:home.sort_aria">
             <option value="latest" data-i18n="home.sort_latest">최신순</option>
-            <option value="distance">가까운 순</option>
+            <option value="distance" data-i18n="home.sort_distance">가까운 순</option>
             <option value="price_asc" data-i18n="home.sort_price_asc">낮은 가격순</option>
             <option value="price_desc" data-i18n="home.sort_price_desc">높은 가격순</option>
           </select>
-          <div id="view-mode-toggle" class="view-toggle" role="group" aria-label="보기 방식 전환">
-            <button type="button" class="view-toggle__btn" data-view="grid" aria-pressed="true" aria-label="카드형 보기" title="카드형 보기">
+          <div id="view-mode-toggle" class="view-toggle" role="group" aria-label="보기 방식 전환" data-i18n-attr="aria-label:home.view_toggle_aria">
+            <button type="button" class="view-toggle__btn" data-view="grid" aria-pressed="true" aria-label="카드형 보기" title="카드형 보기" data-i18n-attr="aria-label:home.view_grid;title:home.view_grid">
               <svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="6.5" height="6.5" rx="1.5"/><rect x="11.5" y="2" width="6.5" height="6.5" rx="1.5"/><rect x="2" y="11.5" width="6.5" height="6.5" rx="1.5"/><rect x="11.5" y="11.5" width="6.5" height="6.5" rx="1.5"/></svg>
             </button>
-            <button type="button" class="view-toggle__btn" data-view="list" aria-pressed="false" aria-label="리스트형 보기" title="리스트형 보기">
+            <button type="button" class="view-toggle__btn" data-view="list" aria-pressed="false" aria-label="리스트형 보기" title="리스트형 보기" data-i18n-attr="aria-label:home.view_list;title:home.view_list">
               <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="5" x2="17" y2="5"/><line x1="3" y1="10" x2="17" y2="10"/><line x1="3" y1="15" x2="17" y2="15"/></svg>
             </button>
           </div>
@@ -256,7 +256,7 @@
         </div>
         <div class="site-footer__badge">
           <span class="site-footer__dot" aria-hidden="true"></span>
-          <span>대학생 인증 안전 교재 장터</span>
+          <span data-i18n="footer.verified_badge">대학생 인증 안전 교재 장터</span>
         </div>
       </footer>
     </main>

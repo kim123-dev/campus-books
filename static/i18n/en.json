@@ -685,5 +685,14 @@
   "form.title_placeholder": "e.g. Operating Systems 10th ed. clean copy",
   "form.book_title_placeholder": "e.g. Operating System Concepts",
   "form.price_placeholder": "e.g. 12000",
-  "form.description_placeholder": "Describe condition, notes, and preferred meetup times."
+  "form.description_placeholder": "Describe condition, notes, and preferred meetup times.",
+  "home.subtitle": "Buy and sell campus textbooks with students near you safely and easily",
+  "home.cta_sell": "+ List a textbook",
+  "home.location_set": "Set my area",
+  "home.radius_aria": "Distance radius filter",
+  "home.sort_distance": "Nearest",
+  "home.view_toggle_aria": "Switch view mode",
+  "home.view_grid": "Grid view",
+  "home.view_list": "List view",
+  "footer.verified_badge": "Verified Student Textbook Market"
 }

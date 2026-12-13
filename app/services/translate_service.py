@@ -29,6 +29,7 @@ logger = logging.getLogger(__name__)
 DEEPL_FREE_URL = "https://api-free.deepl.com/v2/translate"
 DEEPL_PRO_URL = "https://api.deepl.com/v2/translate"
 GOOGLE_FREE_URL = "https://translate.googleapis.com/translate_a/single"
+MYMEMORY_FREE_URL = "https://api.mymemory.translated.net/get"
 TRANSLATE_TIMEOUT_SECONDS = 8.0
 # 동기 엔드포인트(DB 세션 혼재)가 워커 스레드를 오래 점유하지 않도록 요청당 총 실행 deadline을 강제한다.
 TOTAL_TRANSLATE_DEADLINE_SECONDS = 12.0
@@ -225,6 +226,76 @@ def _call_google_free(
     return results
 
 
+def _guess_source_lang(text: str, target_lang: str) -> str:
+    """MyMemory API용 간단한 원문 언어 추정(한글·한자·영문 비율 기반)."""
+    has_hangul = any("\uac00" <= ch <= "\ud7a3" or "\u3131" <= ch <= "\u318e" for ch in text)
+    if has_hangul:
+        return "ko"
+    has_cjk = any("\u4e00" <= ch <= "\u9fff" for ch in text)
+    if has_cjk:
+        return "zh-CN"
+    return "en" if target_lang != "en" else "ko"
+
+
+def _call_mymemory_free(
+    texts: list[str], target_lang: str, *, deadline: float | None = None
+) -> list[tuple[str, str | None]]:
+    """DeepL·Google 무료 번역이 모두 막혔을 때 사용하는 2차 무료 폴백(MyMemory)."""
+    tl = GOOGLE_TARGET_LANG[target_lang]
+    end_at = deadline if deadline is not None else (time.monotonic() + TOTAL_TRANSLATE_DEADLINE_SECONDS)
+    results: list[tuple[str, str | None]] = []
+    for text in texts:
+        sl = _guess_source_lang(text, target_lang)
+        if sl.lower() == tl.lower():
+            results.append((text, sl.upper()))
+            continue
+        remaining = end_at - time.monotonic()
+        if remaining <= 0.2:
+            raise ServiceUnavailableError("번역 응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.")
+        try:
+            res = httpx.get(
+                MYMEMORY_FREE_URL,
+                params={"q": text, "langpair": f"{sl}|{tl}"},
+                timeout=min(TRANSLATE_TIMEOUT_SECONDS, remaining),
+            )
+        except httpx.HTTPError as exc:
+            logger.warning("MyMemory 번역 네트워크 오류: %s", exc)
+            raise ServiceUnavailableError("번역 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.") from exc
+        if res.status_code != 200:
+            logger.warning("MyMemory 번역 오류 응답: status=%s", res.status_code)
+            raise ServiceUnavailableError("번역에 실패했습니다. 잠시 후 다시 시도해 주세요.")
+        try:
+            payload = res.json()
+            translated = str((payload.get("responseData") or {}).get("translatedText") or "").strip()
+            results.append((translated or text, sl.upper()))
+        except (ValueError, TypeError, AttributeError) as exc:
+            logger.warning("MyMemory 번역 응답 파싱 실패: %s", exc)
+            raise ServiceUnavailableError("번역 응답을 처리하지 못했습니다.") from exc
+    return results
+
+
+def _translate_via_providers(
+    texts: list[str], target_lang: str, *, deadline: float
+) -> list[tuple[str, str | None]]:
+    """DeepL(키가 있으면 우선) → Google 무료 → MyMemory 무료 순으로 자동 폴백한다."""
+    last_err: ServiceUnavailableError | None = None
+    if has_deepl_key():
+        try:
+            return _call_deepl(texts, target_lang)
+        except ServiceUnavailableError as exc:
+            logger.warning("DeepL 번역 실패, 무료 폴백으로 전환합니다: %s", exc)
+            last_err = exc
+    try:
+        return _call_google_free(texts, target_lang, deadline=deadline)
+    except ServiceUnavailableError as exc:
+        logger.warning("Google 무료 번역 실패, MyMemory 폴백으로 전환합니다: %s", exc)
+        last_err = exc
+    try:
+        return _call_mymemory_free(texts, target_lang, deadline=deadline)
+    except ServiceUnavailableError as exc:
+        raise (last_err or exc) from exc
+
+
 def translate_texts(
     db: Session,
     texts: list[str],
@@ -312,11 +383,7 @@ def translate_texts(
                 db.commit()
 
                 deadline = time.monotonic() + TOTAL_TRANSLATE_DEADLINE_SECONDS
-                translated_pairs = (
-                    _call_deepl(missing_texts, target_lang)
-                    if has_deepl_key()
-                    else _call_google_free(missing_texts, target_lang, deadline=deadline)
-                )
+                translated_pairs = _translate_via_providers(missing_texts, target_lang, deadline=deadline)
 
                 for h, (translated, detected) in zip(missing_hashes, translated_pairs, strict=True):
                     fresh_by_hash[h] = (translated, detected)

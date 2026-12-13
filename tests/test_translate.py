@@ -169,3 +169,35 @@ def test_frontend_wires_auto_translation() -> None:
     assert "renderPostTranslateButton(" in post_js and "isAutoTranslateLang()" in post_js
     assert "setupChatTranslation()" in chat_js and "CHAT_AUTO_TRANSLATE_KEY" in chat_js
     assert 'id="chat-translate-toggle"' in chat_html
+
+
+def test_translate_falls_back_when_deepl_and_google_fail(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEEPL_API_KEY", "bad-key:fx")
+    get_settings.cache_clear()
+    visited: list[str] = []
+
+    def fake_post(url: str, **kwargs):
+        visited.append(url)
+        return httpx.Response(403, text="Forbidden")
+
+    def fake_get(url: str, *, params: dict, timeout: float):
+        visited.append(url)
+        if url == translate_service.GOOGLE_FREE_URL:
+            return httpx.Response(503, text="Blocked")
+        assert url == translate_service.MYMEMORY_FREE_URL
+        assert params["langpair"] == "ko|en"
+        return httpx.Response(200, json={"responseData": {"translatedText": "Intro to Data Structures"}})
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    monkeypatch.setattr(httpx, "get", fake_get)
+
+    res = client.post("/translate", json={"texts": ["자료구조 입문"], "target_lang": "en"})
+    assert res.status_code == 200
+    assert res.json()["translations"][0]["text"] == "Intro to Data Structures"
+    assert visited == [
+        translate_service.DEEPL_FREE_URL,
+        translate_service.GOOGLE_FREE_URL,
+        translate_service.MYMEMORY_FREE_URL,
+    ]

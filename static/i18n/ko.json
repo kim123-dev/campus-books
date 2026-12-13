@@ -646,5 +646,14 @@
   "form.title_placeholder": "예: 운영체제 10판 깨끗하게 팝니다",
   "form.book_title_placeholder": "예: 쉽게 배우는 운영체제",
   "form.price_placeholder": "예: 12000",
-  "form.description_placeholder": "책 상태, 필기 여부, 직거래 가능 시간 등을 적어 주세요."
+  "form.description_placeholder": "책 상태, 필기 여부, 직거래 가능 시간 등을 적어 주세요.",
+  "home.subtitle": "우리 학교와 주변 대학의 전공·교양 교재를 쉽고 안전하게 거래해 보세요",
+  "home.cta_sell": "+ 교재 등록하기",
+  "home.location_set": "내 동네 설정",
+  "home.radius_aria": "거리 반경 필터",
+  "home.sort_distance": "가까운 순",
+  "home.view_toggle_aria": "보기 방식 전환",
+  "home.view_grid": "카드형 보기",
+  "home.view_list": "리스트형 보기",
+  "footer.verified_badge": "대학생 인증 안전 교재 장터"
 }

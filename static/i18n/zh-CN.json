@@ -646,5 +646,14 @@
   "form.title_placeholder": "例如：操作系统第10版 九成新",
   "form.book_title_placeholder": "例如：操作系统概念",
   "form.price_placeholder": "例如：12000",
-  "form.description_placeholder": "请填写书籍成色、笔记情况及方便交易的时间。"
+  "form.description_placeholder": "请填写书籍成色、笔记情况及方便交易的时间。",
+  "home.subtitle": "与本校及周边高校同学轻松、安全地交易专业与通识教材",
+  "home.cta_sell": "+ 发布教材",
+  "home.location_set": "设置所在区域",
+  "home.radius_aria": "距离范围筛选",
+  "home.sort_distance": "距离最近",
+  "home.view_toggle_aria": "切换显示方式",
+  "home.view_grid": "卡片视图",
+  "home.view_list": "列表视图",
+  "footer.verified_badge": "大学生认证安全教材市场"
 }

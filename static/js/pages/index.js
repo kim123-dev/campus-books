@@ -496,7 +496,7 @@ function renderLocationBar() {
     locationPickerBtn?.classList.add("is-active");
     radiusPills.hidden = false;
   } else {
-    locationPickerLabel.textContent = "내 동네 설정";
+    locationPickerLabel.textContent = t("home.location_set");
     locationPickerBtn?.classList.remove("is-active");
     radiusPills.hidden = true;
   }
