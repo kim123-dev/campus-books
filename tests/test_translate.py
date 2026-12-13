@@ -25,7 +25,7 @@ def test_translate_uses_google_free_fallback_when_no_deepl_key(
     get_settings.cache_clear()
     calls: list[dict] = []
 
-    def fake_get(url: str, *, params: dict, timeout: float):
+    def fake_get(url: str, *, params: dict, timeout: float, **kwargs):
         calls.append({"url": url, "params": params})
         assert url == translate_service.GOOGLE_FREE_URL
         assert params["tl"] == "en"
@@ -182,7 +182,7 @@ def test_translate_falls_back_when_deepl_and_google_fail(
         visited.append(url)
         return httpx.Response(403, text="Forbidden")
 
-    def fake_get(url: str, *, params: dict, timeout: float):
+    def fake_get(url: str, *, params: dict, timeout: float, **kwargs):
         visited.append(url)
         if url == translate_service.GOOGLE_FREE_URL:
             return httpx.Response(503, text="Blocked")
@@ -199,5 +199,6 @@ def test_translate_falls_back_when_deepl_and_google_fail(
     assert visited == [
         translate_service.DEEPL_FREE_URL,
         translate_service.GOOGLE_FREE_URL,
+        translate_service.GOOGLE_CHROME_URL,
         translate_service.MYMEMORY_FREE_URL,
     ]

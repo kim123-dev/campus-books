@@ -29,7 +29,14 @@ logger = logging.getLogger(__name__)
 DEEPL_FREE_URL = "https://api-free.deepl.com/v2/translate"
 DEEPL_PRO_URL = "https://api.deepl.com/v2/translate"
 GOOGLE_FREE_URL = "https://translate.googleapis.com/translate_a/single"
+GOOGLE_CHROME_URL = "https://clients5.google.com/translate_a/t"
 MYMEMORY_FREE_URL = "https://api.mymemory.translated.net/get"
+_BROWSER_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    ),
+}
 TRANSLATE_TIMEOUT_SECONDS = 8.0
 # 동기 엔드포인트(DB 세션 혼재)가 워커 스레드를 오래 점유하지 않도록 요청당 총 실행 deadline을 강제한다.
 TOTAL_TRANSLATE_DEADLINE_SECONDS = 12.0
@@ -198,6 +205,8 @@ def _call_google_free(
             res = httpx.get(
                 GOOGLE_FREE_URL,
                 params={"client": "gtx", "sl": "auto", "tl": tl, "dt": "t", "q": text},
+                headers=_BROWSER_HEADERS,
+                follow_redirects=True,
                 timeout=min(TRANSLATE_TIMEOUT_SECONDS, remaining),
             )
         except httpx.HTTPError as exc:
@@ -274,26 +283,76 @@ def _call_mymemory_free(
     return results
 
 
+def _call_google_chrome_batch(
+    texts: list[str], target_lang: str, *, deadline: float | None = None
+) -> list[tuple[str, str | None]]:
+    """Chrome 내장 번역 엔드포인트 배치 호출(1회 POST로 여러 문장 번역)."""
+    tl = GOOGLE_TARGET_LANG[target_lang]
+    end_at = deadline if deadline is not None else (time.monotonic() + TOTAL_TRANSLATE_DEADLINE_SECONDS)
+    remaining = end_at - time.monotonic()
+    if remaining <= 0.2:
+        raise ServiceUnavailableError("번역 응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.")
+    try:
+        res = httpx.post(
+            GOOGLE_CHROME_URL,
+            params={"client": "dict-chrome-ex", "sl": "auto", "tl": tl},
+            data={"q": texts},
+            headers=_BROWSER_HEADERS,
+            follow_redirects=True,
+            timeout=min(TRANSLATE_TIMEOUT_SECONDS, remaining),
+        )
+    except httpx.HTTPError as exc:
+        logger.warning("Google Chrome 번역 네트워크 오류: %s", exc)
+        raise ServiceUnavailableError("번역 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.") from exc
+
+    if res.status_code != 200:
+        logger.warning("Google Chrome 번역 오류 응답: status=%s", res.status_code)
+        raise ServiceUnavailableError("번역에 실패했습니다. 잠시 후 다시 시도해 주세요.")
+
+    try:
+        payload = res.json()
+        if not isinstance(payload, list) or len(payload) != len(texts):
+            raise ValueError("chrome batch translation count mismatch")
+        results: list[tuple[str, str | None]] = []
+        for idx, item in enumerate(payload):
+            if isinstance(item, list) and item:
+                translated = str(item[0] or texts[idx])
+                detected = str(item[1]).upper() if len(item) > 1 and isinstance(item[1], str) else None
+                results.append((translated, detected))
+            elif isinstance(item, str):
+                results.append((item or texts[idx], None))
+            else:
+                results.append((texts[idx], None))
+        return results
+    except (ValueError, TypeError, IndexError) as exc:
+        logger.warning("Google Chrome 번역 응답 파싱 실패: %s", exc)
+        raise ServiceUnavailableError("번역 응답을 처리하지 못했습니다.") from exc
+
+
 def _translate_via_providers(
     texts: list[str], target_lang: str, *, deadline: float
 ) -> list[tuple[str, str | None]]:
-    """DeepL(키가 있으면 우선) → Google 무료 → MyMemory 무료 순으로 자동 폴백한다."""
-    last_err: ServiceUnavailableError | None = None
+    """DeepL(키가 있으면 우선) → Google 무료 → Chrome 배치 → MyMemory 순으로 자동 폴백한다."""
+    last_err: Exception | None = None
     if has_deepl_key():
         try:
             return _call_deepl(texts, target_lang)
-        except ServiceUnavailableError as exc:
+        except (ServiceUnavailableError, TooManyRequestsError) as exc:
             logger.warning("DeepL 번역 실패, 무료 폴백으로 전환합니다: %s", exc)
             last_err = exc
-    try:
-        return _call_google_free(texts, target_lang, deadline=deadline)
-    except ServiceUnavailableError as exc:
-        logger.warning("Google 무료 번역 실패, MyMemory 폴백으로 전환합니다: %s", exc)
-        last_err = exc
-    try:
-        return _call_mymemory_free(texts, target_lang, deadline=deadline)
-    except ServiceUnavailableError as exc:
-        raise (last_err or exc) from exc
+    for name, fn in (
+        ("Google 무료", _call_google_free),
+        ("Google Chrome 배치", _call_google_chrome_batch),
+        ("MyMemory", _call_mymemory_free),
+    ):
+        try:
+            return fn(texts, target_lang, deadline=deadline)
+        except (ServiceUnavailableError, TooManyRequestsError) as exc:
+            logger.warning("%s 번역 실패, 다음 폴백으로 전환합니다: %s", name, exc)
+            last_err = exc
+    if last_err is not None:
+        raise last_err
+    raise ServiceUnavailableError("번역에 실패했습니다. 잠시 후 다시 시도해 주세요.")
 
 
 def translate_texts(
