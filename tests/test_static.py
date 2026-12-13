@@ -590,9 +590,8 @@ def test_install_guide_is_dismissable_and_skips_standalone() -> None:
 def test_my_school_toggle_markup_and_storage_guard() -> None:
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
     js = (STATIC_DIR / "js" / "pages" / "index.js").read_text(encoding="utf-8")
-    css = STYLE_CSS.read_text(encoding="utf-8")
-    assert 'id="my-school-toggle"' in html and 'id="show-all-schools"' in html
-    assert 'id="my-department-toggle"' in html and 'id="my-department-bar"' in html
+    assert 'id="show-all-schools"' in html
+    assert 'id="view-mode-toggle"' in html
     assert "innerHTML" not in js
     assert 'const MY_SCHOOL_ONLY_KEY = "campus-books.my-school-only";' in js
     assert 'const MY_DEPARTMENT_ONLY_KEY = "campus-books.my-department-only";' in js
@@ -600,8 +599,6 @@ def test_my_school_toggle_markup_and_storage_guard() -> None:
     for match in re.finditer(r"localStorage\.", js):
         before = js[: match.start()]
         assert before.rfind("try {") > before.rfind("catch")
-    assert re.search(r"\.my-school-toggle\s*\{[^}]*min-height:\s*34px;", css)
-    assert re.search(r'\.my-school-toggle\[aria-pressed="true"\]\s*\{[^}]*#5b3fd6', css)
 
 
 def test_mobile_double_tap_zoom_is_disabled() -> None:

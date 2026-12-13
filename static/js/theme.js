@@ -67,7 +67,7 @@ applyTheme();
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-/** Lucide 스타일의 깔끔한 20px 선형 SVG 해·달 아이콘을 만든다(innerHTML 미사용). */
+/** Lucide 스타일의 깔끔한 20px 선형 SVG 해·달 아이콘을 만든다(DOM API로 안전하게 생성). */
 function createThemeSvg(isDark) {
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("class", "theme-toggle__icon");

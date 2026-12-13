@@ -335,12 +335,11 @@ export function renderPostCard(post, { action = null } = {}) {
       "a",
       { className: "card post-card", href: `/static/post.html?id=${encodeURIComponent(post.id)}` },
       thumbnail,
-      // 글자 묶음(사진 오른쪽): 제목(최대 2줄) / 굵은 가격 / 작은 회색 줄(상태 배지·책 상태·시간)
+      // 글자 묶음: 제목(최대 2줄) / 상태·책 상태·시간 / 학교·학과 / 하단(가격 좌측 · 동네/거리 우측)
       el(
         "div",
         { className: "post-card__body" },
         el("h2", { className: "post-card__title", text: post.title }),
-        el("p", { className: "post-card__price", text: formatPrice(post.price) }),
         el(
           "div",
           { className: "post-card__top" },
@@ -356,20 +355,24 @@ export function renderPostCard(post, { action = null } = {}) {
               text: post.department ? `${post.school.name} · ${post.department.name}` : post.school.name,
             })
           : null,
-        // 거래 희망 동네(및 기준 좌표가 있으면 거리): 당근처럼 동네·거리 배지 표시
-        post.location
-          ? el("p", {
-              className: "post-card__location",
-              text:
-                typeof post.distance_km === "number"
-                  ? `📍 ${post.location.region_name} · ${
-                      post.distance_km < 1
-                        ? `${Math.max(50, Math.round((post.distance_km * 1000) / 50) * 50)}m`
-                        : `${post.distance_km.toFixed(1)}km`
-                    }`
-                  : `📍 ${post.location.region_name}`,
-            })
-          : null,
+        el(
+          "div",
+          { className: "post-card__footer" },
+          el("p", { className: "post-card__price", text: formatPrice(post.price) }),
+          post.location
+            ? el("span", {
+                className: "post-card__location",
+                text:
+                  typeof post.distance_km === "number"
+                    ? `📍 ${post.location.region_name} · ${
+                        post.distance_km < 1
+                          ? `${Math.max(50, Math.round((post.distance_km * 1000) / 50) * 50)}m`
+                          : `${post.distance_km.toFixed(1)}km`
+                      }`
+                    : `📍 ${post.location.region_name}`,
+              })
+            : null,
+        ),
       ),
     ),
     action,

@@ -33,7 +33,13 @@
     </header>
 
     <main class="container">
-      <h1 class="page-title" data-i18n="home.title">중고 교재 목록</h1>
+      <div class="home-hero">
+        <div class="home-hero__copy">
+          <h1 class="page-title" data-i18n="home.title">중고 교재 목록</h1>
+          <p class="page-subtitle">우리 학교와 주변 대학의 전공·교양 교재를 쉽고 안전하게 거래해 보세요</p>
+        </div>
+        <a class="button button--primary home-hero__cta" href="/static/post-form.html">+ 교재 등록하기</a>
+      </div>
 
       <!-- 당근 스타일 내 동네 설정·GPS 인증 및 반경 필터 바 -->
       <div id="location-bar" class="location-bar">
@@ -53,19 +59,21 @@
       <form id="filter-form" class="card filter-form" novalidate>
         <div class="field field--wide filter-form__search">
           <label for="q" data-i18n="home.search_label">검색어</label>
-          <!-- 검색창 한 줄 + 검색·필터 버튼. 필터 버튼을 누르면 아래 칸이 펼쳐진다. (PC·모바일 같은 구조) -->
+          <!-- 검색창(안쪽 돋보기·바코드) + 바깥 필터 버튼 1개로 슬림하게 정리 -->
           <div class="filter-form__search-row">
-            <input id="q" name="q" type="search" maxlength="100" placeholder="교재명, 과목명" enterkeyhint="search" data-i18n-attr="placeholder:home.search_placeholder" />
-            <!-- 책 뒷면 바코드로 검색(로그인 시에만 보임). ISBN → 교재명으로 바꿔 검색어에 넣는다. (static/js/isbn-scanner.js) -->
-            <button type="button" id="barcode-search-button" class="button filter-form__icon-button" aria-label="바코드로 교재 검색" data-i18n-attr="aria-label:home.barcode_search" hidden><svg class="icon icon--barcode" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg></button>
-            <button type="submit" id="search-button" class="button button--primary filter-form__icon-button" aria-label="검색" data-i18n-attr="aria-label:common.search"><svg class="icon icon--search" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg></button>
+            <div class="search-input-box">
+              <button type="submit" id="search-button" class="search-input-box__btn search-input-box__btn--left" aria-label="검색" data-i18n-attr="aria-label:common.search"><svg class="icon icon--search" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" focusable="false"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg></button>
+              <input id="q" name="q" type="search" maxlength="100" placeholder="교재명, 과목명" enterkeyhint="search" data-i18n-attr="placeholder:home.search_placeholder" />
+              <!-- 책 뒷면 바코드로 검색(로그인 시에만 보임). ISBN → 교재명으로 바꿔 검색어에 넣는다. (static/js/isbn-scanner.js) -->
+              <button type="button" id="barcode-search-button" class="search-input-box__btn search-input-box__btn--right" aria-label="바코드로 교재 검색" data-i18n-attr="aria-label:home.barcode_search" hidden><svg class="icon icon--barcode" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" focusable="false"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg></button>
+            </div>
             <button
               type="button"
               id="filter-toggle"
               class="button filter-form__toggle"
               aria-expanded="false"
               aria-controls="filter-more"
-            ><svg class="icon icon--filter" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span data-i18n="term.filter">필터</span></button>
+            ><svg class="icon icon--filter" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" focusable="false"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span data-i18n="term.filter">필터</span></button>
           </div>
           <p class="field-error" data-error-for="q" hidden></p>
           <!-- 바코드 검색 진행·오류 안내 (교재 조회 중…, 못 찾음 등) -->
@@ -211,12 +219,22 @@
 
       <div class="list-toolbar">
         <p id="result-summary" class="result-summary visually-hidden" aria-live="polite" data-i18n="common.loading">불러오는 중…</p>
-        <select id="sort-select" class="sort-select" aria-label="정렬" data-i18n-attr="aria-label:home.sort_aria">
-          <option value="latest" data-i18n="home.sort_latest">최신순</option>
-          <option value="distance">가까운 순</option>
-          <option value="price_asc" data-i18n="home.sort_price_asc">낮은 가격순</option>
-          <option value="price_desc" data-i18n="home.sort_price_desc">높은 가격순</option>
-        </select>
+        <div class="list-toolbar__controls">
+          <select id="sort-select" class="sort-select" aria-label="정렬" data-i18n-attr="aria-label:home.sort_aria">
+            <option value="latest" data-i18n="home.sort_latest">최신순</option>
+            <option value="distance">가까운 순</option>
+            <option value="price_asc" data-i18n="home.sort_price_asc">낮은 가격순</option>
+            <option value="price_desc" data-i18n="home.sort_price_desc">높은 가격순</option>
+          </select>
+          <div id="view-mode-toggle" class="view-toggle" role="group" aria-label="보기 방식 전환">
+            <button type="button" class="view-toggle__btn" data-view="grid" aria-pressed="true" aria-label="카드형 보기" title="카드형 보기">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="6.5" height="6.5" rx="1.5"/><rect x="11.5" y="2" width="6.5" height="6.5" rx="1.5"/><rect x="2" y="11.5" width="6.5" height="6.5" rx="1.5"/><rect x="11.5" y="11.5" width="6.5" height="6.5" rx="1.5"/></svg>
+            </button>
+            <button type="button" class="view-toggle__btn" data-view="list" aria-pressed="false" aria-label="리스트형 보기" title="리스트형 보기">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="5" x2="17" y2="5"/><line x1="3" y1="10" x2="17" y2="10"/><line x1="3" y1="15" x2="17" y2="15"/></svg>
+            </button>
+          </div>
+        </div>
       </div>
       <!-- 글이 하나도 없을 때만 보인다. 글쓰기 화면이 비로그인 사용자를 로그인 화면으로 보내고, 로그인 뒤 돌아온다. -->
       <p id="empty-actions" class="empty-actions" hidden>
@@ -227,10 +245,19 @@
       </p>
       <ul id="post-list" class="post-list"></ul>
       <nav id="pagination" class="pagination" aria-label="페이지 이동" data-i18n-attr="aria-label:common.pagination_aria"></nav>
-      <footer class="site-footer">
-        <a href="/static/terms.html" data-i18n="footer.terms">이용약관</a>
-        <span aria-hidden="true">·</span>
-        <a href="/static/privacy.html" data-i18n="footer.privacy">개인정보처리방침</a>
+      <footer class="site-footer site-footer--rich">
+        <div class="site-footer__left">
+          <div class="site-footer__links">
+            <a href="/static/terms.html" data-i18n="footer.terms">이용약관</a>
+            <span aria-hidden="true">·</span>
+            <a href="/static/privacy.html" data-i18n="footer.privacy">개인정보처리방침</a>
+          </div>
+          <p class="site-footer__copy">© Campus Books. All rights reserved.</p>
+        </div>
+        <div class="site-footer__badge">
+          <span class="site-footer__dot" aria-hidden="true"></span>
+          <span>대학생 인증 안전 교재 장터</span>
+        </div>
       </footer>
     </main>
   </body>
