@@ -48,6 +48,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   bool _polling = false;
   String? _error;
   Timer? _pollTimer;
+  Timer? _typingHideTimer;
+  DateTime? _lastTypingSentAt;
+  String? _typingNickname;
   StreamSubscription<Map<String, dynamic>>? _sseSub;
 
   @override
@@ -57,18 +60,57 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final realtime = ref.read(realtimeClientProvider)..start();
     _sseSub = realtime.events.listen((event) {
       if (!mounted) return;
+      final type = event['type'] as String?;
       final cid = event['conversation_id'];
+      if (type == 'typing') {
+        if (cid == widget.conversationId) {
+          _showPartnerTyping(event['nickname'] as String?);
+        }
+        return;
+      }
       if (cid == null || cid == widget.conversationId) {
+        _clearPartnerTyping();
         _pollNew();
         _loadOffer();
       }
     });
   }
 
+  /// 상대방 입력 중 SSE를 받으면 3.5초간 표시하고, 새 이벤트가 없으면 자동으로 숨긴다.
+  void _showPartnerTyping(String? nickname) {
+    _typingHideTimer?.cancel();
+    final name = (nickname != null && nickname.trim().isNotEmpty)
+        ? nickname.trim()
+        : (_detail?.partner.nickname ?? '상대방');
+    setState(() => _typingNickname = name);
+    _typingHideTimer = Timer(const Duration(milliseconds: 3500), () {
+      if (mounted) setState(() => _typingNickname = null);
+    });
+  }
+
+  void _clearPartnerTyping() {
+    _typingHideTimer?.cancel();
+    if (_typingNickname != null) {
+      setState(() => _typingNickname = null);
+    }
+  }
+
+  /// 입력 중 신호를 2초 간격으로 쓰로틀링해 서버 부하를 줄인다.
+  void _onInputChanged(String value) {
+    if (value.trim().isEmpty || _detail?.canSend != true) return;
+    final now = DateTime.now();
+    if (_lastTypingSentAt != null && now.difference(_lastTypingSentAt!) < const Duration(seconds: 2)) {
+      return;
+    }
+    _lastTypingSentAt = now;
+    ref.read(chatApiProvider).notifyTyping(widget.conversationId);
+  }
+
   @override
   void dispose() {
     _sseSub?.cancel();
     _pollTimer?.cancel();
+    _typingHideTimer?.cancel();
     _scroll.dispose();
     _input.dispose();
     _offerInput.dispose();
@@ -546,6 +588,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     if (detail != null) _offerBanner(detail),
                     if (detail != null) _reviewBanner(detail),
                     Expanded(child: _messageList()),
+                    if (_typingNickname != null)
+                      Container(
+                        key: const Key('chat-typing-indicator'),
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                        color: Theme.of(context).colorScheme.surface,
+                        child: Text(
+                          '$_typingNickname님이 입력 중...',
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontWeight: FontWeight.w500,
+                              ),
+                        ),
+                      ),
                     if (detail != null) _inputBar(detail),
                   ],
                 ),
@@ -886,6 +942,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 minLines: 1,
                 maxLines: 4,
                 textInputAction: TextInputAction.send,
+                onChanged: _onInputChanged,
                 onSubmitted: (_) => _send(),
                 decoration: const InputDecoration(
                   hintText: '메시지를 입력하세요',

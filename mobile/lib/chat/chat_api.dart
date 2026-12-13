@@ -66,6 +66,15 @@ class ChatApi {
     return MessagePage.fromJson(response.data as Map<String, dynamic>);
   }
 
+  /// POST /conversations/{id}/typing. 상대방에게 입력 중 신호를 보낸다(실패해도 무시).
+  Future<void> notifyTyping(int conversationId) async {
+    try {
+      await dio.post<dynamic>('/conversations/$conversationId/typing');
+    } catch (_) {
+      // 입력 중 표시는 부가 기능이므로 일시 오류는 조용히 무시한다.
+    }
+  }
+
   /// POST /conversations/{id}/messages. 텍스트 메시지 전송.
   Future<ChatMessage> sendMessage(int conversationId, String content) async {
     final response = await dio.post<dynamic>(

@@ -316,4 +316,34 @@ void main() {
     expect(recordedQueries.last.containsKey('unread_only'), isFalse);
     expect(find.text('김철홍'), findsOneWidget);
   });
+
+  testWidgets('채팅방에서 입력 시 typing 신호를 쓰로틀링하여 전송한다', (tester) async {
+    var typingCalls = 0;
+    final api = FakeApi({
+      '/conversations/1': (_) => jsonBody(200, _conversation(id: 1)),
+      '/conversations/1/messages': (_) => jsonBody(200, {'items': [], 'has_more': false}),
+      '/conversations/1/typing': (options) {
+        if (options.method == 'POST') typingCalls += 1;
+        return jsonBody(204, {});
+      },
+      '/conversations/unread-count': (_) => jsonBody(200, {'unread_count': 0}),
+    });
+
+    await tester.pumpWidget(appWith(
+      api,
+      const ChatScreen(conversationId: 1),
+      session: Session(signedIn: true),
+      storage: MemoryTokenStorage(const TokenPair(accessToken: 'a', refreshToken: 'r')),
+    ));
+    await settle(tester);
+
+    await tester.enterText(find.byKey(const Key('chat-input')), '안녕');
+    await settle(tester);
+    expect(typingCalls, 1);
+
+    // 2초 이내 연속 입력은 추가 전송하지 않는다.
+    await tester.enterText(find.byKey(const Key('chat-input')), '안녕하세요');
+    await settle(tester);
+    expect(typingCalls, 1);
+  });
 }
