@@ -591,6 +591,75 @@ function renderActiveChips(filters) {
     chips.push(chip);
   }
 
+  function makeFilterChip(label, onRemove) {
+    const chip = el(
+      "button",
+      {
+        type: "button",
+        className: "active-chip",
+        attrs: { "aria-label": `${label} ${t("form.autocomplete_clear")}` },
+      },
+      el("span", { text: label }),
+      el("span", { className: "active-chip__x", text: "×", attrs: { "aria-hidden": "true" } }),
+    );
+    chip.addEventListener("click", onRemove);
+    return chip;
+  }
+
+  if (filters.status) {
+    const statusLabel = t(`enum.status.${filters.status}`);
+    chips.push(
+      makeFilterChip(statusLabel, () => {
+        const next = { ...readUrl().filters };
+        delete next.status;
+        navigate(next, 1);
+      }),
+    );
+  }
+
+  if (filters[SHOW_SOLD_KEY] === "1") {
+    chips.push(
+      makeFilterChip(t("home.show_sold"), () => {
+        const next = { ...readUrl().filters };
+        delete next[SHOW_SOLD_KEY];
+        navigate(next, 1);
+      }),
+    );
+  }
+
+  if (filters.course_name) {
+    chips.push(
+      makeFilterChip(filters.course_name, () => {
+        const next = { ...readUrl().filters };
+        delete next.course_name;
+        navigate(next, 1);
+      }),
+    );
+  }
+
+  if (filters[FREE_ONLY_KEY] === "1") {
+    chips.push(
+      makeFilterChip(t("home.free_only"), () => {
+        const next = { ...readUrl().filters };
+        delete next[FREE_ONLY_KEY];
+        navigate(next, 1);
+      }),
+    );
+  } else if (filters.min_price || filters.max_price) {
+    const minText = filters.min_price ? formatPrice(Number(filters.min_price)) : "";
+    const maxText = filters.max_price ? formatPrice(Number(filters.max_price)) : "";
+    const priceLabel =
+      minText && maxText ? `${minText} ~ ${maxText}` : minText ? `${minText} 이상` : `${maxText} 이하`;
+    chips.push(
+      makeFilterChip(priceLabel, () => {
+        const next = { ...readUrl().filters };
+        delete next.min_price;
+        delete next.max_price;
+        navigate(next, 1);
+      }),
+    );
+  }
+
   activeChips.replaceChildren(...chips);
   activeChips.hidden = chips.length === 0;
 }

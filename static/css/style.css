@@ -1208,8 +1208,7 @@ a.button {
   box-shadow: none;
 }
 
-.filter-form:not(.is-open) .filter-form__more,
-.filter-form:not(.is-open) .quick-toggles {
+.filter-form:not(.is-open) .filter-form__more {
   display: none;
 }
 
@@ -4700,15 +4699,9 @@ a.button {
 }
 
 /* 홈 검색창 아래 빠른 필터 토글("우리 학교만 보기" · "판매 중만" · "무료 나눔만") */
+/* 빠른 토글 줄은 항상 숨기고, 사용자가 필터를 적용했을 때만 아래 active-chip(예: 컴퓨터공학과 ×)으로 보여준다. */
 .quick-toggles {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 6px;
-  margin-top: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
+  display: none;
 }
 
 .quick-toggles::-webkit-scrollbar {
