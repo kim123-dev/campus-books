@@ -81,6 +81,7 @@ const _ko = <String, String>{
   'inbox.filtered_empty_title': '조건에 맞는 대화가 없습니다',
   'inbox.filtered_empty_body': '검색어나 안 읽은 대화 필터를 변경해 보세요.',
   'inbox.reset_filters': '필터 초기화',
+  'detail.similar_title': '비슷한 교재',
   // 내 정보
   'me.title': '내 정보',
   'me.logout': '로그아웃',
@@ -156,6 +157,7 @@ const _en = <String, String>{
   'inbox.filtered_empty_title': 'No matching conversations',
   'inbox.filtered_empty_body': 'Try changing your search or unread filter.',
   'inbox.reset_filters': 'Reset filters',
+  'detail.similar_title': 'Similar textbooks',
   // Me
   'me.title': 'My Page',
   'me.logout': 'Log out',
@@ -231,6 +233,7 @@ const _zh = <String, String>{
   'inbox.filtered_empty_title': '没有符合条件的对话',
   'inbox.filtered_empty_body': '请尝试修改搜索词或取消未读筛选。',
   'inbox.reset_filters': '重置筛选',
+  'detail.similar_title': '相似教材推荐',
   // 我的
   'me.title': '我的信息',
   'me.logout': '退出登录',

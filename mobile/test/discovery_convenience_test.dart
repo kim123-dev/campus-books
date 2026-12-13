@@ -4,6 +4,7 @@ import 'package:campus_books/local_prefs.dart';
 import 'package:campus_books/posts/post_form.dart';
 import 'package:campus_books/screens/book_alerts_screen.dart';
 import 'package:campus_books/screens/home_screen.dart';
+import 'package:campus_books/screens/post_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -130,5 +131,48 @@ void main() {
 
     expect(find.text('임시저장 제목'), findsOneWidget);
     expect(find.byKey(const Key('draft-restore-banner')), findsNothing);
+  });
+
+  testWidgets('글 상세 하단에 비슷한 교재 추천 목록이 표시된다', (tester) async {
+    final api = FakeApi({
+      '/posts/10': (_) => jsonBody(200, {
+            'id': 10,
+            'title': '운영체제 공룡책 팝니다',
+            'book_title': '운영체제',
+            'course_name': '운영체제',
+            'condition': 'GOOD',
+            'price': 18000,
+            'status': 'ON_SALE',
+            'description': '필기 거의 없어요',
+            'seller': {'id': 2, 'nickname': '판매자A'},
+            'images': [],
+            'created_at': '2026-12-01T10:00:00',
+            'updated_at': '2026-12-01T10:00:00',
+            'is_wishlisted': false,
+            'wishlist_count': 1,
+          }),
+      '/posts/10/similar': (_) => jsonBody(200, [
+            {
+              'id': 21,
+              'title': '운영체제 10판 깨끗함',
+              'book_title': '운영체제',
+              'course_name': '운영체제',
+              'condition': 'LIKE_NEW',
+              'price': 16000,
+              'status': 'ON_SALE',
+              'seller': {'id': 3, 'nickname': '판매자B'},
+              'thumbnail_url': null,
+              'created_at': '2026-12-02T10:00:00',
+            },
+          ]),
+    });
+
+    await tester.pumpWidget(appWith(api, const PostDetailScreen(postId: 10)));
+    await settle(tester);
+
+    expect(find.byKey(const Key('similar-posts-section')), findsOneWidget);
+    expect(find.text('비슷한 교재'), findsOneWidget);
+    expect(find.text('운영체제 10판 깨끗함'), findsOneWidget);
+    expect(find.text('16,000원'), findsOneWidget);
   });
 }

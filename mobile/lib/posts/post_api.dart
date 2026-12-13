@@ -213,6 +213,19 @@ class PostApi {
     }
   }
 
+  /// GET /posts/{id}/similar. 같은 과목·교재명·학과의 판매 중 비슷한 교재 최대 3건.
+  Future<List<PostSummary>> similarPosts(int postId) async {
+    try {
+      final response = await dio.get<dynamic>('/posts/$postId/similar');
+      final list = (response.data as List?) ?? const [];
+      return [
+        for (final item in list.cast<Map<String, dynamic>>()) PostSummary.fromJson(item),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// POST /translate. 게시글·채팅 텍스트 실시간 번역(ko / en / zh-CN).
   Future<List<String>?> translate(List<String> texts, String targetLang) async {
     if (texts.isEmpty) return const [];

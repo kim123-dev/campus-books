@@ -32,6 +32,7 @@ class PostDetailScreen extends ConsumerStatefulWidget {
 class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   PostDetail? _post;
   PriceStats? _priceStats;
+  List<PostSummary> _similarPosts = const [];
   String? _translatedTitle;
   String? _translatedDescription;
   bool _showTranslated = false;
@@ -100,6 +101,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
         _myId = results[1] as int?;
       });
       _loadPriceStats(loadedPost);
+      _loadSimilarPosts(loadedPost.id);
     } catch (e) {
       if (!mounted) return;
       final error = ApiError.from(e);
@@ -117,6 +119,11 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   Future<void> _loadPriceStats(PostDetail post) async {
     final stats = await ref.read(postApiProvider).priceStats(post.bookTitle, excludePostId: post.id);
     if (mounted) setState(() => _priceStats = stats);
+  }
+
+  Future<void> _loadSimilarPosts(int postId) async {
+    final items = await ref.read(postApiProvider).similarPosts(postId);
+    if (mounted) setState(() => _similarPosts = items);
   }
 
   Future<void> _toggleTranslate(PostDetail post, AppLang lang) async {
@@ -440,9 +447,103 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                   style: theme.textTheme.bodyLarge,
                 ),
               ],
+              if (_similarPosts.isNotEmpty) ...[
+                const Divider(height: 32),
+                _similarSection(theme, imageBase, lang),
+              ],
             ],
           ),
         ),
+      ],
+    );
+  }
+
+  /// 같은 과목·교재명·학과의 판매 중 비슷한 교재 추천 카드 목록.
+  Widget _similarSection(ThemeData theme, String imageBase, AppLang lang) {
+    final cs = theme.colorScheme;
+    return Column(
+      key: const Key('similar-posts-section'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          tr(lang, 'detail.similar_title'),
+          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 10),
+        for (final item in _similarPosts)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Material(
+              color: cs.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(color: cs.outlineVariant),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                key: Key('similar-post-${item.id}'),
+                onTap: () => context.push('/posts/${item.id}', extra: item),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: SizedBox(
+                          width: 56,
+                          height: 56,
+                          child: item.thumbnailUrl != null
+                              ? CachedNetworkImage(
+                                  imageUrl: '$imageBase${item.thumbnailUrl}',
+                                  fit: BoxFit.cover,
+                                  placeholder: (_, _) => ColoredBox(color: cs.surfaceContainerHighest),
+                                  errorWidget: (_, _, _) => ColoredBox(
+                                    color: cs.surfaceContainerHighest,
+                                    child: Icon(Icons.menu_book_outlined, color: cs.outline, size: 20),
+                                  ),
+                                )
+                              : ColoredBox(
+                                  color: cs.surfaceContainerHighest,
+                                  child: Icon(Icons.menu_book_outlined, color: cs.outline, size: 20),
+                                ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              item.bookTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(color: cs.outline),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              formatPrice(item.price, lang: lang),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: cs.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.chevron_right, color: cs.outline, size: 18),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
