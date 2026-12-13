@@ -96,7 +96,7 @@ class _WishlistScreenState extends ConsumerState<WishlistScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final imageBase = ref.watch(imageBaseUrlProvider);
+    final imageBase = ref.watch(dioProvider).options.baseUrl;
     return ValueListenableBuilder<AppLang>(
       valueListenable: ref.watch(localeProvider),
       builder: (context, lang, _) => Scaffold(
@@ -157,17 +157,14 @@ class _WishlistScreenState extends ConsumerState<WishlistScreen> {
           );
         }
         final post = _items[index - 1];
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: PostCard(
-            post: post,
-            imageBaseUrl: imageBase,
-            lang: lang,
-            onTap: () async {
-              await context.push('/posts/${post.id}', extra: post);
-              if (mounted) _load(silent: true);
-            },
-          ),
+        return PostCard(
+          post: post,
+          imageBase: imageBase,
+          lang: lang,
+          onTap: () async {
+            await context.push('/posts/${post.id}', extra: post);
+            if (mounted) _load(silent: true);
+          },
         );
       },
     );

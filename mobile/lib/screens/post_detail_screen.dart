@@ -528,7 +528,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              formatPrice(item.price, lang: lang),
+                              formatPrice(item.price),
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.w700,
                                 color: cs.primary,
