@@ -259,4 +259,61 @@ void main() {
     await settle(tester);
     expect(find.text('가격 제안 수락됨 · 14,000원'), findsOneWidget);
   });
+
+  testWidgets('쪽지함에서 검색어와 안 읽은 대화 필터로 목록을 거르고 초기화할 수 있다', (tester) async {
+    final recordedQueries = <Map<String, dynamic>>[];
+    final api = FakeApi({
+      '/conversations': (options) {
+        recordedQueries.add(Map<String, dynamic>.from(options.queryParameters));
+        final q = options.queryParameters['q'] as String?;
+        final unreadOnly = options.queryParameters['unread_only'] == true;
+        if (q == '없는책') {
+          return jsonBody(200, {'items': [], 'total': 0, 'page': 1, 'size': 20});
+        }
+        if (unreadOnly) {
+          return jsonBody(200, {
+            'items': [_conversation(id: 2, unreadCount: 4)],
+            'total': 1,
+            'page': 1,
+            'size': 20,
+          });
+        }
+        return jsonBody(200, {
+          'items': [_conversation(id: 1, unreadCount: 0)],
+          'total': 1,
+          'page': 1,
+          'size': 20,
+        });
+      },
+      '/conversations/unread-count': (_) => jsonBody(200, {'unread_count': 4}),
+    });
+
+    await tester.pumpWidget(appWith(
+      api,
+      const ConversationsScreen(),
+      session: Session(signedIn: true),
+      storage: MemoryTokenStorage(const TokenPair(accessToken: 'a', refreshToken: 'r')),
+    ));
+    await settle(tester);
+
+    // 안 읽은 대화만 필터 토글 -> unread_only=true 전달
+    await tester.tap(find.byKey(const Key('inbox-unread-filter')));
+    await settle(tester);
+    expect(recordedQueries.last['unread_only'], isTrue);
+    expect(find.text('4'), findsOneWidget);
+
+    // 검색어 입력 후 제출 -> q=없는책 전달 및 필터 빈 상태 노출
+    await tester.enterText(find.byKey(const Key('inbox-search-input')), '없는책');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await settle(tester);
+    expect(recordedQueries.last['q'], '없는책');
+    expect(find.text('조건에 맞는 대화가 없습니다'), findsOneWidget);
+
+    // 필터 초기화 버튼 -> q·unread_only 제거 후 전체 목록 복원
+    await tester.tap(find.byKey(const Key('inbox-reset-filters')));
+    await settle(tester);
+    expect(recordedQueries.last.containsKey('q'), isFalse);
+    expect(recordedQueries.last.containsKey('unread_only'), isFalse);
+    expect(find.text('김철홍'), findsOneWidget);
+  });
 }

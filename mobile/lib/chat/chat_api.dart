@@ -22,10 +22,19 @@ class ChatApi {
   }
 
   /// GET /conversations. 내가 참여한 대화방 목록(최신 메시지순).
-  Future<ConversationPage> listConversations({int page = 1, int size = conversationPageSize}) async {
+  /// unreadOnly가 true면 안 읽은 메시지가 있는 대화만, query가 있으면 상대 닉네임·교재명으로 필터링한다.
+  Future<ConversationPage> listConversations({
+    int page = 1,
+    int size = conversationPageSize,
+    bool unreadOnly = false,
+    String? query,
+  }) async {
+    final trimmed = query?.trim();
     final response = await dio.get<dynamic>('/conversations', queryParameters: {
       'page': page,
       'size': size,
+      if (unreadOnly) 'unread_only': true,
+      if (trimmed != null && trimmed.isNotEmpty) 'q': trimmed,
     });
     return ConversationPage.fromJson(response.data as Map<String, dynamic>);
   }

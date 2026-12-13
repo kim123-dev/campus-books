@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -22,6 +24,8 @@ class ConversationsScreen extends ConsumerStatefulWidget {
 
 class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
   final _scroll = ScrollController();
+  final _searchController = TextEditingController();
+  Timer? _searchDebounce;
   late final Session _session;
   List<ConversationSummary> _items = [];
   int _page = 1;
@@ -29,8 +33,11 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
   bool _loading = true;
   bool _loadingMore = false;
   String? _error;
+  String _query = '';
+  bool _unreadOnly = false;
 
   bool get _hasMore => _items.length < _total;
+  bool get _hasActiveFilter => _unreadOnly || _query.trim().isNotEmpty;
 
   @override
   void initState() {
@@ -50,12 +57,17 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
         _total = 0;
         _page = 1;
         _error = null;
+        _query = '';
+        _unreadOnly = false;
       });
+      _searchController.clear();
     }
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.dispose();
     _session.removeListener(_onSessionChanged);
     _scroll.dispose();
     super.dispose();
@@ -84,6 +96,8 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
       final res = await ref.read(chatApiProvider).listConversations(
             page: nextPage,
             size: conversationPageSize,
+            unreadOnly: _unreadOnly,
+            query: _query,
           );
       if (!mounted) return;
       setState(() {
@@ -166,6 +180,90 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
     }
   }
 
+  /// 검색어 입력이 멈춘 뒤 300ms 후 목록을 다시 불러 불필요한 API 호출을 줄인다.
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    setState(() => _query = value);
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) _load(reset: true);
+    });
+  }
+
+  /// 키보드 검색 버튼을 누르면 디바운스를 기다리지 않고 즉시 검색한다.
+  void _onSearchSubmitted(String value) {
+    _searchDebounce?.cancel();
+    setState(() => _query = value);
+    _load(reset: true);
+  }
+
+  void _clearSearch() {
+    _searchDebounce?.cancel();
+    _searchController.clear();
+    setState(() => _query = '');
+    _load(reset: true);
+  }
+
+  void _toggleUnreadOnly(bool selected) {
+    setState(() => _unreadOnly = selected);
+    _load(reset: true);
+  }
+
+  void _resetFilters() {
+    _searchDebounce?.cancel();
+    _searchController.clear();
+    setState(() {
+      _query = '';
+      _unreadOnly = false;
+    });
+    _load(reset: true);
+  }
+
+  Widget _buildFilterBar(AppLang lang) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            key: const Key('inbox-search-input'),
+            controller: _searchController,
+            textInputAction: TextInputAction.search,
+            onChanged: _onSearchChanged,
+            onSubmitted: _onSearchSubmitted,
+            decoration: InputDecoration(
+              hintText: tr(lang, 'inbox.search_hint'),
+              prefixIcon: const Icon(Icons.search, size: 20),
+              suffixIcon: _query.isNotEmpty
+                  ? IconButton(
+                      key: const Key('inbox-search-clear'),
+                      onPressed: _clearSearch,
+                      icon: const Icon(Icons.close, size: 18),
+                    )
+                  : null,
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              filled: true,
+              fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          FilterChip(
+            key: const Key('inbox-unread-filter'),
+            label: Text(tr(lang, 'inbox.unread_only')),
+            selected: _unreadOnly,
+            onSelected: _toggleUnreadOnly,
+            visualDensity: VisualDensity.compact,
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<AppLang>(
@@ -189,9 +287,16 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
             ],
           ),
         ),
-        body: RefreshIndicator(
-          onRefresh: () => _load(reset: true),
-          child: _buildBody(lang),
+        body: Column(
+          children: [
+            _buildFilterBar(lang),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: () => _load(reset: true),
+                child: _buildBody(lang),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -203,6 +308,18 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
       return ErrorView(message: _error!, onRetry: () => _load(reset: true));
     }
     if (_items.isEmpty) {
+      if (_hasActiveFilter) {
+        return MessageView(
+          icon: Icons.search_off_rounded,
+          title: tr(lang, 'inbox.filtered_empty_title'),
+          body: tr(lang, 'inbox.filtered_empty_body'),
+          action: OutlinedButton(
+            key: const Key('inbox-reset-filters'),
+            onPressed: _resetFilters,
+            child: Text(tr(lang, 'inbox.reset_filters')),
+          ),
+        );
+      }
       return MessageView(
         icon: Icons.mail_outline,
         title: tr(lang, 'inbox.empty_title'),
