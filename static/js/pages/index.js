@@ -60,36 +60,6 @@ const form = document.getElementById("filter-form");
 const filterError = document.getElementById("filter-error");
 const summary = document.getElementById("result-summary");
 const sortSelect = document.getElementById("sort-select");
-const viewModeToggle = document.getElementById("view-mode-toggle");
-const VIEW_MODE_KEY = "campus-books.view-mode";
-
-function applyViewMode(mode) {
-  const normalized = mode === "list" ? "list" : "grid";
-  list?.classList.toggle("post-list--list", normalized === "list");
-  if (viewModeToggle) {
-    for (const btn of viewModeToggle.querySelectorAll(".view-toggle__btn")) {
-      btn.setAttribute("aria-pressed", String(btn.dataset.view === normalized));
-    }
-  }
-}
-
-try {
-  applyViewMode(window.localStorage.getItem(VIEW_MODE_KEY) || "grid");
-} catch {
-  applyViewMode("grid");
-}
-
-viewModeToggle?.addEventListener("click", (e) => {
-  const btn = e.target.closest(".view-toggle__btn");
-  if (!btn) return;
-  const mode = btn.dataset.view === "list" ? "list" : "grid";
-  applyViewMode(mode);
-  try {
-    window.localStorage.setItem(VIEW_MODE_KEY, mode);
-  } catch {
-    // 저장소 제한 시 무시
-  }
-});
 const statusSelect = document.getElementById("status");
 const customSelectSyncers = [];
 
@@ -220,6 +190,37 @@ const myDepartmentToggle = document.getElementById("my-department-toggle");
 const onSaleOnlyToggle = document.getElementById("on-sale-only-toggle");
 const freeOnlyToggle = document.getElementById("free-only-toggle");
 const list = document.getElementById("post-list");
+const viewModeToggle = document.getElementById("view-mode-toggle");
+const VIEW_MODE_KEY = "campus-books.view-mode";
+
+/** PC 그리드형·리스트형 보기 전환 및 localStorage 저장(초기화 순서상 list 선언 뒤에 실행). */
+function applyViewMode(mode) {
+  const normalized = mode === "list" ? "list" : "grid";
+  list?.classList.toggle("post-list--list", normalized === "list");
+  if (viewModeToggle) {
+    for (const btn of viewModeToggle.querySelectorAll(".view-toggle__btn")) {
+      btn.setAttribute("aria-pressed", String(btn.dataset.view === normalized));
+    }
+  }
+}
+
+try {
+  applyViewMode(window.localStorage.getItem(VIEW_MODE_KEY) || "grid");
+} catch {
+  applyViewMode("grid");
+}
+
+viewModeToggle?.addEventListener("click", (e) => {
+  const btn = e.target.closest(".view-toggle__btn");
+  if (!btn) return;
+  const mode = btn.dataset.view === "list" ? "list" : "grid";
+  applyViewMode(mode);
+  try {
+    window.localStorage.setItem(VIEW_MODE_KEY, mode);
+  } catch {
+    // 저장소 제한 시 무시
+  }
+});
 const pagination = document.getElementById("pagination");
 const filterToggle = document.getElementById("filter-toggle");
 const activeChips = document.getElementById("active-filter-chips");
