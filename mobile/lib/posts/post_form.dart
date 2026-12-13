@@ -464,120 +464,181 @@ class PostFormState extends ConsumerState<PostForm> {
             ),
             const SizedBox(height: 12),
           ],
-          _PhotoStrip(photos: _photos, onAdd: _submitting ? null : _choosePhotoSource, imageBase: ref.watch(dioProvider).options.baseUrl, onMessage: _toast),
-          const SizedBox(height: 16),
-          Row(
+          _sectionCard(
+            key: const Key('form-section-book'),
+            title: '1. 교재 정보',
             children: [
-              Expanded(
-                child: TextField(
-                  key: const Key('isbn-input'),
-                  controller: _isbn,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'ISBN 자동 입력 (선택)',
-                    hintText: '978896626...',
-                    isDense: true,
-                  ),
-                  onSubmitted: (_) => _lookupIsbn(),
-                ),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton(
-                key: const Key('isbn-lookup'),
-                onPressed: (_submitting || _isbnLoading) ? null : _lookupIsbn,
-                child: Text(_isbnLoading ? '조회 중' : '조회'),
-              ),
-              const SizedBox(width: 6),
-              IconButton.outlined(
-                key: const Key('isbn-scan'),
-                tooltip: '바코드 스캔',
-                onPressed: (_submitting || _isbnLoading) ? null : _scanIsbnBarcode,
-                icon: const Icon(Icons.qr_code_scanner),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          _text('title', _title, '제목', maxLength: titleMax),
-          _text('book_title', _bookTitle, '교재명', maxLength: bookTitleMax),
-          _text('course_name', _courseName, '과목명 (선택)',
-              helper: '목록의 과목명 필터는 정확히 일치할 때만 찾습니다.', maxLength: courseNameMax),
-          DropdownButtonFormField<int?>(
-            key: const Key('school'),
-            initialValue: _schoolId,
-            isExpanded: true,
-            decoration: InputDecoration(
-              labelText: '학교 (선택)',
-              helperText: _schoolId == null && _noMySchool ? '학교 없이 올리면 학교별 목록에 안 보여요' : null,
-              errorText: _errors['school_id'],
-            ),
-            items: [
-              const DropdownMenuItem<int?>(value: null, child: Text('선택 안 함')),
-              for (final s in _schools) DropdownMenuItem<int?>(value: s.id, child: Text(s.name)),
-              // 목록에 없는 학교(그 사이 비활성)로 쓴 글을 수정할 때도 그대로 둘 수 있게
-              if (_schoolId != null && !_schools.any((s) => s.id == _schoolId))
-                DropdownMenuItem<int?>(value: _schoolId, child: Text('현재 학교 (#$_schoolId)')),
-            ],
-            onChanged: _submitting ? null : (value) => setState(() => _schoolId = value),
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            key: const Key('condition'),
-            initialValue: _condition,
-            decoration: InputDecoration(labelText: '책 상태', errorText: _errors['condition']),
-            hint: const Text('선택해 주세요'),
-            items: [
-              for (final entry in conditionLabels.entries) DropdownMenuItem(value: entry.key, child: Text(entry.value)),
-            ],
-            onChanged: _submitting ? null : (value) => setState(() => _condition = value),
-          ),
-          const SizedBox(height: 12),
-          _text(
-            'price',
-            _price,
-            '가격 (원)',
-            helper: _priceHelper(),
-            keyboardType: TextInputType.number,
-            formatters: [FilteringTextInputFormatter.digitsOnly],
-            maxLength: 8,
-          ),
-          if (_priceStats != null && _priceStats!.avgPrice != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Container(
-                key: const Key('form-price-stats'),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              Container(
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(10),
+                  color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
+                  ),
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.insights_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '비슷한 교재 평균 ${formatPrice(_priceStats!.avgPrice!)} '
-                        '(${formatPrice(_priceStats!.minPrice ?? _priceStats!.avgPrice!)} ~ '
-                        '${formatPrice(_priceStats!.maxPrice ?? _priceStats!.avgPrice!)} · ${_priceStats!.count}건)',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                    Text(
+                      'ISBN 자동 입력 (선택)',
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
                     ),
-                    TextButton(
-                      key: const Key('apply-avg-price-btn'),
-                      onPressed: _submitting
-                          ? null
-                          : () => _price.text = '${_priceStats!.avgPrice!}',
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        minimumSize: const Size(44, 32),
-                      ),
-                      child: const Text('평균가 적용'),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            key: const Key('isbn-input'),
+                            controller: _isbn,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              hintText: '978896626...',
+                              isDense: true,
+                            ),
+                            onSubmitted: (_) => _lookupIsbn(),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton(
+                          key: const Key('isbn-lookup'),
+                          onPressed: (_submitting || _isbnLoading) ? null : _lookupIsbn,
+                          child: Text(_isbnLoading ? '조회 중' : '조회'),
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton.outlined(
+                          key: const Key('isbn-scan'),
+                          tooltip: '바코드 스캔',
+                          onPressed: (_submitting || _isbnLoading) ? null : _scanIsbnBarcode,
+                          icon: const Icon(Icons.qr_code_scanner),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-            ),
-          _text('description', _description, '설명 (선택)', maxLength: descriptionMax, lines: 6, showCounter: true),
+              const SizedBox(height: 14),
+              _text('title', _title, '제목', hint: '예: 운영체제 공룡책 10판 깨끗해요', maxLength: titleMax),
+              _text('book_title', _bookTitle, '교재명', hint: '예: Operating System Concepts', maxLength: bookTitleMax),
+              _text(
+                'course_name',
+                _courseName,
+                '과목명 (선택)',
+                hint: '예: 운영체제',
+                helper: '목록의 과목명 필터는 정확히 일치할 때만 찾습니다.',
+                maxLength: courseNameMax,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _sectionCard(
+            key: const Key('form-section-deal'),
+            title: '2. 판매 조건',
+            children: [
+              DropdownButtonFormField<int?>(
+                key: const Key('school'),
+                initialValue: _schoolId,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: '학교 (선택)',
+                  helperText: _schoolId == null && _noMySchool ? '학교 없이 올리면 학교별 목록에 안 보여요' : null,
+                  errorText: _errors['school_id'],
+                ),
+                items: [
+                  const DropdownMenuItem<int?>(value: null, child: Text('선택 안 함')),
+                  for (final s in _schools) DropdownMenuItem<int?>(value: s.id, child: Text(s.name)),
+                  // 목록에 없는 학교(그 사이 비활성)로 쓴 글을 수정할 때도 그대로 둘 수 있게
+                  if (_schoolId != null && !_schools.any((s) => s.id == _schoolId))
+                    DropdownMenuItem<int?>(value: _schoolId, child: Text('현재 학교 (#$_schoolId)')),
+                ],
+                onChanged: _submitting ? null : (value) => setState(() => _schoolId = value),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                key: const Key('condition'),
+                initialValue: _condition,
+                decoration: InputDecoration(labelText: '책 상태', errorText: _errors['condition']),
+                hint: const Text('선택해 주세요'),
+                items: [
+                  for (final entry in conditionLabels.entries) DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+                ],
+                onChanged: _submitting ? null : (value) => setState(() => _condition = value),
+              ),
+              const SizedBox(height: 12),
+              _text(
+                'price',
+                _price,
+                '가격 (원)',
+                hint: '예: 15000',
+                helper: _priceHelper(),
+                keyboardType: TextInputType.number,
+                formatters: [FilteringTextInputFormatter.digitsOnly],
+                maxLength: 8,
+              ),
+              if (_priceStats != null && _priceStats!.avgPrice != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Container(
+                    key: const Key('form-price-stats'),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.insights_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '비슷한 교재 평균 ${formatPrice(_priceStats!.avgPrice!)} '
+                            '(${formatPrice(_priceStats!.minPrice ?? _priceStats!.avgPrice!)} ~ '
+                            '${formatPrice(_priceStats!.maxPrice ?? _priceStats!.avgPrice!)} · ${_priceStats!.count}건)',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                        TextButton(
+                          key: const Key('apply-avg-price-btn'),
+                          onPressed: _submitting ? null : () => _price.text = '${_priceStats!.avgPrice!}',
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            minimumSize: const Size(44, 32),
+                          ),
+                          child: const Text('평균가 적용'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _sectionCard(
+            key: const Key('form-section-media'),
+            title: '3. 사진 및 설명',
+            children: [
+              _PhotoStrip(
+                photos: _photos,
+                onAdd: _submitting ? null : _choosePhotoSource,
+                imageBase: ref.watch(dioProvider).options.baseUrl,
+                onMessage: _toast,
+              ),
+              const SizedBox(height: 14),
+              _text(
+                'description',
+                _description,
+                '설명 (선택)',
+                hint: '필기 여부, 훼손 상태, 직거래 희망 장소 등을 적어 주세요',
+                maxLength: descriptionMax,
+                lines: 5,
+                showCounter: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
           if (_generalError != null) ...[
             Text(_generalError!, key: const Key('form-error'), style: TextStyle(color: errorColor)),
             const SizedBox(height: 8),
@@ -599,10 +660,38 @@ class PostFormState extends ConsumerState<PostForm> {
     return formatPrice(price);
   }
 
+  /// 글쓰기 입력 칸을 3개 카드 섹션으로 묶어 시각적 부담을 줄인다.
+  Widget _sectionCard({required Key key, required String title, required List<Widget> children}) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      key: key,
+      color: cs.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: cs.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              title,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _text(
     String name,
     TextEditingController controller,
     String label, {
+    String? hint,
     String? helper,
     int? maxLength,
     int lines = 1,
@@ -624,6 +713,7 @@ class PostFormState extends ConsumerState<PostForm> {
         textInputAction: lines > 1 ? TextInputAction.newline : TextInputAction.next,
         decoration: InputDecoration(
           labelText: label,
+          hintText: hint,
           alignLabelWithHint: lines > 1,
           helperText: helper,
           helperMaxLines: 2,
