@@ -7176,9 +7176,11 @@ body.scan-modal-open {
 }
 
 .custom-select__chevron {
-  font-size: 12px;
+  flex: none;
+  width: 18px;
+  height: 18px;
   color: var(--color-sub);
-  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), color var(--duration) var(--ease);
 }
 
 .custom-select.is-open .custom-select__chevron {

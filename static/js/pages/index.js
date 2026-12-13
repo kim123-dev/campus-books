@@ -72,7 +72,20 @@ function enhanceSelect(selectEl, { alignRight = false, extraClass = "" } = {}) {
   selectEl.dataset.enhanced = "1";
 
   const labelSpan = el("span", { className: "custom-select__label" });
-  const chevron = el("span", { className: "custom-select__chevron", text: "▾", attrs: { "aria-hidden": "true" } });
+  const chevron = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  chevron.setAttribute("class", "custom-select__chevron");
+  chevron.setAttribute("viewBox", "0 0 24 24");
+  chevron.setAttribute("width", "18");
+  chevron.setAttribute("height", "18");
+  chevron.setAttribute("aria-hidden", "true");
+  const chevronPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  chevronPath.setAttribute("d", "M6 9l6 6 6-6");
+  chevronPath.setAttribute("fill", "none");
+  chevronPath.setAttribute("stroke", "currentColor");
+  chevronPath.setAttribute("stroke-width", "2.2");
+  chevronPath.setAttribute("stroke-linecap", "round");
+  chevronPath.setAttribute("stroke-linejoin", "round");
+  chevron.append(chevronPath);
   const trigger = el(
     "button",
     {
