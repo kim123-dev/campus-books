@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 /// 기본값은 운영 서버. PC의 로컬 서버에 붙을 때는
 ///   flutter run --dart-define=API_BASE=http://10.0.2.2:8000
 /// (10.0.2.2 = 에뮬레이터에서 본 PC. 평문 http는 디버그 빌드에서만 허용된다)
-const productionApiBase = 'https://campus-books.up.railway.app';
+const productionApiBase = 'https://campus-books-pokb.onrender.com';
 
 const _definedApiBase = String.fromEnvironment('API_BASE');
 
