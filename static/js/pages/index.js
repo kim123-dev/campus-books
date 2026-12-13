@@ -60,6 +60,108 @@ const form = document.getElementById("filter-form");
 const filterError = document.getElementById("filter-error");
 const summary = document.getElementById("result-summary");
 const sortSelect = document.getElementById("sort-select");
+const statusSelect = document.getElementById("status");
+const customSelectSyncers = [];
+
+/**
+ * 네이티브 <select>를 웹 폰트(LINE Seed Sans KR) + 스르륵 펼쳐지는 커스텀 드롭다운으로 감싼다.
+ * 기존 <select>는 숨겨 동기화하므로 readForm/fillForm/i18n/이벤트 로직과 100% 호환된다.
+ */
+function enhanceSelect(selectEl, { alignRight = false, extraClass = "" } = {}) {
+  if (!selectEl || selectEl.dataset.enhanced === "1") return;
+  selectEl.dataset.enhanced = "1";
+
+  const labelSpan = el("span", { className: "custom-select__label" });
+  const chevron = el("span", { className: "custom-select__chevron", text: "▾", attrs: { "aria-hidden": "true" } });
+  const trigger = el(
+    "button",
+    {
+      className: `custom-select__trigger ${extraClass}`.trim(),
+      attrs: {
+        type: "button",
+        "aria-haspopup": "listbox",
+        "aria-expanded": "false",
+        "aria-label": selectEl.getAttribute("aria-label") || "",
+      },
+    },
+    labelSpan,
+    chevron,
+  );
+  const menu = el("ul", {
+    className: `custom-select__menu${alignRight ? " custom-select__menu--right" : ""}`,
+    attrs: { role: "listbox" },
+  });
+  const wrap = el("div", { className: "custom-select" }, trigger, menu);
+
+  selectEl.classList.add("visually-hidden");
+  selectEl.setAttribute("tabindex", "-1");
+  selectEl.setAttribute("aria-hidden", "true");
+  selectEl.after(wrap);
+
+  function setOpen(open) {
+    wrap.classList.toggle("is-open", open);
+    trigger.setAttribute("aria-expanded", String(open));
+  }
+
+  function sync() {
+    const options = [...selectEl.options];
+    const current = options.find((opt) => opt.value === selectEl.value) ?? options[0];
+    labelSpan.textContent = current ? current.textContent : "";
+    menu.replaceChildren(
+      ...options.map((opt) => {
+        const selected = opt.value === selectEl.value;
+        const itemBtn = el(
+          "button",
+          {
+            className: `custom-select__option${selected ? " is-selected" : ""}`,
+            attrs: { type: "button", role: "option", "aria-selected": String(selected) },
+          },
+          el("span", { text: opt.textContent }),
+          selected ? el("span", { className: "custom-select__check", text: "✓", attrs: { "aria-hidden": "true" } }) : null,
+        );
+        itemBtn.addEventListener("click", () => {
+          setOpen(false);
+          if (selectEl.value !== opt.value) {
+            selectEl.value = opt.value;
+            sync();
+            selectEl.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        });
+        return el("li", {}, itemBtn);
+      }),
+    );
+  }
+
+  trigger.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const willOpen = !wrap.classList.contains("is-open");
+    for (const other of document.querySelectorAll(".custom-select.is-open")) {
+      if (other !== wrap) {
+        other.classList.remove("is-open");
+        other.querySelector(".custom-select__trigger")?.setAttribute("aria-expanded", "false");
+      }
+    }
+    setOpen(willOpen);
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!wrap.contains(e.target)) setOpen(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && wrap.classList.contains("is-open")) {
+      setOpen(false);
+      trigger.focus();
+    }
+  });
+
+  sync();
+  customSelectSyncers.push(sync);
+}
+
+enhanceSelect(sortSelect, { alignRight: true, extraClass: "custom-select__trigger--sort" });
+enhanceSelect(statusSelect);
+// i18n 번역이 DOM에 적용된 직후 라벨도 함께 맞춘다.
+queueMicrotask(() => customSelectSyncers.forEach((fn) => fn()));
 const locationPickerBtn = document.getElementById("location-picker-btn");
 const locationPickerLabel = document.getElementById("location-picker-label");
 const radiusPills = document.getElementById("radius-pills");
@@ -771,6 +873,7 @@ function fillForm(filters) {
   const showSold = form.elements.namedItem(SHOW_SOLD_KEY);
   if (showSold) showSold.checked = filters[SHOW_SOLD_KEY] === "1";
   if (sortSelect) sortSelect.value = filters[SORT_KEY] ?? "latest";
+  customSelectSyncers.forEach((fn) => fn());
   if (onSaleOnlyToggle) onSaleOnlyToggle.setAttribute("aria-pressed", String(filters.status === "ON_SALE"));
   if (freeOnlyToggle) freeOnlyToggle.setAttribute("aria-pressed", String(filters[FREE_ONLY_KEY] === "1"));
   syncPickersFromUrl(filters);
