@@ -80,11 +80,10 @@ void main() {
     expect(api.sent('/posts/5/wishlist').map((r) => r.method).toList(), ['POST', 'DELETE']);
   });
 
-  testWidgets('내 정보 화면에서 찜한 글 탭을 누르면 찜 목록이 표시된다', (tester) async {
+  testWidgets('내 정보 화면에는 분리된 찜한 글 탭 버튼이 표시되지 않는다', (tester) async {
     final api = FakeApi({
       '/users/me': (_) => jsonBody(200, {'id': 1, 'nickname': '구매자', 'email': 'b@campus.ac.kr'}),
       '/users/me/posts': (_) => jsonBody(200, {'items': [], 'total': 0, 'page': 1, 'size': 100}),
-      '/users/me/wishlist': (_) => jsonBody(200, {'items': [_postJson(id: 9, wishlisted: true)], 'total': 1, 'page': 1, 'size': 100}),
     });
 
     await tester.pumpWidget(appWith(
@@ -95,10 +94,7 @@ void main() {
     ));
     await settle(tester);
 
-    await tester.tap(find.text('찜한 글'));
-    await settle(tester);
-    expect(find.text('찜한 글 1개'), findsOneWidget);
-    expect(find.text('자료구조 팝니다'), findsOneWidget);
+    expect(find.text('찜한 글'), findsNothing);
   });
 
   testWidgets('독립 찜 탭 화면에서 내가 찜한 교재 목록이 표시된다', (tester) async {

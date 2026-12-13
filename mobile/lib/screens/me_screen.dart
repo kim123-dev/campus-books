@@ -30,9 +30,6 @@ class _MeScreenState extends ConsumerState<MeScreen> {
   ApiError? _meError;
   List<PostSummary>? _posts;
   ApiError? _postsError;
-  List<PostSummary>? _wishlist;
-  ApiError? _wishlistError;
-  int _tab = 0; // 0: 내 글, 1: 찜한 글
   late final PostEvents _events;
   late final Session _session;
 
@@ -54,10 +51,8 @@ class _MeScreenState extends ConsumerState<MeScreen> {
         _me = null;
         _publicProfile = null;
         _posts = null;
-        _wishlist = null;
         _meError = null;
         _postsError = null;
-        _wishlistError = null;
       });
     }
   }
@@ -85,21 +80,7 @@ class _MeScreenState extends ConsumerState<MeScreen> {
   Future<void> _refresh() => Future.wait([
         _loadMe(),
         _loadPosts(),
-        if (_tab == 1 || _wishlist != null) _loadWishlist(),
       ]);
-
-  Future<void> _loadWishlist() async {
-    try {
-      final items = await ref.read(postApiProvider).myWishlist();
-      if (!mounted) return;
-      setState(() {
-        _wishlist = items;
-        _wishlistError = null;
-      });
-    } catch (e) {
-      if (mounted) setState(() => _wishlistError = ApiError.from(e));
-    }
-  }
 
   Future<void> _loadMe() async {
     try {
@@ -207,28 +188,7 @@ class _MeScreenState extends ConsumerState<MeScreen> {
             padding: const EdgeInsets.only(bottom: 28),
             children: [
               _profile(),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: Row(
-                  children: [
-                    _TabPillButton(
-                      label: tr(lang, 'me.my_posts'),
-                      selected: _tab == 0,
-                      onTap: () => setState(() => _tab = 0),
-                    ),
-                    const SizedBox(width: 8),
-                    _TabPillButton(
-                      label: tr(lang, 'me.wishlist'),
-                      selected: _tab == 1,
-                      onTap: () {
-                        setState(() => _tab = 1);
-                        if (_wishlist == null) _loadWishlist();
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              if (_tab == 0) ..._myPosts() else ..._myWishlist(),
+              ..._myPosts(),
               const SizedBox(height: 16),
               if (_me != null) _accountSectionCards(_me!, lang),
               _themeSelector(lang),
@@ -691,61 +651,6 @@ class _MeScreenState extends ConsumerState<MeScreen> {
     ];
   }
 
-  List<Widget> _myWishlist() {
-    if (!_session.signedIn) return const [];
-    final theme = Theme.of(context);
-    final items = _wishlist;
-    final header = Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      child: Text(items == null ? '찜한 글' : '찜한 글 ${items.length}개', style: theme.textTheme.titleMedium),
-    );
-    if (items == null) {
-      return [
-        header,
-        Padding(
-          padding: const EdgeInsets.all(24),
-          child: _wishlistError == null
-              ? const Center(child: CircularProgressIndicator())
-              : Column(
-                  children: [
-                    Text(_wishlistError!.message, textAlign: TextAlign.center),
-                    TextButton(onPressed: _loadWishlist, child: const Text('다시 시도')),
-                  ],
-                ),
-        ),
-      ];
-    }
-    if (items.isEmpty) {
-      return [
-        header,
-        Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              Text('아직 찜한 교재가 없습니다.', style: TextStyle(color: theme.colorScheme.outline)),
-              const SizedBox(height: 12),
-              FilledButton(onPressed: () => context.go('/home'), child: const Text('교재 둘러보기')),
-            ],
-          ),
-        ),
-      ];
-    }
-    final imageBase = ref.watch(dioProvider).options.baseUrl;
-    return [
-      header,
-      for (final post in items)
-        PostCard(
-          key: Key('wishlist-post-${post.id}'),
-          post: post,
-          imageBase: imageBase,
-          onTap: () async {
-            await context.push('/posts/${post.id}');
-            if (mounted) _loadWishlist();
-          },
-        ),
-    ];
-  }
-
   /// 글마다: 수정(판매 완료는 서버가 막아 빼 둔다), 판매 상태 바꾸기, 삭제
   Widget _menu(PostSummary post) {
     return PopupMenuButton<String>(
@@ -770,41 +675,6 @@ class _MeScreenState extends ConsumerState<MeScreen> {
           child: Text('삭제', style: TextStyle(color: Theme.of(context).colorScheme.error)),
         ),
       ],
-    );
-  }
-}
-
-/// 웹 내 정보의 "내 글 / 찜 목록" 탭 알약 버튼
-class _TabPillButton extends StatelessWidget {
-  const _TabPillButton({required this.label, required this.selected, required this.onTap});
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Material(
-      color: selected ? cs.primary : cs.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: selected ? cs.primary : cs.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: selected ? cs.onPrimary : cs.onSurface,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
