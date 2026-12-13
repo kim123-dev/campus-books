@@ -306,6 +306,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   Widget _content(PostDetail post) {
     final theme = Theme.of(context);
     final imageBase = ref.watch(dioProvider).options.baseUrl;
+    final lang = ref.watch(localeProvider).value;
     final info = <(String, String)>[
       ('교재명', post.bookTitle),
       if (post.courseName != null) ('과목', post.courseName!),
