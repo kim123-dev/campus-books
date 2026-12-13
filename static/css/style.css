@@ -3,45 +3,29 @@
    포인트 색은 바이올렛 하나만 쓰고, 나머지는 중립 회색과 상태 색으로 구성한다.
    글자 색은 모두 놓이는 바탕 대비 4.5:1 이상으로 골랐다. */
 
-/* ---------- 글꼴 (SUITE + Pretendard 폴백, OFL-1.1, static/fonts/OFL-SUITE.txt) ---------- */
+/* ---------- 글꼴 (LINE Seed Sans KR + Pretendard 폴백, OFL-1.1) ---------- */
 /* 공식 배포본의 woff2를 외부 CDN 없이 자체 호스팅한다.
-   SUITE로 친근하고 세련된 캠퍼스 앱 인상을 주고, 미지원 글자는 Pretendard로 자연스럽게 폴백한다. */
+   획 끝이 둥글고 속공간이 시원한 LINE Seed Sans KR을 쓰고, 미지원 글자는 Pretendard로 폴백한다. */
 @font-face {
-  font-family: "SUITE";
-  src: url("../fonts/SUITE-Regular.woff2") format("woff2");
+  font-family: "LINE Seed Sans KR";
+  src: url("../fonts/LINESeedKR-Rg.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "SUITE";
-  src: url("../fonts/SUITE-Medium.woff2") format("woff2");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "SUITE";
-  src: url("../fonts/SUITE-SemiBold.woff2") format("woff2");
+  font-family: "LINE Seed Sans KR";
+  src: url("../fonts/LINESeedKR-Bd.woff2") format("woff2");
   font-weight: 600;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "SUITE";
-  src: url("../fonts/SUITE-Bold.woff2") format("woff2");
+  font-family: "LINE Seed Sans KR";
+  src: url("../fonts/LINESeedKR-Bd.woff2") format("woff2");
   font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "SUITE";
-  src: url("../fonts/SUITE-ExtraBold.woff2") format("woff2");
-  font-weight: 800;
   font-style: normal;
   font-display: swap;
 }
@@ -132,7 +116,7 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --duration: 0.15s;
 
-  --font-body: "SUITE", "Pretendard", system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-body: "LINE Seed Sans KR", "Pretendard", system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
 
 /* ---------- 다크 모드 토큰 ---------- */
