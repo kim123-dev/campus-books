@@ -170,6 +170,13 @@ void main() {
     await tester.pumpWidget(appWith(api, const PostDetailScreen(postId: 10)));
     await settle(tester);
 
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('similar-posts-section')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
     expect(find.byKey(const Key('similar-posts-section')), findsOneWidget);
     expect(find.text('비슷한 교재'), findsOneWidget);
     expect(find.text('운영체제 10판 깨끗함'), findsOneWidget);
