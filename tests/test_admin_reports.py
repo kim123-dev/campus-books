@@ -160,8 +160,8 @@ def test_list_query_count_does_not_grow(client, admin, make_auth_headers, seller
         report_post(client, create_post(seller)["id"], reporter)
     report_user(client, user_id(client, seller), reporter)
 
-    # 신고가 늘어도 같다. (관리자 확인 1 + 개수 + 목록·사용자 JOIN + 남은 글 + 미처리 수)
-    assert count_queries() == few == 5
+    # 신고가 늘어도 같다. (폐기 토큰 확인 1 + 관리자 확인 1 + 개수 + 목록·사용자 JOIN + 남은 글 + 미처리 수)
+    assert count_queries() == few == 6
 
 
 # ---------- 기각 ----------

@@ -193,5 +193,5 @@ def test_list_query_count_does_not_grow(client, admin, seller, reporter, create_
     for _ in range(4):
         resolve(client, report_post(client, create_post(seller)["id"], reporter), admin, action="DISMISS")
 
-    # 관리자 확인 1 + 개수 1 + 목록·관리자·대상 JOIN 1
-    assert count_queries(client, "/admin/actions", admin) == few == 3
+    # 폐기 토큰 확인 1 + 관리자 확인 1 + 개수 1 + 목록·관리자·대상 JOIN 1
+    assert count_queries(client, "/admin/actions", admin) == few == 4

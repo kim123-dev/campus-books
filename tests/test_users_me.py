@@ -73,6 +73,7 @@ def test_me_returns_current_user(client: TestClient, user_id: int, token: str) -
         "campus_verified",
         "campus_domain",
         "campus_verification_enabled",
+        "oauth_providers",
     }
     assert (body["role"], body["suspended_until"]) == ("USER", None)
 

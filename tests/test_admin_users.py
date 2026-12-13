@@ -109,8 +109,8 @@ def test_user_list_query_count_is_fixed(client, make_admin_headers, make_auth_he
     for i in range(3):
         create_post(make_auth_headers(f"u{i}@campus.ac.kr", f"사용자{i}"))
 
-    # 관리자 확인 1 + 개수 1 + 목록(글 수·미처리 신고 수 포함) 1
-    assert count_queries(client, "/admin/users", admin) == few == 3
+    # 폐기 토큰 확인 1 + 관리자 확인 1 + 개수 1 + 목록(글 수·미처리 신고 수 포함) 1
+    assert count_queries(client, "/admin/users", admin) == few == 4
 
 
 def test_user_list_validation(client, make_admin_headers) -> None:
@@ -154,8 +154,8 @@ def test_user_detail_counts_and_suspension_history(
 
 def test_user_detail_query_count(client, make_admin_headers, auth_headers) -> None:
     admin = make_admin_headers()
-    # 관리자 확인 1 + 사용자 1 + 개수들 1 + 정지 이력 1
-    assert count_queries(client, f"/admin/users/{user_id(client, auth_headers)}", admin) == 4
+    # 폐기 토큰 확인 1 + 관리자 확인 1 + 사용자 1 + 개수들 1 + 정지 이력 1
+    assert count_queries(client, f"/admin/users/{user_id(client, auth_headers)}", admin) == 5
 
 
 def test_user_detail_withdrawn_and_missing(client, make_admin_headers, make_auth_headers) -> None:
@@ -215,7 +215,8 @@ def test_post_list_query_count_is_fixed(client, make_admin_headers, auth_headers
     for _ in range(3):
         create_post(auth_headers)
 
-    assert count_queries(client, "/admin/posts", admin) == few == 3
+    # 폐기 토큰 확인 1 + 관리자 확인 1 + 개수 1 + 목록 1
+    assert count_queries(client, "/admin/posts", admin) == few == 4
 
 
 def test_review_list_includes_hidden(client, db_session, make_admin_headers, make_auth_headers, create_post) -> None:
@@ -246,4 +247,5 @@ def test_review_list_query_count_is_fixed(client, make_admin_headers, make_auth_
     make_review(client, seller, buyer, create_post)
     make_review(client, seller, buyer, create_post)
 
-    assert count_queries(client, "/admin/reviews", admin) == few == 3
+    # 폐기 토큰 확인 1 + 관리자 확인 1 + 개수 1 + 목록 1
+    assert count_queries(client, "/admin/reviews", admin) == few == 4

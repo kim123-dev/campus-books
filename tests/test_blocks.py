@@ -337,8 +337,8 @@ def test_logged_in_list_query_count_unchanged_by_blocks(client, seller, buyer, m
     finally:
         event.remove(test_engine, "before_cursor_execute", record)
 
-    # 로그인 사용자 + 개수 + 글 + 찜 여부. 차단 조건은 같은 쿼리 안의 하위 쿼리라 늘지 않는다.
-    assert len(statements) == 4
+    # 폐기 토큰 확인 + 로그인 사용자 + 개수 + 글 + 찜 여부. 차단 조건은 같은 쿼리 안의 하위 쿼리라 늘지 않는다.
+    assert len(statements) == 5
 
 
 def test_detail_still_viewable_with_block_flag(client, seller, buyer, post) -> None:

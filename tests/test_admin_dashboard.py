@@ -112,8 +112,8 @@ def test_query_count_is_fixed(client, admin, auth_headers, create_post, make_aut
         make_auth_headers(f"u{i}@campus.ac.kr", f"사용자{i}")
         create_post(auth_headers)
 
-    # 관리자 확인 1 + 사용자 1 + 글 1 + 미처리 신고 1
-    assert count_queries(client, "/admin/dashboard", admin) == few == 4
+    # 폐기 토큰 확인 1 + 관리자 확인 1 + 사용자 1 + 글 1 + 미처리 신고 1
+    assert count_queries(client, "/admin/dashboard", admin) == few == 5
 
 
 def test_dashboard_has_no_email(client, admin, auth_headers) -> None:

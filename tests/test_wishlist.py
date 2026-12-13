@@ -320,8 +320,8 @@ def test_logged_in_list_adds_one_query_for_flags(client, seller, buyer, create_p
     for _ in range(5):
         wish(client, create_post(seller)["id"], buyer)
 
-    # 로그인 사용자 조회 1 + 개수 1 + 글 1 + 찜 여부 1. 글 수와 상관없다.
-    assert count_queries(client, "/posts", buyer) == 4
+    # 폐기 토큰 확인 1 + 로그인 사용자 조회 1 + 개수 1 + 글 1 + 찜 여부 1. 글 수와 상관없다.
+    assert count_queries(client, "/posts", buyer) == 5
 
 
 def test_my_wishlist_query_count_does_not_grow(client, seller, buyer, create_post) -> None:
@@ -330,7 +330,7 @@ def test_my_wishlist_query_count_does_not_grow(client, seller, buyer, create_pos
     for _ in range(4):
         wish(client, create_post(seller)["id"], buyer)
 
-    assert count_queries(client, MY_WISHLIST_URL, buyer) == one == 3  # 사용자 + 개수 + 글
+    assert count_queries(client, MY_WISHLIST_URL, buyer) == one == 4  # 폐기 토큰 + 사용자 + 개수 + 글
 
 
 # 저장된 created_at과 같은 기준(DB 시간)으로 과거 시각을 만든다.
