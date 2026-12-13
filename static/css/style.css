@@ -101,7 +101,8 @@
   --text-lg: 1.25rem;     /* 20px: 제목·가격 */
   --text-xl: 1.5rem;      /* 24px: 화면 제목·상세 가격 */
   --weight-regular: 400;
-  --weight-bold: 600;
+  --weight-medium: 600;
+  --weight-bold: 700;
 
   --radius: 12px;          /* 패널 */
   --radius-control: 8px;   /* 버튼·입력칸·작은 이름표 */
@@ -1354,10 +1355,10 @@ a.button {
 .post-card__price {
   margin: 0;
   color: var(--color-text);
-  font-size: 17px;
+  font-size: 18px;
   font-weight: var(--weight-bold);
   line-height: 1.25;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
 }
 
 /* 판매 완료 글은 가격을 낮춰, 살 수 있는 글이 먼저 눈에 띄게 한다. */
@@ -4797,6 +4798,7 @@ a.button {
   border-radius: var(--radius-control);
   background: var(--color-surface);
   color: var(--color-text);
+  font-weight: var(--weight-medium);
   font: inherit;
   font-size: 13px;
   font-weight: var(--weight-medium);
@@ -5033,6 +5035,7 @@ a.button {
   align-items: center;
   min-height: 44px;
   padding: 0 14px;
+  font-weight: var(--weight-medium);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
